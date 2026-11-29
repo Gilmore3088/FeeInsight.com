@@ -24,9 +24,12 @@ echo "── integrity: lineage & structure (hard fails) ──"
 check "published rows w/ broken verified lineage" "$(psql "$DB" -tAc "select count(*) from published_fee_records p where rolled_back_at is null and not exists (select 1 from verified_fee_observations v where v.fee_verified_id=p.lineage_ref)")"
 check "verified rows w/ broken raw lineage" "$(psql "$DB" -tAc "select count(*) from verified_fee_observations v where not exists (select 1 from raw_fee_observations r where r.fee_raw_id=v.fee_raw_id)")"
 check "published rows w/ unknown institution" "$(psql "$DB" -tAc "select count(*) from published_fee_records p where rolled_back_at is null and not exists (select 1 from institution_sources i where i.id=p.institution_id)")"
-check "exact duplicate published rows" "$(psql "$DB" -tAc "select count(*)-count(distinct (institution_id,canonical_fee_key,fee_name,amount,coalesce(frequency,''),coalesce(variant_type,''),coalesce(source_url,''))) from published_fee_records where rolled_back_at is null")"
+# Same key as Hamilton's duplicate collapse (src/lib/agents/hamilton/duplicate-collapse.ts): a different
+# product, audience, price kind or rate, or charging frequency is a distinct fee, not a duplicate.
+check "exact duplicate published rows" "$(psql "$DB" -tAc "select count(*)-count(distinct (fp.institution_id,fp.canonical_fee_key,coalesce(fp.variant_type,''),lower(btrim(coalesce(fr.product_name,''))),coalesce(fp.fee_audience,'unknown'),coalesce(fp.amount_kind,'flat'),fp.amount,fp.rate_percent,fp.rate_min_amount,fp.rate_max_amount,coalesce(fp.rate_basis,''),lower(btrim(fp.fee_name)),coalesce(fp.frequency,''))) from published_fee_records fp left join verified_fee_observations fv on fv.fee_verified_id=fp.lineage_ref left join raw_fee_observations fr on fr.fee_raw_id=fv.fee_raw_id where fp.rolled_back_at is null and fp.quarantined_at is null")"
 check "negative amounts" "$(psql "$DB" -tAc "select count(*) from published_fee_records where rolled_back_at is null and amount < 0")"
-check "null-amount published rows" "$(psql "$DB" -tAc "select count(*) from published_fee_records where rolled_back_at is null and amount is null")"
+# A percentage fee ("3% of the amount") has no dollar amount by design; only a flat fee needs one.
+check "null-amount flat published rows" "$(psql "$DB" -tAc "select count(*) from published_fee_records where rolled_back_at is null and amount is null and coalesce(amount_kind,'flat')='flat'")"
 check "registry rows missing state/charter/tier" "$(psql "$DB" -tAc "select count(*) from institution_sources where state_code is null or charter_type is null or asset_size_tier is null")"
 
 echo "── integrity: provenance & freshness (warnings) ──"

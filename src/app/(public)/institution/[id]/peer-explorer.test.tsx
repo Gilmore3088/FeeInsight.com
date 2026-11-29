@@ -8,6 +8,7 @@ vi.mock("@/app/landing-serif", () => ({ homeSerif: { variable: "serif-var" } }))
 
 import { MEDIAN_TONE } from "@/components/public/peer-gap-chip";
 import { PeerExplorerSection, peerSetChipLabel, peerSetHrefs } from "./peer-explorer-section";
+import { priceSpan } from "./peer-explorer";
 import type { InstitutionPeerSets } from "@/lib/data-store/peer-fee-rank";
 import type { ExplorerInstitution, PeerExplorerSet } from "@/lib/peer-explorer";
 
@@ -500,5 +501,18 @@ describe("peerSetHrefs", () => {
   it("links each set on the bare profile, keeping a fee focus", () => {
     expect(peerSetHrefs(323, null)("metro")).toBe("/institution/323?peers=metro#peers");
     expect(peerSetHrefs(323, "nsf")("state")).toBe("/institution/323?fee=nsf&peers=state#peers");
+  });
+});
+
+describe("priceSpan", () => {
+  it("shows one price when every account is priced the same", () => {
+    expect(priceSpan({ amount: 12, prices: [{ amount: 12 }, { amount: 12 }] })).toBe(priceSpan({ amount: 12 }));
+  });
+
+  it("shows the published range when accounts are priced differently", () => {
+    const span = priceSpan({ amount: 10, prices: [{ amount: 10 }, { amount: 25 }] });
+    expect(span).toContain(" to ");
+    expect(span.startsWith(priceSpan({ amount: 10 }))).toBe(true);
+    expect(span.endsWith(priceSpan({ amount: 25 }))).toBe(true);
   });
 });
