@@ -24,7 +24,8 @@ echo "── integrity: lineage & structure (hard fails) ──"
 check "published rows w/ broken verified lineage" "$(psql "$DB" -tAc "select count(*) from published_fee_records p where rolled_back_at is null and not exists (select 1 from verified_fee_observations v where v.fee_verified_id=p.lineage_ref)")"
 check "verified rows w/ broken raw lineage" "$(psql "$DB" -tAc "select count(*) from verified_fee_observations v where not exists (select 1 from raw_fee_observations r where r.fee_raw_id=v.fee_raw_id)")"
 check "published rows w/ unknown institution" "$(psql "$DB" -tAc "select count(*) from published_fee_records p where rolled_back_at is null and not exists (select 1 from institution_sources i where i.id=p.institution_id)")"
-check "exact duplicate published rows" "$(psql "$DB" -tAc "select count(*)-count(distinct (institution_id,canonical_fee_key,fee_name,amount,coalesce(frequency,''),coalesce(variant_type,''),coalesce(source_url,''))) from published_fee_records where rolled_back_at is null")"
+# A consumer and a business price, a rate fee, or a different coverage tier is a distinct fee, not a duplicate.
+check "exact duplicate published rows" "$(psql "$DB" -tAc "select count(*)-count(distinct (institution_id,canonical_fee_key,fee_name,amount,coalesce(frequency,''),coalesce(variant_type,''),coalesce(source_url,''),coalesce(fee_audience,''),coalesce(amount_kind,''),coalesce(rate_percent,-1),coalesce(coverage_tier,''))) from published_fee_records where rolled_back_at is null")"
 check "negative amounts" "$(psql "$DB" -tAc "select count(*) from published_fee_records where rolled_back_at is null and amount < 0")"
 # A percentage fee ("3% of the amount") has no dollar amount by design; only a flat fee needs one.
 check "null-amount flat published rows" "$(psql "$DB" -tAc "select count(*) from published_fee_records where rolled_back_at is null and amount is null and coalesce(amount_kind,'flat')='flat'")"
