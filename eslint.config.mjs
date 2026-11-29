@@ -41,6 +41,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     ".vercel/**",
     ".worktrees/**",
+    // DB2 is an independent system with its own tooling (db2/CLAUDE.md).
+    "db2/**",
     "out/**",
     "build/**",
     "coverage/**",
