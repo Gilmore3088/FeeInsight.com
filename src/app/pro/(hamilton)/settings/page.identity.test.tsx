@@ -35,12 +35,15 @@ vi.mock("@/lib/data-store/saved-peers", () => ({
   getPeerSetWorkspace: mocks.peerWorkspace,
   getSavedPeerSets: mocks.peerSets,
   getPeerInstitutionNames: async () => new Map(),
+  getHoldingCompanyNames: async () => new Map(),
 }));
 vi.mock("@/lib/data-store/fee-index", () => ({ getPeerGroupCounts: mocks.peerCounts }));
+vi.mock("@/lib/data-store/peer-sets", () => ({ getPeerSubject: async () => null }));
 vi.mock("@/lib/hamilton/peer-index", () => ({
   buildInstitutionPeerFilterCandidates: () => [],
   describePeerFilters: () => "the national index",
   parseSavedPeerSetFilters: () => ({}),
+  savedPeerSetFilters: async () => ({}),
 }));
 vi.mock("@/lib/hamilton/workspace-invite-link", () => ({
   inviteLinksConfigured: () => false,

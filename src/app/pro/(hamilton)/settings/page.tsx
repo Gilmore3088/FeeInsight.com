@@ -8,16 +8,18 @@ import { getCurrentUser } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { PeerSetManager } from "./PeerSetManager";
 import {
+  getHoldingCompanyNames,
   getPeerInstitutionNames,
   getSavedPeerSets,
   type SavedPeerSet,
 } from "@/lib/data-store/saved-peers";
-import { getPeerGroupCounts, type PeerGroupCount } from "@/lib/data-store/fee-index";
+import type { PeerGroupCount } from "@/lib/data-store/fee-index";
+import { getPeerSubject } from "@/lib/data-store/peer-sets";
 import {
   buildInstitutionPeerFilterCandidates,
   describePeerFilters,
-  parseSavedPeerSetFilters,
 } from "@/lib/hamilton/peer-index";
+import { countSavedPeerSets } from "@/lib/hamilton/saved-peer-counts";
 import { MIN_PEERS_FOR_POSITION } from "@/lib/hamilton/workspace/scenario";
 import {
   hasPeerSetPrefill,
@@ -60,6 +62,18 @@ const PLAN_LABEL: Record<string, string> = {
   analyst: "Admin Access",
   viewer: "Free",
 };
+
+/** The research subject's holding company (RSSD id and name), or null when none is on record. */
+async function researchHoldingCompany(institutionId: number): Promise<{ rssd: string; name: string | null } | null> {
+  try {
+    const rssd = (await getPeerSubject(institutionId))?.holding_company_rssd?.trim();
+    if (!rssd) return null;
+    const names = await getHoldingCompanyNames([rssd]).catch(() => new Map<string, string>());
+    return { rssd, name: names.get(rssd) ?? null };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Research and data (reached from the Account menu), in the living-memo layout.
@@ -130,15 +144,15 @@ export default async function SettingsPage({
   );
   // Real counts of the institutions each set resolves to, names for the chosen-peer chips, and
   // the handed-over set's peers (unknown institutions dropped). Nothing is saved here.
-  const [peerSetCounts, peerInstitutionNames, peerSetPrefill] = await Promise.all([
-    getPeerGroupCounts(
-      peerSets.map((set) => parseSavedPeerSetFilters(set)),
-      peerSetWorkspace?.institutionId ?? selectedInstitution?.id ?? null,
-    ).catch((): PeerGroupCount[] => []),
+  const [peerSetCounts, peerInstitutionNames, peerSetPrefill, holdingCompany] = await Promise.all([
+    countSavedPeerSets(peerSets, peerSetWorkspace?.institutionId ?? selectedInstitution?.id ?? null)
+      .catch((): (PeerGroupCount | undefined)[] => []),
     getPeerInstitutionNames(peerSets.flatMap((set) => set.institution_ids ?? [])).catch(
       () => new Map<number, string>(),
     ),
     resolvePeerSetPrefill(prefillParams, getPeerInstitutionNames),
+    // The research subject's holding company, for "same holding company" groups.
+    selectedInstitution ? researchHoldingCompany(selectedInstitution.id) : Promise.resolve(null),
   ]);
   // Where a set is too thin for a fee, charts fall back to the bank's own default group.
   const firstDefaultGroup = selectedInstitution
@@ -298,6 +312,7 @@ export default async function SettingsPage({
               peerSets.flatMap((set, i) => (peerSetCounts[i] ? [[set.id, peerSetCounts[i]]] : [])),
             )}
             initialInstitutionNames={Object.fromEntries(peerInstitutionNames)}
+            holdingCompany={holdingCompany}
             workspaceName={peerSetWorkspace ? selectedInstitution?.name ?? null : null}
             canEditWorkspaceSets={peerSetWorkspace?.role !== "viewer"}
             currentUserId={String(user.id)}
