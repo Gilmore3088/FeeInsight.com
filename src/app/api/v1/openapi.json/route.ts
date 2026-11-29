@@ -1398,7 +1398,7 @@ const spec = {
         tags: ["Institutions"],
         parameters: [
           { name: "institution_id", in: "query", schema: { type: "integer", minimum: 1 }, description: "Institution ID. May be omitted when saved Hamilton or current account context supplies an institution; otherwise returns 400 invalid_parameter." },
-          { name: "saved_peer_set_id", in: "query", schema: { type: "integer", minimum: 1 }, description: "An authorized saved personal or workspace peer set. Cannot be combined with peer_ids or peer-group parameters. A missing or unauthorized saved set returns 404 not_found. Generic partner keys return 403 account_context_required." },
+          { name: "saved_peer_set_id", in: "query", schema: { type: "integer", minimum: 1 }, description: "An authorized saved personal or workspace peer set. Cannot be combined with peer_ids or peer-group parameters. A missing or unauthorized saved set returns 404 not_found. A saved set built on the wider Hamilton dimensions (asset-size range, regulator, credit union charter, holding company) is stated and compared as its exact member institutions (filters.institution_ids); when none currently meet them, the comparison returns 404 not_found rather than a wider group. Generic partner keys return 403 account_context_required." },
           { name: "use_saved_context", in: "query", schema: { type: "boolean", default: true }, description: "Use saved institution and active peer defaults when no explicit value is provided. false disables automatic defaults; it does not block an explicitly requested authorized saved_peer_set_id." },
           {
             name: "peer_ids",

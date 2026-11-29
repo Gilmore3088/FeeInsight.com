@@ -74,7 +74,10 @@ async function handleGET(request: NextRequest) {
       savedSet = await getV1SavedPeerSet(holderId, institutionId);
     }
     if (savedSet) {
-      const filters = v1SavedPeerSetFilters(savedSet);
+      const filters = await v1SavedPeerSetFilters(savedSet);
+      if (filters.institution_ids && filters.institution_ids.length === 0) {
+        throw new V1ContextError(404, "not_found", "No institution currently meets this saved peer set's filters.");
+      }
       // Saved website groups can contain 50 peers. Keep all of them; the 25-peer cap
       // applies only to the public peer_ids input, not an authorized saved selection.
       peerIds = filters.institution_ids ?? null;
