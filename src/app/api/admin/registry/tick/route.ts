@@ -19,7 +19,7 @@ async function isAuthorized(request: NextRequest): Promise<boolean> {
 }
 
 /**
- * Regulatory-registry cron (every 5 minutes, offset from the agents tick).
+ * Regulatory-registry cron (every 2 hours since 2026-11-29, offset from the agents tick).
  *
  * The registry has its own lane so its single-partition runs never wait behind
  * multi-step state lanes in the shared agents tick, and it gets its own function
