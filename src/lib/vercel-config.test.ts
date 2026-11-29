@@ -27,10 +27,28 @@ describe("vercel.json", () => {
     expect(ignored.filter((line) => line === "scripts" || line.startsWith("scripts/"))).toEqual([]);
   });
 
-  // 2026-10-17-vercel-usage-agents-tick: the agents tick fills each slot it is given, so it is
-  // most of the team's function time. Every 10 minutes halves that bill; every 5 doubled it.
-  it("runs the agents tick every 10 minutes, no more often", () => {
-    const tick = config.crons?.filter((cron) => cron.path === "/api/admin/agents/tick") ?? [];
-    expect(tick).toEqual([{ path: "/api/admin/agents/tick", schedule: "*/10 * * * *" }]);
+  // 2026-11-29: Vercel showed ~$506 accrued by Nov 29 (Active CPU $120, ISR writes $198) while the
+  // fee pipeline was not improving. The agents tick still renders the scoreboard and scheduled
+  // reports and the registry tick feeds Hamilton news, so both run less often instead of stopping:
+  // hourly (was every 10 minutes) and every 2 hours (was every 5 minutes).
+  it("runs the agents tick hourly and the registry tick every 2 hours, no more often", () => {
+    const of = (path: string) => (config.crons ?? []).filter((cron) => cron.path === path);
+    expect(of("/api/admin/agents/tick")).toEqual([{ path: "/api/admin/agents/tick", schedule: "1 * * * *" }]);
+    expect(of("/api/admin/registry/tick")).toEqual([{ path: "/api/admin/registry/tick", schedule: "32 */2 * * *" }]);
+  });
+
+  // The rest of the pipeline's timers are off until DB2 replaces it. Re-adding one is a
+  // deliberate, reviewed change.
+  it("schedules none of the paused pipeline timers", () => {
+    const paused = [
+      "/api/admin/crew/lane-sync",
+      "/api/admin/crew/gate-replay",
+      "/api/admin/crew/answer-eval",
+      "/api/admin/crew/answer-eval-paid",
+      "/api/admin/crew/knox-misses",
+      "/api/admin/crew/bayes",
+    ];
+    const scheduled = (config.crons ?? []).map((cron) => cron.path);
+    expect(scheduled.filter((path) => paused.includes(path))).toEqual([]);
   });
 });
