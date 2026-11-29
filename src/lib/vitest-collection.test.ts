@@ -26,7 +26,9 @@ describe("files Vitest collects (2026-10-09-backlog-node-test-discovery)", () =>
   it("collects no node:test suite: a Node-runner check is named *.node-check.mjs", () => {
     const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" })
       .split("\n")
-      .filter((file) => COLLECTED.test(file) && !file.includes("node_modules/") && !file.startsWith(".claude/"));
+      .filter((file) => COLLECTED.test(file) && !file.includes("node_modules/") && !file.startsWith(".claude/") &&
+          // db2/ is an independent system on Node's own runner, excluded in vitest.config.ts.
+          !file.startsWith("db2/"));
     expect(files.length).toBeGreaterThan(100);
     const offenders = files.filter((file) => importsNodeTest(readFileSync(join(root, file), "utf8")));
     expect(offenders).toEqual([]);
