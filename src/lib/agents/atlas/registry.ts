@@ -12,8 +12,6 @@ import { cronEntries, nextScheduledAt, pathnameOf, routeIdFor, type CronEntry } 
 
 /** Which crew member a scheduled route belongs to. The tick and registry tick drive several agents; Atlas owns the schedule. */
 export const CRON_OWNER: Record<string, AdminAgent> = {
-  "/api/admin/agents/tick": "atlas",
-  "/api/admin/registry/tick": "hoovie",
   "/api/admin/crew/daily-brief": "atlas",
   "/api/admin/crew/fee-alerts": "hamilton",
   "/api/admin/crew/pro-digest": "atlas",
@@ -22,16 +20,10 @@ export const CRON_OWNER: Record<string, AdminAgent> = {
   "/api/admin/crew/indexnow": "atlas",
   "/api/admin/crew/lead-watch": "atlas",
   "/api/admin/crew/scoreboard": "atlas",
-  "/api/admin/crew/bayes": "atlas",
-  "/api/admin/crew/knox-misses": "atlas",
   "/api/admin/crew/schedule-check": "atlas",
-  "/api/admin/crew/lane-sync": "atlas",
   "/api/admin/reports/schedule": "hamilton",
   "/api/admin/crew/marketing": "growth",
   "/api/admin/crew/studies": "hamilton",
-  "/api/admin/crew/answer-eval": "hamilton",
-  "/api/admin/crew/answer-eval-paid": "hamilton",
-  "/api/admin/crew/gate-replay": "hamilton",
   "/api/admin/crew/content": "growth",
   "/api/admin/crew/contacts": "growth",
   "/api/admin/crew/growth-score": "growth",
