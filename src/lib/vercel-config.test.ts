@@ -28,12 +28,19 @@ describe("vercel.json", () => {
   });
 
   // 2026-11-29: Vercel showed ~$506 accrued by Nov 29 (Active CPU $120, ISR writes $198) while the
-  // fee pipeline was not improving. Its timers are off until DB2 replaces it; the operator pause in
-  // automation_control still governs manual runs. Re-adding one is a deliberate, reviewed change.
+  // fee pipeline was not improving. The agents tick still renders the scoreboard and scheduled
+  // reports and the registry tick feeds Hamilton news, so both run less often instead of stopping:
+  // hourly (was every 10 minutes) and every 2 hours (was every 5 minutes).
+  it("runs the agents tick hourly and the registry tick every 2 hours, no more often", () => {
+    const of = (path: string) => (config.crons ?? []).filter((cron) => cron.path === path);
+    expect(of("/api/admin/agents/tick")).toEqual([{ path: "/api/admin/agents/tick", schedule: "1 * * * *" }]);
+    expect(of("/api/admin/registry/tick")).toEqual([{ path: "/api/admin/registry/tick", schedule: "32 */2 * * *" }]);
+  });
+
+  // The rest of the pipeline's timers are off until DB2 replaces it. Re-adding one is a
+  // deliberate, reviewed change.
   it("schedules none of the paused pipeline timers", () => {
     const paused = [
-      "/api/admin/agents/tick",
-      "/api/admin/registry/tick",
       "/api/admin/crew/lane-sync",
       "/api/admin/crew/gate-replay",
       "/api/admin/crew/answer-eval",
