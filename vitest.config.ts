@@ -11,7 +11,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     // Agent worktrees live in .claude/worktrees (git-ignored): local runs must not test their copies.
-    exclude: ["**/node_modules/**", "**/.worktrees/**", "**/.next/**", ".claude/**"],
+    exclude: ["**/node_modules/**", "**/.worktrees/**", "**/.next/**", ".claude/**", "db2/**"],
     globals: true,
   },
 });
