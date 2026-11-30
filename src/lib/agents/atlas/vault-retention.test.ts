@@ -79,8 +79,8 @@ function s3() {
 }
 
 describe("VAULT_RETENTION_LIVE", () => {
-  it("is off until James says yes: deleting stored documents is a production-data change", () => {
-    expect(VAULT_RETENTION_LIVE).toBe(false);
+  it("is on after James's yes (2026-11-29): deleting stored documents is a production-data change", () => {
+    expect(VAULT_RETENTION_LIVE).toBe(true);
   });
 });
 
@@ -139,7 +139,7 @@ describe("runVaultRetention", () => {
   it("measures and counts, and deletes nothing while off", async () => {
     const { db, calls } = mockDb({ eligible: { objects: "120", bytes: String(250 * MB), unsized: "2" } });
     const { send, client } = s3();
-    const result = await runVaultRetention({ db, client });
+    const result = await runVaultRetention({ db, client, live: false });
     expect(result.size).toEqual({ objects: 16_760, mb: 3_200, unsizedObjects: 3, htmlMb: 2_000, pdfMb: 1_100, otherMb: 100, weekObjects: 9_000, weekMb: 2_700 });
     expect(result.retention).toMatchObject({ live: false, eligibleObjects: 120, eligibleMb: 250, eligibleUnsized: 2, deleted: 0 });
     expect(send).not.toHaveBeenCalled();

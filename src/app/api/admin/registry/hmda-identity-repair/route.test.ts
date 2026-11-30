@@ -1,12 +1,13 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HMDA_IDENTITY_REPAIR_SOURCE, HMDA_REPAIR_MANIFEST_DIGEST } from "@/lib/agents/hoovie/hmda-identity-repair";
-import { HMDA_REPAIR_WRITES_ENABLED } from "@/lib/agents/hoovie/hmda-repair-release";
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), permission: vi.fn(), start: vi.fn(), execute: vi.fn(), agent: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: mocks.user, hasPermission: mocks.permission }));
 vi.mock("@/lib/agents/run-store", () => ({ startAgentRun: mocks.start, executeAgentRun: mocks.execute }));
 vi.mock("@/lib/agents/registry-scheduler", () => ({ registryLedgerAgent: mocks.agent }));
+const release = vi.hoisted(() => ({ HMDA_REPAIR_WRITES_ENABLED: true }));
+vi.mock("@/lib/agents/hoovie/hmda-repair-release", () => release);
 
 const { POST } = await import("./route");
 const preview = { source: HMDA_IDENTITY_REPAIR_SOURCE, mode: "preview", manifest_digest: HMDA_REPAIR_MANIFEST_DIGEST };
@@ -21,6 +22,7 @@ describe("POST /api/admin/registry/hmda-identity-repair", () => {
     mocks.permission.mockReturnValue(true);
     mocks.agent.mockResolvedValue({ agent: "hoovie" });
     mocks.start.mockResolvedValue({ run: { id: 2253, status: "queued" }, reused: false });
+    release.HMDA_REPAIR_WRITES_ENABLED = true;
   });
 
   it("queues the pinned preview for explicit manual execution without executing it", async () => {
@@ -53,8 +55,21 @@ describe("POST /api/admin/registry/hmda-identity-repair", () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
-  it.each(["apply", "rollback"])("refuses %s while the actual write release is disabled", async (mode) => {
-    expect(HMDA_REPAIR_WRITES_ENABLED).toBe(false);
+  it("ships with the write release on (James's authorization, 2026-11-29)", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/agents/hoovie/hmda-repair-release")>(
+      "@/lib/agents/hoovie/hmda-repair-release");
+    expect(actual.HMDA_REPAIR_WRITES_ENABLED).toBe(true);
+  });
+
+  it.each(["apply", "rollback"])("queues %s for manual execution without running it", async (mode) => {
+    const response = await POST(request({ ...preview, mode, authorization_reference: "test-authorization-reference",
+      ...(mode === "rollback" ? { apply_event_id: 123 } : {}) }));
+    expect(response.status).not.toBe(423);
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it.each(["apply", "rollback"])("refuses %s while the write release is off", async (mode) => {
+    release.HMDA_REPAIR_WRITES_ENABLED = false;
     const response = await POST(request({ ...preview, mode, authorization_reference: "test-authorization-reference",
       ...(mode === "rollback" ? { apply_event_id: 123 } : {}) }));
     expect(response.status).toBe(423);
