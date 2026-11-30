@@ -9,8 +9,8 @@ export type StageName = (typeof STAGES)[number];
 
 /** ok: ran with no failure. failed: ran, and something in it went wrong (listed). stopped: the
  * spend cap or pause point was reached in it. skipped: not run, because the cycle had stopped or
- * a stage it needs failed. not_wired: the stage is not built into Atlas yet. */
-export type StageStatus = 'ok' | 'failed' | 'stopped' | 'skipped' | 'not_wired';
+ * a stage it needs failed, or it was not asked for (no institution list, no casebook). */
+export type StageStatus = 'ok' | 'failed' | 'stopped' | 'skipped';
 
 /** One thing that went wrong: which item, and what happened, in plain words. */
 export interface Failure { item: string; detail: string }
@@ -100,7 +100,7 @@ export interface StoredText { institutionId: number; text: string; pageStarts: n
 /** The context a model stage gets: the one capped wrapper (with Atlas's stop guard on it). */
 export interface StageContext { client: ModelClient; model: string; runId: string; now: () => Date }
 
-/** SLOT, wired in a follow-up once Magellan (PR #3046) merges: find and fetch sources, store
+/** The fetch stage (Magellan, `fetch.ts`): find and fetch sources, store
  * them, and hand the stored files on. Spend goes through the same client. A stage that stopped
  * at the cap or pause says so in `stoppedBy`. */
 export interface FetchResult {

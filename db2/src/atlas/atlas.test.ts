@@ -8,8 +8,12 @@ import { FileLedger } from '../model/file-ledger.ts';
 import type { KeyFile, KeyLine } from '../deming/key-file.ts';
 import type { Case } from '../deming/casebook.ts';
 import {
-  CAP_USD, cycleClient, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
+  CAP_USD, cycleClient, readCasebook, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
 } from './cycle.ts';
+import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
+import { createFetcher, userAgent } from '../magellan/fetcher.ts';
+import { sha256 } from '../magellan/store.ts';
+import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, previousRun } from './gates.ts';
 import type { RunRecord, ScoreSummary, StoredText } from './record.ts';
 
@@ -59,9 +63,14 @@ function key(extra: KeyLine[] = []): KeyFile {
 /** A fake model: Knox and Darwin each get their own canned reply. No network, no spend. */
 function fakeTransport(opts: { darwin?: string; knoxFails?: number } = {}) {
   const requests: TransportRequest[] = [];
-  let knoxCalls = 0;
+  let knoxCalls = 0, magellanCalls = 0;
   const transport: Transport = async (r) => {
     requests.push(r);
+    if (r.system.startsWith('You are Magellan')) {
+      const text = JSON.stringify(magellanCalls++ ? { action: 'done', note: 'stored' }
+        : { action: 'store', docs: [{ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }] });
+      return { text, usage: { inputTokens: 1000, outputTokens: 100 } };
+    }
     const isKnox = r.system.startsWith('You are Knox');
     if (isKnox && ++knoxCalls <= (opts.knoxFails ?? 0)) {
       throw new TransportError('bad request', { status: 400 });
@@ -116,7 +125,7 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   ledger.release();
   assert.equal(record.status, 'complete');
   assert.deepEqual(record.stages.map((s) => [s.name, s.status]), [
-    ['magellan', 'not_wired'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
+    ['magellan', 'skipped'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
     ['deming', 'ok'], ['casebook', 'skipped'],
   ]);
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
@@ -255,12 +264,12 @@ test('should_refuse_a_cycle_budget_above_the_pause_point', () => {
 });
 
 const CASE_TEXT = 'Fee schedule\nNSF Fee $32.00 per item\nWire transfer $25.00';
-function caseOf(id: string, textId: number, outcome: 'present' | 'absent'): Case {
+function caseOf(id: string, textId: number, outcome: 'present' | 'absent', institutionId = textId): Case {
   const present = outcome === 'present';
   return {
     id, causedBy: 'knox', cause: 'test',
     confirmed: { how: 'person', by: 'test', on: '2026-11-30', record: 'test' },
-    text: { institutionId: textId, textId, page: null, excerpt: CASE_TEXT, from: 'stored text' },
+    text: { institutionId, textId, page: null, excerpt: CASE_TEXT, from: 'stored text' },
     expect: [{
       outcome, feeName: 'NSF Fee', quote: 'NSF Fee $32.00 per item', priceKind: present ? 'flat' : null,
       amountUsd: present ? 32 : null, amountMaxUsd: null, ratePct: null, product: null, audience: null,
@@ -280,8 +289,31 @@ test('should_read_the_casebook_texts_in_the_same_cycle_and_check_every_case', as
   assert.equal(cb.status, 'failed');
   assert.deepEqual(cb.counts, { cases: 2, passed: 1, failed: 1 });
   assert.equal(cb.failures[0].item, 'case C2-not-kept');
-  assert.equal(record.score.final!.precision, 1, 'casebook texts are outside the key');
+  assert.equal(record.score.final!.readerFees, 4, 'fees from case texts are not scored');
+  const read = (name: string) => JSON.parse(readFileSync(stage(record, name.split('-')[0]).outputs[
+    name.includes('case') ? 'caseFees' : 'fees'], 'utf8')).length;
+  const files = ['knox-fees', 'knox-case-fees', 'darwin-fees', 'darwin-case-fees'];
+  assert.deepEqual(files.map(read), [4, 2, 4, 2]);
   assert.ok(hasDraft(record, '-casebook-failed.md'));
+});
+
+test('should_fail_the_casebook_stage_when_the_casebook_is_empty_or_missing', async () => {
+  const empty = setup();
+  empty.input.casebook = { cases: [], problems: [] };
+  const a = await runCycle(empty.input);
+  empty.ledger.release();
+  assert.equal(stage(a.record, 'casebook').status, 'failed');
+  assert.match(stage(a.record, 'casebook').failures[0].detail, /holds no cases/);
+
+  const missing = setup();
+  missing.input.casebook = readCasebook(join(missing.outDir, 'no-such-folder'), missing.outDir);
+  const notAFolder = readCasebook(missing.ledgerPath, missing.outDir);
+  assert.match(notAFolder.problems[0], /could not be read|does not exist/);
+  const b = await runCycle(missing.input);
+  missing.ledger.release();
+  assert.equal(b.record.status, 'failed');
+  assert.equal(stage(b.record, 'casebook').status, 'failed');
+  assert.ok(existsSync(join(missing.outDir, 'runs', `${b.record.runId}.json`)));
 });
 
 test('should_fail_the_casebook_stage_when_the_case_files_have_problems', async () => {
@@ -297,17 +329,27 @@ test('should_fail_the_casebook_stage_when_the_case_files_have_problems', async (
 const fileDoc = (sourceDocumentId: number, institutionId: number, filePath: string) =>
   ({ sourceDocumentId, institutionId, filePath, format: 'text_pdf' as const });
 
+test('should_check_a_case_on_a_practice_text_against_the_practice_read', async () => {
+  const { input, ledger } = setup();
+  input.casebook = { cases: [caseOf('C1', 7, 'present', 100)], problems: [] };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'rosetta').status, 'ok', 'no duplicate: the case text is not added');
+  assert.equal(stage(record, 'rosetta').counts.converted, 2);
+  assert.deepEqual(stage(record, 'casebook').counts, { cases: 1, passed: 1, failed: 0 });
+});
+
 test('should_fail_rosetta_when_one_id_names_two_documents_and_read_only_the_first', async () => {
   const { input, ledger } = setup();
-  input.casebook = { cases: [caseOf('C1', 7, 'present')], problems: [] };
   input.fetch = async () => ({
-    files: [fileDoc(8, 200, join(input.outDir, 'x.pdf'))], counts: {}, failures: [], stoppedBy: null, outputs: {},
+    files: [fileDoc(8, 200, join(input.outDir, 'x.pdf'))],
+    counts: {}, failures: [], stoppedBy: null, outputs: {},
   });
   const { record } = await runCycle(input);
   ledger.release();
   const r = stage(record, 'rosetta');
   assert.equal(r.status, 'failed');
-  assert.equal(r.counts.duplicateIds, 2);
+  assert.equal(r.counts.duplicateIds, 1);
   assert.equal(r.counts.converted, 2);
   assert.ok(r.failures.every((f) => /used twice/.test(f.detail)));
 });
@@ -356,4 +398,45 @@ test('should_compare_only_with_complete_scored_runs_on_the_same_key', () => {
   assert.deepEqual(drops(s(0.95), s(0.945)), []);
   assert.deepEqual(drops(s(0.95), s(0.93)).map((d) => d.points), [2]);
   assert.ok(checkGates(null).every((g) => !g.pass));
+});
+
+test('should_run_magellan_on_an_institution_list_and_hand_its_stored_files_to_rosetta', async () => {
+  const site = 'https://site.example';
+  const fees = '<html><body><p>Account Services</p><p>NSF Fee $32.00 per item</p></body></html>';
+  const web = fakeWeb({ [`${site}/`]: `<a href="/fees">Schedule of Fees</a>`, [`${site}/fees`]: fees });
+  const { input, ledger, outDir } = setup();
+  const magellanOut = join(outDir, 'magellan');
+  const fetcher = createFetcher({
+    http: web.http, userAgent: userAgent('ops@example.test'), now: web.now, sleep: web.sleep,
+  });
+  const list = [{ id: 100, name: 'Institution 100', homeUrl: `${site}/` }];
+  input.fetch = magellanStage({ list, outDir: magellanOut, fetcher });
+  const { record } = await runCycle(input);
+  ledger.release();
+  const m = stage(record, 'magellan');
+  assert.equal(m.status, 'ok', JSON.stringify(m.failures));
+  assert.equal(m.counts.files, 1);
+  assert.ok(existsSync(m.outputs.state) && existsSync(m.outputs.run));
+  const [file] = JSON.parse(readFileSync(m.outputs.files, 'utf8'));
+  assert.equal(file.sourceDocumentId, fileIdOf(sha256(Buffer.from(fees))));
+  assert.equal(stage(record, 'rosetta').counts.converted, 3);
+  assert.ok(m.spendUsd > 0, 'Magellan spends through the same wrapper and ledger');
+  assert.ok(web.requests.every((q) => /contact ops@example\.test/.test(q.headers['user-agent'])));
+  assert.deepEqual(checkInstitutionList([{ id: 'x' }]),
+    ['1 entries need a whole-number id, a name and a homeUrl']);
+});
+
+test('should_score_only_practice_texts_even_when_a_case_text_names_a_key_institution', async () => {
+  const k = key([line(300, 900000010, 'NSF Fee')]);
+  k.institutions.push({ ...k.institutions[0], institutionId: 300, name: 'Institution 300',
+    documents: [{
+      textId: 900000010, sourceDocumentId: 900000010, url: '', textSha: null, fetchedAt: null,
+    }] });
+  const { input, ledger } = setup({ k });
+  input.casebook = { cases: [caseOf('C1', 900000010, 'present', 300)], problems: [] };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'casebook').counts.passed, 1, 'the case text was read');
+  assert.equal(record.score.final!.covered, 2, 'its fee is not counted for institution 300');
+  assert.equal(record.score.final!.readerFees, 4);
 });

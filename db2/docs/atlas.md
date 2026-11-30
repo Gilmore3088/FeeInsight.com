@@ -1,12 +1,12 @@
 # Atlas, the run orchestrator
 
-Code: `src/atlas/` (`cycle.ts`, `stages.ts`, `gates.ts`, `record.ts`, `cli.ts`). Tests:
-`src/atlas/atlas.test.ts` (run with `npm test`).
+Code: `src/atlas/` (`cycle.ts`, `stages.ts`, `fetch.ts`, `gates.ts`, `record.ts`, `cli.ts`).
+Tests: `src/atlas/atlas.test.ts` (run with `npm test`).
 
 ## The job
 Atlas runs one whole cycle with no person in it, and writes down everything that happened:
 
-1. Magellan finds and fetches sources (a slot today, wired once Magellan merges, PR #3046).
+1. Magellan finds and fetches sources, when an institution list is given.
 2. Rosetta turns every stored text and stored file into one standard text.
 3. Knox reads the fees.
 4. Darwin checks each fee Knox kept.
@@ -14,30 +14,50 @@ Atlas runs one whole cycle with no person in it, and writes down everything that
 6. Deming's casebook checks the run: every case passes or fails.
 
 Atlas does none of that work itself. Each stage calls the agent's own exported functions
-(`convertSource` and `storedTextSource`, `readDocument`, `checkDocument`, Deming's `score`,
-`coverage` and `checkCasebook` over `loadDarwinRun`). Atlas only passes one stage's output to the next, counts, and keeps every failure.
-Atlas makes no model call. It is plain code, like the budgets, the quote check and the score.
+(`runMagellan`, `convertSource` and `storedTextSource`, `readDocument`, `checkDocument`,
+Deming's `score`, `coverage` and `checkCasebook` over `loadDarwinRun`). Atlas only passes one
+stage's output to the next, counts, and keeps every failure. Atlas makes no model call. It is
+plain code, like the budgets, the quote check and the score.
+
+## Magellan in the cycle
+With `--institutions <list.json>` (each entry an id, a name and a home page address), Magellan
+runs first, through the cycle's wrapper and ledger. It fetches only under robots.txt, with a
+User-Agent that names the operator: `--contact` (an email or web address) is required with an
+institution list. Its state, stored files, review list and run file stay in its own folder
+(`--magellan-out`, default `out/magellan`). Every listed institution's current stored files
+(primary and supporting) go to Rosetta, including institutions Magellan skipped because they
+were checked within 90 days or are blocked. A stored file's id comes from its hash, in its own
+range (from 10^12 up), so the same bytes keep the same id and never meet a stored text's id.
+Without an institution list nothing is fetched and the stage is marked skipped.
 
 ## The casebook in every cycle
 The casebook's own texts (`casebookTexts`) are read in the same cycle as the practice texts, by
-the same Knox and Darwin, so every case is tested every run. The casebook stage then checks
-Darwin's verdicts and Knox's report from this cycle with Deming's checker. A failed case, or a
-case file with a problem, makes the stage fail and writes an issue draft. Case texts belong to no
-practice-key institution, so they do not change the score.
+the same Knox and Darwin, so every case is tested every run. A case whose text id is already a
+practice text is checked against the practice read; its excerpt is not added. The casebook stage
+checks Darwin's verdicts and Knox's report from this cycle with Deming's checker.
 
-Every text id must name one document. If an id is used twice (a practice text and a case text, or
-a text and a stored file), Rosetta reads only the first and the stage fails, so no fee is filed
-under the wrong document.
+Fees from case texts are never scored, even when a case names a practice-key institution, and
+they are written to their own files (`knox-case-fees.json`, `darwin-case-fees.json`);
+`knox-fees.json` and `darwin-fees.json` hold practice texts only. Records, verdicts and reports
+hold both, since the casebook check reads them.
+
+The casebook stage fails, with an issue draft, when a case fails, a case file has a problem, the
+casebook holds no cases, or its folder is missing or cannot be read. The cycle still runs and
+the run record is still written.
+
+Every text id must name one document. If an id is used twice (two texts, or a text and a stored
+file), Rosetta reads only the first and the stage fails, so no fee is filed under the wrong
+document.
 
 ## Money
-One cycle uses one model wrapper over one ledger file, so Knox and Darwin share the $400 cap
-and $200 pause James approved. The cycle also has its own budget (`--budget-usd`, at most $200):
-it becomes a lower pause point on the same wrapper, counted from what the ledger already holds.
-When the wrapper refuses a call at the cap or the pause, Atlas stops the cycle:
+One cycle uses one model wrapper over one ledger file, so Magellan, Knox and Darwin share the
+$400 cap and $200 pause James approved. The cycle also has its own budget (`--budget-usd`, at
+most $200): it becomes a lower pause point on the same wrapper, counted from what the ledger
+already holds. When the wrapper refuses a call at the cap or the pause, Atlas stops the cycle:
 
 - no more calls go out from any stage;
-- documents not yet read are listed as not reached, and fees not yet checked are rejected as
-  `not_checked` by Darwin's own rule, so nothing is lost;
+- institutions and documents not yet reached are listed as such, and fees not yet checked are
+  rejected as `not_checked` by Darwin's own rule, so nothing is lost;
 - the stages after it are marked skipped, and there is no score for that run;
 - the run record says which stage it stopped in, why, and what the ledger held.
 
@@ -55,14 +75,15 @@ still holds, because the wrapper counts those calls before it sends them.
   counts, spend and failures; the prompt and checker versions; the key used; the budget and
   spend; Knox's score and the final score (after Darwin); the gates; the comparison with the
   previous run; and the issue drafts written.
-- `out/atlas/runs/<run id>/`: each stage's output files (Knox's fees, records and report,
-  Darwin's fees, verdicts and report), in the same shapes as Knox's and Darwin's own CLIs.
+- `out/atlas/runs/<run id>/`: each stage's output files (Magellan's file list; Knox's fees,
+  case fees, records and report; Darwin's fees, case fees, verdicts and report; the casebook
+  results), in the same shapes as the agents' own CLIs.
 - `out/atlas/issues/<run id>-<what>.md`: issue drafts. The first line is the title, the rest is
   the body in plain words.
 
 A stage is `ok`, `failed` (it ran and something in it went wrong, each listed), `stopped` (the
-cap or pause was reached in it), `skipped` (not run, because the cycle stopped) or `not_wired`
-(not built into Atlas yet; only Magellan). The cycle is `complete`, `failed` or `stopped`.
+cap or pause was reached in it) or `skipped` (not run: the cycle stopped, a stage it needs gave
+nothing, or it was not asked for). The cycle is `complete`, `failed` or `stopped`.
 
 ## Gates and the previous run
 The final fees are scored on the practice key and compared with the bar in PLAN.md:
@@ -78,8 +99,8 @@ before it becomes a hard fail.
 
 ## Issue drafts
 Atlas writes a draft when a stage failed (a casebook case included), when the cycle stopped at
-the cap or pause, when a gate was not passed, or when the score dropped. It never calls GitHub or any network. A later
-step decides whether to file a draft.
+the cap or pause, when a gate was not passed, or when the score dropped. It never calls GitHub.
+A later step decides whether to file a draft.
 
 ## The practice key only
 Atlas runs only the practice key (kind `dev`). It refuses a key of any other kind, and refuses
@@ -89,14 +110,10 @@ a key path in the private key folder or with "sealed" in it before anything is o
 ## Run
 ```
 node src/atlas/cli.ts --texts <texts.json> --key <practice key.json> --ledger out/ledger.jsonl \
-  --model <id> --input-price <usd per million> --output-price <usd per million> --budget-usd <n>
+  --model <id> --input-price <usd per million> --output-price <usd per million> --budget-usd <n> \
+  [--institutions <list.json> --contact <email or web address>]
 ```
 `texts.json` is the same file Knox's CLI reads. The casebook is read from `casebook/` (change
 with `--casebook` and `--root`). It prints the run record's path and any issue drafts, and exits
 1 when the cycle stopped or failed or a gate was not passed. Nothing runs it on a schedule; a
 person starts it.
-
-## Wiring Magellan (follow-up, once PR #3046 merges)
-`CycleInput.fetch` takes a `FetchStage`, which returns the stored files (`FileDocument`: document
-id, institution id, file path, format). The follow-up wraps `runMagellan` and maps its stored
-documents to that shape; Rosetta then converts them.

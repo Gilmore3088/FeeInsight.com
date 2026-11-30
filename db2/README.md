@@ -28,7 +28,8 @@ Plan: "FeeInsight DB2: what's wrong and the plan" (https://claude.ai/artifact/MQ
 - `src/magellan/`: Magellan, the source finder. Finds and fetches each institution's fee sources
   under robots.txt, labels and stores them, re-fetches past 90 days. See `docs/magellan.md`.
 - `src/atlas/`: Atlas, the run orchestrator. One command runs Rosetta, Knox, Darwin and Deming's
-  score on the practice key under one capped wrapper, writes a run record and issue drafts. See `docs/atlas.md`.
+  score on the practice key and the casebook (and Magellan, given an institution list) under one
+  capped wrapper, writes a run record and issue drafts. See `docs/atlas.md`.
 
 ## Order of work
 1. Answer key: draw 30 random institutions, record every fee line, a person confirms 20%.

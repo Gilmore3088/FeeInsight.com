@@ -15,8 +15,8 @@ code in `db2/src/<name>/`, one job each (plain-code checks such as the quote che
 
 | Agent | Job | State |
 |---|---|---|
-| Atlas | Runs the weekly cycle under the spend cap; writes an issue draft when a gate or stage fails | built (`src/atlas`), plain code; casebook wired; Magellan slot wired once it merges |
-| Magellan | Finds each institution's fee schedule, fetches it, stores it with a fetch date, re-fetches past 90 days | to build |
+| Atlas | Runs the weekly cycle under the spend cap; writes an issue draft when a gate or stage fails | built (`src/atlas`), plain code; drives Magellan, Rosetta, Knox, Darwin, Deming's score and casebook |
+| Magellan | Finds each institution's fee schedule, fetches it, stores it with a fetch date, re-fetches past 90 days | built (`src/magellan`), not yet run on real sites |
 | Rosetta | Turns every stored document into one standard text | built (`src/rosetta`) |
 | Knox | Reads fees with exact quote, product, tier and audience | built (`src/knox`) |
 | Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | built (`src/darwin`), not yet scored |
@@ -170,10 +170,12 @@ Run: `node src/magellan/cli.ts --institutions <list.json> --out out/magellan --l
 
 ## Atlas: the run orchestrator (2026-11-30, branch db2/atlas)
 Built in `src/atlas/` (plain code, no model call of its own; rules in `docs/atlas.md`), not yet
-run on a real model. One command runs Rosetta, Knox, Darwin, Deming's score on the practice key and
-Deming's casebook, through one capped wrapper and one ledger file, with a cycle budget that is a
+run on a real model. One command runs Magellan (when an institution list is given), Rosetta, Knox,
+Darwin, Deming's score on the practice key and Deming's casebook, through one capped wrapper and one ledger file, with a cycle budget that is a
 lower pause point on that wrapper. The casebook's own texts are read in the same cycle, so every
-case is tested every run. At the cap or pause it stops cleanly and records the stage it stopped in.
+case is tested every run; fees from case texts are never scored and go to their own files.
+Magellan's current stored files for every listed institution go to Rosetta; `--contact` names the
+operator in its User-Agent. At the cap or pause it stops cleanly and records the stage it stopped in.
 It writes `out/atlas/runs/<run id>.json` (every stage, input, output, count, spend per stage, both
 scores and every failure), compares the final score with the gates (precision 97, recall 85,
 coverage 90; `gatesPassed`) and with the last complete run on the same key (a drop of more than 1
@@ -182,8 +184,6 @@ stops, a gate is not passed, a case fails or the score drops. It never calls Git
 filing drafts is a later step. It refuses any key but a practice (`dev`) key. The command exits 1 on
 a stop, a failed stage or a failed gate; a drop alone does not fail it yet, because two runs of one
 version differ by about 2 points: James decides when a drop becomes a hard fail.
-Magellan (PR #3046) has a typed slot (`FetchStage` in `src/atlas/record.ts`), wired in a follow-up
-once it merges.
 
 Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger out/ledger.jsonl
 --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.

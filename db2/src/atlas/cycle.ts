@@ -15,7 +15,9 @@ import { KNOX_PROMPT_VERSION } from '../knox/prompt.ts';
 import { DARWIN_PROMPT_VERSION } from '../darwin/prompt.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
-import { casebookTexts, type Casebook } from '../deming/casebook.ts';
+import { casebookTexts, loadCasebook, type Casebook } from '../deming/casebook.ts';
+import { toFeeLine } from '../fees/record.ts';
+import { keptFeeLines } from '../darwin/check.ts';
 import { checkGates, drops, issueDrafts, previousRun, writeIssueDrafts } from './gates.ts';
 import {
   newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
@@ -80,6 +82,17 @@ export function refuseSealedKey(key: KeyFile): void {
   }
 }
 
+/** The casebook, or why it could not be read. A missing or unreadable folder comes back as a
+ * problem, so the cycle still runs and the casebook stage records it as a failure. */
+export function readCasebook(dir: string, root: string): Casebook {
+  try {
+    return loadCasebook(dir, root);
+  } catch (err) {
+    const why = `the casebook folder ${dir} could not be read: ${(err as Error).message}`;
+    return { cases: [], problems: [why] };
+  }
+}
+
 export interface CycleInput {
   runId: string;
   outDir: string;                    // out/atlas: runs/ and issues/ go under it
@@ -92,7 +105,7 @@ export interface CycleInput {
   key: KeyFile;                      // the practice key
   keyPath: string;
   casebook?: Casebook;               // Deming's casebook; its texts are read in the same cycle
-  fetch?: FetchStage;                // SLOT: Magellan, wired once PR #3046 merges
+  fetch?: FetchStage;                // Magellan (fetch.ts), when an institution list is given
   now: () => Date;
   log?: (line: string) => void;
 }
@@ -167,15 +180,24 @@ export async function runCycle(
       if (r.stoppedBy) setStop(/cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
     });
   } else {
-    stages.set('magellan', newStage('magellan', 'not_wired',
-      'Magellan is not on main yet (PR #3046); the cycle reads the stored texts given'));
+    stages.set('magellan', newStage('magellan', 'skipped',
+      'no institution list was given, so nothing was fetched; '
+      + 'the cycle reads the stored texts given'));
   }
 
   // The casebook's own texts are read with the practice texts, so every case is tested each run.
+  // A case on a text the practice set already holds is checked against that read instead.
+  // Fees from case texts are kept apart: they are never scored and go to their own files.
   const book = input.casebook;
-  const bookUsable = book !== undefined && book.problems.length === 0;
+  const bookUsable = book !== undefined && book.problems.length === 0 && book.cases.length > 0;
   const sets: TextSet[] = [{ from: input.textsPath, texts: input.texts }];
-  if (bookUsable) sets.push({ from: 'casebook', texts: casebookTexts(book.cases) });
+  const caseTexts = bookUsable ? casebookTexts(book.cases) : {};
+  for (const id of Object.keys(caseTexts)) if (id in input.texts) delete caseTexts[id];
+  const caseIds = new Set(Object.keys(caseTexts).map(Number));
+  if (caseIds.size) sets.push({ from: 'casebook', texts: caseTexts });
+  type FromText = { record: { sourceDocumentId: number } };
+  const isPractice = (r: FromText) => !caseIds.has(r.record.sourceDocumentId);
+  const isCase = (r: FromText) => !isPractice(r);
 
   let docs: Doc[] = [];
   const rosettaInputs = {
@@ -194,8 +216,10 @@ export async function runCycle(
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);
+    const toLines = (rs: typeof k.records) => rs.map((r) => toFeeLine(r.record));
     s.outputs = {
-      fees: writeJson(stageDir, 'knox-fees.json', k.fees),
+      fees: writeJson(stageDir, 'knox-fees.json', toLines(k.records.filter(isPractice))),
+      caseFees: writeJson(stageDir, 'knox-case-fees.json', toLines(k.records.filter(isCase))),
       records: writeJson(stageDir, 'knox-records.json', k.records),
       report: writeJson(stageDir, 'knox-report.json',
         { runId, prompt: KNOX_PROMPT_VERSION, model: input.model, documents: k.documents }),
@@ -218,7 +242,9 @@ export async function runCycle(
     s.failures.push(...d.failures);
     darwinVerdictsPath = writeJson(stageDir, 'darwin-verdicts.json', d.verdicts);
     s.outputs = {
-      fees: writeJson(stageDir, 'darwin-fees.json', d.fees),
+      fees: writeJson(stageDir, 'darwin-fees.json', keptFeeLines(d.verdicts.filter(isPractice))),
+      caseFees: writeJson(stageDir, 'darwin-case-fees.json',
+        keptFeeLines(d.verdicts.filter(isCase))),
       verdicts: darwinVerdictsPath,
       report: writeJson(stageDir, 'darwin-report.json',
         { runId, prompt: DARWIN_PROMPT_VERSION, model: input.model, documents: d.documents }),
@@ -233,8 +259,10 @@ export async function runCycle(
       s.note = 'not run: Knox or Darwin produced no output';
       return;
     }
-    score.knox = summarize(input.key, knoxOut.fees);
-    score.final = summarize(input.key, darwinOut.fees);
+    // Only fees read from practice texts are scored; case texts are left out.
+    const knoxPractice = knoxOut.records.filter(isPractice).map((r) => toFeeLine(r.record));
+    score.knox = summarize(input.key, knoxPractice);
+    score.final = summarize(input.key, keptFeeLines(darwinOut.verdicts.filter(isPractice)));
     s.counts = {
       keyLines: score.final.keyLines, knoxFees: score.knox.readerFees,
       finalFees: score.final.readerFees, matched: score.final.matched,
@@ -247,7 +275,10 @@ export async function runCycle(
     await stage('casebook', { cases: book.cases.length }, (s) => {
       if (!bookUsable) {
         for (const p of book.problems) s.failures.push({ item: 'casebook files', detail: p });
-        s.note = 'the case files have problems, so no case was checked';
+        if (!book.cases.length) {
+          s.failures.push({ item: 'casebook', detail: 'the casebook holds no cases' });
+        }
+        s.note = 'the casebook could not be used, so no case was checked';
         return;
       }
       const reportPath = stages.get('knox')?.outputs.report;
