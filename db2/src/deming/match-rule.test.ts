@@ -45,18 +45,27 @@ test('should_treat_a_statement_cycle_and_a_month_as_one_unit', () => {
   assert.equal(unitsClash({ unit: 'other' } as FeeLine, { unit: 'per_day' } as FeeLine), false);
 });
 
-test('should_pair_so_that_one_fee_cannot_take_the_key_line_another_needed', () => {
-  // Reader fee 0 fits both key lines; reader fee 1 fits only the first. The first-best pairing
-  // would give reader fee 0 the first line and leave one fee unmatched; the best pairing matches both.
+test('should_never_trade_an_exact_pair_for_two_looser_ones', () => {
+  // Pairing to raise the count would give A to b and B to a (each 67% alike) instead of A to a
+  // (identical). The most alike pair is made first; b and B are different fees and stay apart.
   const key = [
-    keyLine({ feeName: 'overdraft', quote: 'Overdraft Paid Item $30 | Overdraft Item $30', unit: 'per_item' }),
-    keyLine({ feeName: 'overdraft', quote: 'Paid Item $30', unit: 'per_item' }),
+    keyLine({ feeName: 'overdraft', quote: 'Overdraft Item Paid $30', unit: 'per_item' }),
+    keyLine({ feeName: 'overdraft', quote: 'Overdraft Item Returned $30', unit: 'per_item' }),
   ];
   const reader = [
-    readerFee({ family: 'overdraft', feeName: 'Overdraft Paid Item', quote: 'Overdraft Paid Item $30' }),
-    readerFee({ family: 'overdraft', feeName: 'Overdraft Item', quote: 'Overdraft Item $30' }),
+    readerFee({ family: 'overdraft', feeName: 'Overdraft Item Paid', quote: 'Overdraft Item Paid $30' }),
+    readerFee({ family: 'overdraft', feeName: 'Overdraft Paid Daily', quote: 'Overdraft Paid Daily $30' }),
   ];
-  assert.deepEqual(counts(key, reader), { matched: 2, wrongPrice: 0, extra: 0, missed: 0 });
+  assert.deepEqual(counts(key, reader), { matched: 1, wrongPrice: 0, extra: 1, missed: 1 });
+  assert.deepEqual(pairUp(key, reader), [{ k: 0, r: 0 }]);
+});
+
+test('should_pair_by_price_first_then_likeness_then_document_order', () => {
+  // Same price beats a closer description at another price; equal likeness goes in key order.
+  const key = [keyLine({ quote: 'Return Item Fee: $30' }), keyLine({ quote: 'Return Item Fee: $30' })];
+  const reader = [readerFee({ amountUsd: 25, quote: 'Return Item Fee: $25' }), readerFee({})];
+  assert.deepEqual(pairUp(key, reader), [{ k: 0, r: 1 }, { k: 1, r: 0 }]);
+  assert.deepEqual(counts(key, reader), { matched: 1, wrongPrice: 1, extra: 0, missed: 0 });
 });
 
 test('should_still_report_a_wrong_price_when_the_descriptions_are_alike', () => {
@@ -154,9 +163,4 @@ test('should_pin_the_overdraft_sibling_limit_and_let_the_right_row_win', () => {
   assert.deepEqual(counts([transfer], [odFee, transferRow]), { matched: 1, wrongPrice: 0, extra: 1, missed: 0 });
   assert.deepEqual(pairUp([transfer], [odFee, transferRow]), [{ k: 0, r: 1 }]);
   assert.equal(r.total.matched, 1);
-});
-
-test('should_refuse_more_pairs_than_the_weights_can_order', () => {
-  const many = Array.from({ length: 1000 }, () => keyLine({}));
-  assert.throws(() => score(many, many.map(() => readerFee({}))), /too many for the pairing weights/);
 });

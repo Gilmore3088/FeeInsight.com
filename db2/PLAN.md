@@ -240,20 +240,20 @@ Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger o
 Deming's pairing rule, decided on principle (`docs/scoring.md`): a reader fee and a key line are
 the same fee when institution, family, price and stated unit agree and either the words are 60%
 alike or the reader's fee name sits in the key's quote; different price, family or stated unit
-never pair, and a line kept from its counterpart that way cannot be paired with a near-alike
-line instead; pairs are chosen one to one for the best overall result, not first come. Rescoring
+never pair; pairs are made one to one, same price first, then the most alike first, so a
+close pair is never traded for two looser ones. Rescoring
 the last three Atlas runs' final (Darwin) fees, no model call:
 
 | Run | Old rule P / R | New rule P / R |
 |---|---|---|
-| atlas-2026-11-30T16-27-24-782Z | 85.0% / 58.5% | 89.2% (84.6 to 92.5) / 61.3% |
-| atlas-2026-11-30T16-53-08-269Z | 85.1% / 68.8% | 88.7% (84.4 to 91.8) / 71.6% |
-| atlas-2026-11-30T17-30-35-124Z | 86.4% / 69.1% | 90.3% (86.3 to 93.3) / 72.2% |
+| atlas-2026-11-30T16-27-24-782Z | 85.0% / 58.5% | 90.0% (85.6 to 93.2) / 61.9% |
+| atlas-2026-11-30T16-53-08-269Z | 85.1% / 68.8% | 89.4% (85.2 to 92.4) / 72.2% |
+| atlas-2026-11-30T17-30-35-124Z | 86.4% / 69.1% | 90.7% (86.7 to 93.6) / 72.5% |
 
 Practice-key corrections (separate commit): 11 proposed in `docs/practice-key-corrections.md`
 (3 wrong prices, 2 missing second prices, 6 quotes that name no fee), each with the stored text's
 words, applied only when James accepts it line by line (`npm run key:correct`). With all 11 and
-the new rule: 92.1% / 63.0%, 91.1% / 73.2%, 92.8% (89.2 to 95.3) / 73.8% on the same three runs.
+the new rule: 92.9% / 63.5%, 91.8% / 73.8%, 93.2% (89.6 to 95.6) / 74.1% on the same three runs.
 
 DB1's baseline must be rescored by the same rule before any comparison: DB1's live fees
 (`node src/copy/db1-cli.ts live-fees <export>`) are not in any local file, so that number is

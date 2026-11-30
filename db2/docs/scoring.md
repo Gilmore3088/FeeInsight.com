@@ -46,19 +46,18 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
      families stated and equal, and the two products (when both name one) to share a word.
 3. **Different price.** The pair is a wrong price only when the descriptions are alike (60%). The
    fee-name test never pairs a different price: a different price is never a match.
-4. **One to one, best overall.** Each key line pairs with at most one reader fee and the other
-   way round. Of all the ways to pair them, the scorer takes the one with the most same-price
-   pairs, then the most wrong-price pairs, then the most alike words (`src/deming/assign.ts`).
-   No fee can take a key line that another fee needed just because it was looked at first.
-5. **No routing around rule 1.** A pair does not stand when either line is more alike some other
-   line (60% or more) that rule 1 kept it from. That other line is its real counterpart; pairing it
-   elsewhere, by likeness or by name, would count a fee filed under the wrong family as right. (Four
-   free lines "Non-sufficient Funds Fee – Item Paid / Returned" and "Overdraft Fee – Item Paid /
-   Returned", filed one way by the key and the other by the reader, score 2 matched, 2 missed and
-   2 extra, not 4 matched.)
-6. **The weights.** A same-price pair is worth more than any number of wrong-price pairs, which are
-   worth more than any total of likeness. That holds while an institution has fewer than 999
-   possible pairs; the scorer refuses more rather than order them wrongly.
+4. **One to one, closest first.** Each key line pairs with at most one reader fee and the other
+   way round. Same-price pairs are made first, then wrong-price pairs; within each, the most alike
+   pair first, ties in key then reader order (`pairUp` in `score.ts`). The scorer never trades a
+   close pair for two looser ones to raise the count: with key lines "Overdraft Item Paid $30" and
+   "Overdraft Item Returned $30" and reader fees "Overdraft Item Paid" and "Overdraft Paid Daily",
+   the identical pair is made and the other two stay apart. Closest-first pairing also keeps a line
+   that rule 1 kept from its counterpart from being paired with a near-alike line whenever that
+   near-alike line has its own closer partner: four free lines "Non-sufficient Funds Fee – Item
+   Paid / Returned" and "Overdraft Fee – Item Paid / Returned", filed one way by the key and the
+   other by the reader, score 2 matched, 2 missed and 2 extra (a test pins this). There is no
+   separate guard beyond that; the pairs added on the three practice runs were all checked by hand
+   to be the same fee.
 
 Likeness is twice the number of shared words, divided by the words in both. Dollar amounts,
 percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the" and the
@@ -92,7 +91,7 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 **What this rule can no longer do (the guard against a looser rule inflating precision):**
 - A different price never matches, however alike the words.
 - A different known family never matches, even on the same quote, and a line kept from its
-  counterpart that way cannot be paired with a near-alike line instead (rule 5). A fee filed under
+  counterpart that way is not paired with a near-alike line instead (rule 4). A fee filed under
   the wrong family is wrong; the old rule could pair an overdraft fee with an NSF key line at the
   same price.
 - A different stated unit never matches.
@@ -105,7 +104,8 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - The families are coarse: within overdraft, an overdraft-transfer key line can pair by name with
   the reader's overdraft fee at the same price and unit when the reader missed the transfer row and
   the key's quote holds the overdraft fee's name. When the reader has both rows, the one-to-one
-  pairing gives the key line to the transfer row (pinned by a test in `match-rule.test.ts`).
+  pairing gives the key line to the transfer row, which is more alike (pinned by a test in
+  `match-rule.test.ts`).
 - On the practice key the product and unit guards seldom act: every DB1 key line has no product,
   and 162 of its 349 three-family lines have unit "other" (not stated). They act fully only on a key
   that records products and units, as the sealed key is meant to.

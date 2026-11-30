@@ -2,8 +2,6 @@
 // sealed answer key and reports precision and recall. It is the only scorer in DB2.
 // Rules are written out in docs/scoring.md. Change them there and here together.
 
-import { bestPairs, type Edge } from './assign.ts';
-
 export type PriceKind = 'flat' | 'rate' | 'range' | 'free' | 'varies';
 
 export interface FeeLine {
@@ -138,24 +136,19 @@ export function samePrice(a: FeeLine, b: FeeLine): boolean {
   }
 }
 
-/** What the rule says about one key line and one reader fee.
- * - `blocked`: the descriptions are alike (SAME_FEE) but two known families or two stated units differ.
- * - `pair`: they may be paired. At the same price, either the descriptions are alike or one line's
- *   printed fee name sits in the other's quote (`named`), with both families known and equal and
- *   the products not different. At a different price, only alike descriptions pair (a wrong price).
- * - null: nothing ties them. */
-export type Judgement =
-  | { kind: 'pair'; like: number; price: boolean; named: boolean }
-  | { kind: 'blocked'; like: number }
-  | null;
+/** Whether a key line and a reader fee may be paired, and how alike they are. Two known families
+ * or two stated units that differ never pair. At the same price, either the descriptions are alike
+ * (SAME_FEE) or one line's printed fee name sits in the other's quote (`named`), with both families
+ * known and equal and the products not different. At a different price, only alike descriptions
+ * pair (a wrong price). Null when nothing ties them. */
+export type Judgement = { like: number; price: boolean; named: boolean } | null;
 
 export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   const kf = familyOf(k, true), rf = familyOf(r, false);
+  if ((kf && rf && kf !== rf) || unitsClash(k, r)) return null;
   const like = sameFee(k, r), price = samePrice(k, r);
-  if ((kf && rf && kf !== rf) || unitsClash(k, r)) return like >= SAME_FEE ? { kind: 'blocked', like } : null;
   const named = price && kf != null && kf === rf && !productsDiffer(k, r) && (namedIn(r, k) || namedIn(k, r));
-  if (like >= SAME_FEE || named) return { kind: 'pair', like, price, named };
-  return null;
+  return like >= SAME_FEE || named ? { like, price, named } : null;
 }
 
 function wilson(hits: number, n: number): [number, number] | null {
@@ -180,40 +173,25 @@ const empty = (): Counts => ({
   keyLines: 0, readerFees: 0, matched: 0, wrongPrice: 0, extra: 0, missed: 0, audienceMixUps: 0, unitMismatches: 0,
 });
 
-// A same-price pair outweighs any number of different-price pairs, which outweigh any total of
-// likeness (each at most 1). So the pairing makes the most matches first, then the most
-// wrong-price pairs, then the most alike pairs.
-const SAME_PRICE_WEIGHT = 1_000_000;
-const OTHER_PRICE_WEIGHT = 1_000;
-
 /** The pairs the rule makes for one institution: indexes into `key` (scored lines only, no
- * 'varies') and `reader`. Exported so a person can see exactly which line each fee was paired with. */
+ * 'varies') and `reader`. Same-price pairs first, then wrong-price pairs; within each, the most
+ * alike first, ties in key then reader order. Each line pairs once. This never trades a close pair
+ * for two looser ones to raise the count. Exported so a person can see which line each fee took. */
 export function pairUp(scoredKey: FeeLine[], reader: FeeLine[]): { k: number; r: number }[] {
-  // The weights rank matches over wrong prices over likeness only while no total can overflow.
-  const most = Math.min(scoredKey.length, reader.length);
-  if (most * (OTHER_PRICE_WEIGHT + 1) >= SAME_PRICE_WEIGHT || most >= OTHER_PRICE_WEIGHT) {
-    throw new Error(`${most} possible pairs in one institution is too many for the pairing weights`);
+  const candidates: { k: number; r: number; like: number; price: boolean }[] = [];
+  scoredKey.forEach((k, ki) => reader.forEach((r, ri) => {
+    const j = judgePair(k, r);
+    if (j) candidates.push({ k: ki, r: ri, like: j.like, price: j.price });
+  }));
+  candidates.sort((a, b) => Number(b.price) - Number(a.price) || b.like - a.like || a.k - b.k || a.r - b.r);
+  const keyUsed = new Set<number>(), readerUsed = new Set<number>();
+  const chosen: { k: number; r: number }[] = [];
+  for (const c of candidates) {
+    if (keyUsed.has(c.k) || readerUsed.has(c.r)) continue;
+    keyUsed.add(c.k); readerUsed.add(c.r);
+    chosen.push({ k: c.k, r: c.r });
   }
-
-  const judged = scoredKey.map((k) => reader.map((r) => judgePair(k, r)));
-  // The most alike partner each line was kept from by a family or unit difference.
-  const blockedKey = scoredKey.map(() => 0), blockedReader = reader.map(() => 0);
-  judged.forEach((row, ki) => row.forEach((j, ri) => {
-    if (j?.kind !== 'blocked') return;
-    blockedKey[ki] = Math.max(blockedKey[ki], j.like);
-    blockedReader[ri] = Math.max(blockedReader[ri], j.like);
-  }));
-
-  const edges: Edge[] = [];
-  judged.forEach((row, ki) => row.forEach((j, ri) => {
-    if (j?.kind !== 'pair') return;
-    // A pair does not stand when either line is more alike a partner that the family or unit rule
-    // ruled out: that line's counterpart is the blocked one, and pairing it elsewhere (by likeness
-    // or by name) would route around the rule.
-    if (blockedKey[ki] > j.like || blockedReader[ri] > j.like) return;
-    edges.push({ row: ki, col: ri, weight: (j.price ? SAME_PRICE_WEIGHT : OTHER_PRICE_WEIGHT) + j.like });
-  }));
-  return bestPairs(scoredKey.length, reader.length, edges).map((e) => ({ k: e.row, r: e.col }));
+  return chosen;
 }
 
 function scoreInstitution(key: FeeLine[], reader: FeeLine[]): Counts {
