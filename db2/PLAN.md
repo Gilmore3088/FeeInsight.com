@@ -157,9 +157,10 @@ audience needs a named value the text contradicts; a named audience is never tur
 and a type rejection that names another known type is asked about once before it is kept as
 disputed. The prompt adds that a free fee is a fee and
 that a fee passing every check is kept. Applying only the plain-code rule to the run's own
-verdicts (no new model call) keeps 35 of the 42 (32 key matches, 3 not): precision 85.8%, recall
-67.6%, against Knox's 85.5% and 69.1%, scored the same way. This is an estimate from old verdicts;
-a real run with prompt 2 is next. Casebook case C0003.
+verdicts (no new model call) keeps 33 of the 42 (30 key matches, 3 not): precision 85.7%, recall
+67.0%, against Knox's 85.5% and 69.1%, scored the same way. The 2 rejections of a named consumer
+audience where the text did not say are left rejected here; in a run they are asked again. This is
+an estimate from old verdicts; a real run with prompt 2 is next. Casebook case C0003.
 
 ## Deming's casebook (2026-11-30, branch db2/deming-casebook)
 Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.
