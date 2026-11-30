@@ -40,7 +40,7 @@ export interface ScoreReport {
   byInstitution: Map<number, Score>;
 }
 
-const SAME_FEE = 0.6; // share of words two fee descriptions must have in common
+export const SAME_FEE = 0.6; // share of words two fee descriptions must have in common
 
 const cents = (n: number | null | undefined) => (n == null ? null : Math.round(n * 100));
 

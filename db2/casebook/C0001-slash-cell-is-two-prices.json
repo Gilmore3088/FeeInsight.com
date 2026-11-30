@@ -1,0 +1,29 @@
+{
+ "id": "C0001-slash-cell-is-two-prices",
+ "causedBy": "knox",
+ "cause": "A table cell printed as two prices split by a slash (\"$0/$25\") was read as one range from $0 to $25. It is two prices: one row free, one row $25.",
+ "text": {
+  "institutionId": 900000001,
+  "textId": 900000001,
+  "page": null,
+  "excerpt": "Account Fees\nMonthly service charge | $0 | $0/$25",
+  "from": "fixture: db2/src/knox/knox.test.ts"
+ },
+ "expect": [
+  { "outcome": "present", "feeName": "Monthly service charge", "quote": "Monthly service charge | $0 | $0/$25",
+    "priceKind": "free", "amountUsd": null, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": null },
+  { "outcome": "present", "feeName": "Monthly service charge", "quote": "Monthly service charge | $0 | $0/$25",
+    "priceKind": "flat", "amountUsd": 25, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": null },
+  { "outcome": "absent", "feeName": "Monthly service charge", "quote": "Monthly service charge | $0 | $0/$25",
+    "priceKind": "range", "amountUsd": 0, "amountMaxUsd": 25, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": null }
+ ],
+ "confirmed": {
+  "how": "practice-key review",
+  "by": "hand review of the 37 unmatched fees of Knox prompt 3 on the practice key",
+  "on": "2026-11-29",
+  "record": "db2/PLAN.md, Milestone 2: prompt 3 notes (\"a $0/$25 cell read as a range\") and prompt 4 changes. The text here is the repo fixture that reproduces the cell, not the practice document, whose text is not in the repo."
+ }
+}

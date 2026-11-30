@@ -86,6 +86,17 @@ about 10 are a second Knox row whose key line was taken by a twin row; about 6 a
 has wrong against the text or misses; about 9 are fees outside the families or not in the key.
 Spend: $7.18 for these three runs, $14.00 in all.
 
+## Deming's casebook (2026-11-30, branch db2/deming-casebook)
+Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.
+A case holds the text (or its id and page), what the pipeline must or must not keep from it, the
+agent that caused it, the cause, and who confirmed it and when. `npm run casebook` checks the
+files; with `-- --fees <fees.json> --report <report.json>` it checks a run and exits 1 if any case
+fails. Plain code, no model (`docs/casebook.md`). Knox's fees file now carries each fee's family.
+Seed cases, from the practice-key review above: C0001 (a "$0/$25" cell read as a range) and C0002
+(a dormant fee filed as monthly maintenance), both on repo fixture text. Paper statement, service
+or equipment fees and tail-only quotes are written down in the doc but wait for the practice
+document's text. Not yet run on a real Knox run of the casebook texts (that costs model calls).
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed.
 - Access to the DB2 Supabase project: the connector here sees only DB1's project.

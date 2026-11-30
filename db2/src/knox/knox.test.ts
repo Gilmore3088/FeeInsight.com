@@ -109,7 +109,7 @@ test('the same fee read twice is kept once, and institution lines are in the sco
   assert.equal(r.fees.length, 1);
   const lines = institutionFeeLines([r, r]);
   assert.equal(lines.length, 1);
-  assert.deepEqual(Object.keys(lines[0]).sort(), ['amountMaxUsd', 'amountUsd', 'audience', 'feeName', 'institutionId', 'priceKind', 'product', 'quote', 'ratePct', 'unit']);
+  assert.deepEqual(Object.keys(lines[0]).sort(), ['amountMaxUsd', 'amountUsd', 'audience', 'family', 'feeName', 'institutionId', 'priceKind', 'product', 'quote', 'ratePct', 'unit']);
   const f = r.fees[0];
   assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, product: 'Other' }, family: 'nsf' }]).length, 1);
   assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, product: 'Other', quote: 'Other $32.00' }, family: 'nsf' }]).length, 2);

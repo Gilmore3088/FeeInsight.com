@@ -160,8 +160,9 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
   return out;
 }
 
-/** The kept fees of every document of one institution, as the scorer reads them, once each. */
-export function institutionFeeLines(results: ReadResult[]): FeeLine[] {
+/** The kept fees of every document of one institution, as the scorer reads them, once each,
+ * each with its family so Deming's casebook can check a fee filed under the wrong one. */
+export function institutionFeeLines(results: ReadResult[]): (FeeLine & { family: Family })[] {
   return dedupe(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
-    .map(({ record }) => toFeeLine(record));
+    .map(({ record, family }) => ({ ...toFeeLine(record), family }));
 }
