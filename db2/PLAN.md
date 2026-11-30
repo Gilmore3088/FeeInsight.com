@@ -141,7 +141,7 @@ same key: Darwin earns its place only if precision rises beyond run-to-run noise
 falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
 
 ## Magellan: the source finder (2026-11-30, branch db2/magellan)
-Built in `src/magellan/` (942 non-test lines; rules in `docs/magellan.md`). A model with one job
+Built in `src/magellan/` (1,015 non-test lines; rules in `docs/magellan.md`). A model with one job
 (`prompt.ts`): choose which public links are an institution's fee sources and label each one. Its
 tools are plain code: fetch under robots.txt with an honest User-Agent, 2 s or the Crawl-delay
 between requests to one host, read links and site maps, store each file once by SHA-256 with its

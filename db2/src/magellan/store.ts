@@ -39,6 +39,10 @@ export interface DocumentRow {
   clickPath: string | null;
   labelledBy: string;
   notes: string | null;
+  // Magellan's memory, not database columns (the loader puts them in notes): set when the host
+  // holding this source refused and was not the institution's own, so it is not asked again.
+  refusedAt?: string | null;
+  refusedHost?: string | null;
 }
 
 /** The source columns of an `institutions` row. */
@@ -50,6 +54,11 @@ export interface InstitutionState {
   sourceStatus: SourceStatus;
   sourceCheckedAt: string | null;
   sourceNotes: string | null;
+  // Magellan's memory, not database columns: the hosts the institution was seen on (where its
+  // home page landed and where its stored sources sit), and how many runs in a row its site was
+  // down or busy.
+  seenHosts?: string[];
+  busyRuns?: number;
 }
 
 export interface MagellanState { institutions: Record<string, InstitutionState>; documents: DocumentRow[] }
@@ -100,6 +109,15 @@ export function upsertDocument(state: MagellanState, row: DocumentRow): Document
 
 export type Visit = 'blocked' | 'fresh' | 'refresh' | 'find';
 
+/** Three runs in a row with the site down or busy puts an institution on the review list. */
+export const BUSY_RUNS_FOR_REVIEW = 3;
+
+/** A source Magellan should fetch again: fetched by Magellan, over 90 days old, and its host has
+ * not refused. */
+export function isStale(d: DocumentRow, now: Date): boolean {
+  return d.fetchedVia === 'plain' && !d.refusedAt && now.getTime() - Date.parse(d.fetchedAt) > FRESH_DAYS * DAY_MS;
+}
+
 /** What a run should do for one institution. Blocked is never retried by Magellan: a person
  * clears it by supplying the source. Anything checked or fetched over 90 days ago is redone. */
 export function visitFor(state: MagellanState, id: number, now: Date): Visit {
@@ -110,17 +128,27 @@ export function visitFor(state: MagellanState, id: number, now: Date): Visit {
   if (inst.sourceStatus === 'not_published') return old(inst.sourceCheckedAt) ? 'find' : 'fresh';
   const current = currentDocuments(state, id).filter((d) => d.fetchedVia === 'plain');
   if (!current.length) return 'find';
-  return current.some((d) => old(d.fetchedAt)) ? 'refresh' : 'fresh';
+  return current.some((d) => isStale(d, now)) ? 'refresh' : 'fresh';
 }
 
 export const currentDocuments = (state: MagellanState, id: number) =>
   state.documents.filter((d) => d.institutionId === id && (d.role === 'primary' || d.role === 'supporting'));
 
-/** The review list, as the `source_review_list` view shows it. */
+/** The review list: what the `source_review_list` view shows (blocked, not published), plus
+ * institutions whose site has been down or busy for three runs and ones with a source on another
+ * host that refused. A person looks at each. */
 export function reviewList(state: MagellanState) {
+  const refusedSource = new Set(state.documents.filter((d) => d.refusedAt).map((d) => d.institutionId));
+  const reasonOf = (i: InstitutionState): string | null =>
+    i.sourceStatus === 'blocked_for_automation' || i.sourceStatus === 'not_published' ? i.sourceStatus
+      : (i.busyRuns ?? 0) >= BUSY_RUNS_FOR_REVIEW ? 'site_down_or_busy'
+      : refusedSource.has(i.id) ? 'source_host_refused' : null;
   return Object.values(state.institutions)
-    .filter((i) => i.sourceStatus === 'blocked_for_automation' || i.sourceStatus === 'not_published')
-    .sort((a, b) => a.sourceStatus.localeCompare(b.sourceStatus) || a.id - b.id)
-    .map((i) => ({ id: i.id, name: i.name, websiteUrl: i.websiteUrl, reason: i.sourceStatus, findTier: i.findTier,
-      sourceCheckedAt: i.sourceCheckedAt, sourceNotes: i.sourceNotes }));
+    .map((i) => ({ i, reason: reasonOf(i) }))
+    .filter((x): x is { i: InstitutionState; reason: string } => x.reason !== null)
+    .sort((a, b) => a.reason.localeCompare(b.reason) || a.i.id - b.i.id)
+    .map(({ i, reason }) => ({ id: i.id, name: i.name, websiteUrl: i.websiteUrl, reason, findTier: i.findTier,
+      sourceCheckedAt: i.sourceCheckedAt, sourceNotes: i.sourceNotes,
+      refusedSources: state.documents.filter((d) => d.institutionId === i.id && d.refusedAt)
+        .map((d) => ({ url: d.url, host: d.refusedHost, at: d.refusedAt })) }));
 }

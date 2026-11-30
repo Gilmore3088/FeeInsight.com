@@ -61,7 +61,8 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 - The same file reached by two links in one search is stored once. A file stored before and found
   again takes the role it is given now, so an old `superseded` row only comes back if labelled so.
 - A page or file that asks not to be indexed (`noindex` or `none` in an `X-Robots-Tag` header or a
-  robots meta tag, for every crawler or for ours by name) is not stored; the report says so.
+  robots meta tag, for every crawler or for ours by name) is not stored, on a find or a re-fetch;
+  the report says so. A page that says `nofollow` (or `none`) gives no links to follow.
 
 ## Being a polite, honest visitor
 - **User-Agent**: `FeeInsightDB2-Magellan/1.0 (fee schedule research; public pages only; obeys
@@ -69,22 +70,29 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   kept in code.
 - **robots.txt** is read once per host before any page of it. The group that names
   `FeeInsightDB2-Magellan` exactly (any case) is used, else the `*` group; longest rule wins, a tie
-  goes to Allow. Lines may end in CR, LF or both. Redirects of robots.txt are followed (at most 5,
-  each checked for a refusal) and the file they end at is used. A robots.txt that is simply missing
-  (a 4xx on the first request) means no rules. Anything else that does not end in a readable file
-  (no answer, a 5xx, a redirect to nothing) means nothing on that host is fetched in the run. A
-  Crawl-delay over 60 seconds is treated as a refusal.
+  goes to Allow. Lines may end in CR, LF or both. Redirects of robots.txt are followed (at most 5)
+  and the file they end at is used. Each hop's host is checked against hosts already refused or
+  busy in the run, and a refusal or outage on a hop is recorded under that hop's host. A chain
+  ending in a 4xx means there is no file, so no rules (RFC 9309); a 401, 403 or 429 on any hop is
+  a refusal. No answer, a 5xx, a loop or a redirect to nothing means nothing on that host is
+  fetched in the run. A Crawl-delay over 60 seconds is treated as a refusal.
 - **A refusal** is a 401, 403 or 429, a bot challenge header (`cf-mitigated`,
   `x-amzn-waf-action`), or a short page asking to prove the visitor is human ("captcha", "verify
   you are human"). Weaker words ("access denied", "unusual traffic") count only on a page that did
   not answer 200. The host is not asked again in the run, and the notes name it.
-  - When the institution's own site refuses (its home page host, where the home page landed, or
-    their subdomains; or anything on the way to the home page), all work on it stops and it is
-    marked `blocked_for_automation`. Later runs skip it: a person clears it by supplying the source
-    by hand (`fetched_via = 'manual'`). Nothing is retried around a refusal.
-  - When another site refuses (a document host, say), only that source is skipped, with a note.
+  - Magellan remembers the hosts each institution was seen on (`seenHosts`: its home page host,
+    where the home page landed, and the hosts of its stored sources; subdomains count). When any
+    of them refuses, or anything on the way to the home page does, all work on the institution
+    stops and it is marked `blocked_for_automation`. Later runs skip it: a person clears it by
+    supplying the source by hand (`fetched_via = 'manual'`). Nothing is retried around a refusal.
+  - When an unrelated host refuses: during a search, only that source is skipped, with a note;
+    during a re-fetch (a stored address now redirects there), the row is marked with the host and
+    time (`refusedHost`, `refusedAt`), is never fetched again, and the institution goes on the
+    review list (`source_host_refused`).
 - **Busy or down**: a 5xx or no answer leaves that host alone for the rest of the run. It is not a
-  refusal and blocks nothing; stored rows are left as they are and the next run tries again.
+  refusal and blocks nothing; stored rows are left as they are and the next run tries again. An
+  institution whose own site is down or busy three runs in a row (`busyRuns`) goes on the review
+  list (`site_down_or_busy`).
 - **Spacing**: at least 2 seconds between requests to one host, or the Crawl-delay when longer,
   counted from the robots.txt request too. Institutions are visited one at a time.
 - **Only GET**, no cookies, no forms, no sign-in. An address carrying a user name or password is
@@ -96,9 +104,12 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 |---|---|
 | Never searched | Find |
 | `found` or `assembled`, every source fetched within 90 days | Nothing |
-| A source fetched over 90 days ago | Re-fetch each source. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410) is marked `superseded`, and the institution is searched again. A refusal by the own site blocks it. Anything else (busy, forbidden, out of fetch budget, another site refusing) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
+| A source fetched over 90 days ago | Re-fetch each such source; fresher ones are left alone. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410), or that now says noindex, is marked `superseded`, and the institution is searched again. A refusal by a host the institution was seen on blocks it; by an unrelated host, marks the row (see above). Anything else (busy, forbidden, out of fetch budget) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
 | `blocked_for_automation` | Nothing, ever, until a person clears it |
+
+`seenHosts`, `busyRuns`, `refusedHost` and `refusedAt` are Magellan's memory in `state.json`, not
+database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently
 Every request is in the run file with its address, status and outcome. The state, the review list
@@ -118,7 +129,7 @@ node src/magellan/cli.ts --institutions <list.json> --out out/magellan --ledger 
 from the environment. `out/` is gitignored. It writes:
 - `out/magellan/state.json`: the `source_documents` rows and the source columns of `institutions`.
 - `out/magellan/files/<sha256>.<ext>`: each file, once.
-- `out/magellan/review-list.json`: as the `source_review_list` view shows it.
+- `out/magellan/review-list.json`: what the `source_review_list` view shows, plus `site_down_or_busy` and `source_host_refused`.
 - `out/magellan/runs/<run id>.json`: what happened to each institution, the spend, and every request.
 
 To read a stored file: `node src/rosetta/convert-cli.ts out/magellan/<storagePath> <format>`.

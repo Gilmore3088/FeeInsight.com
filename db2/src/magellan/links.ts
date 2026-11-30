@@ -96,28 +96,33 @@ export const EXTENSION: Record<Format, string> = {
   embedded_viewer: 'html', image: 'img', office_file: 'office', other: 'bin',
 };
 
-const NOINDEX = /\b(noindex|none)\b/i;
+const DIRECTIVE = { noindex: /\b(noindex|none)\b/i, nofollow: /\b(nofollow|none)\b/i };
 const attr = (tag: string, name: string) => {
   const m = new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
   return m ? m[2] ?? m[3] ?? m[4] ?? '' : '';
 };
 
-/** Why a fetched page asks not to be kept (noindex or none, in an X-Robots-Tag header or a robots
- * meta tag, for every crawler or for ours by name), or null. */
-export function noindexReason(headers: Record<string, string>, body: Buffer, productToken: string, isHtml: boolean): string | null {
+/** Why a fetched page asks not to be kept (noindex) or not to have its links followed (nofollow),
+ * in an X-Robots-Tag header or a robots meta tag, for every crawler or for ours by name; or null. */
+export function robotsDirective(which: 'noindex' | 'nofollow', headers: Record<string, string>, body: Buffer,
+  productToken: string, isHtml: boolean): string | null {
   const token = productToken.toLowerCase();
+  const re = DIRECTIVE[which];
   for (const part of (headers['x-robots-tag'] ?? '').split(',')) {
     const m = /^\s*([a-z0-9_-]+)\s*:\s*(.+)$/i.exec(part);
     const forUs = !m || m[1].toLowerCase() === token;
-    if (forUs && NOINDEX.test(m ? m[2] : part)) return 'the X-Robots-Tag header says noindex';
+    if (forUs && re.test(m ? m[2] : part)) return `the X-Robots-Tag header says ${which}`;
   }
   if (!isHtml) return null;
   for (const tag of body.toString('utf8').match(/<meta\b[^>]*>/gi) ?? []) {
     const name = attr(tag, 'name').toLowerCase();
-    if ((name === 'robots' || name === token) && NOINDEX.test(attr(tag, 'content'))) return 'the page\'s robots meta tag says noindex';
+    if ((name === 'robots' || name === token) && re.test(attr(tag, 'content'))) return `the page's robots meta tag says ${which}`;
   }
   return null;
 }
+
+export const noindexReason = (headers: Record<string, string>, body: Buffer, productToken: string, isHtml: boolean) =>
+  robotsDirective('noindex', headers, body, productToken, isHtml);
 
 /** A short look at a page for the model: its title and the lines that mention fees. */
 export function pageGlimpse(html: string, limit = 1500): string {

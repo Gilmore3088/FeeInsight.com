@@ -352,3 +352,86 @@ test('the run file and review list are written after each institution, with the 
   assert.ok(run.fetches.length >= 2);
   assert.equal(JSON.parse(readFileSync(join(outDir, 'review-list.json'), 'utf8'))[0].id, 11);
 });
+
+// ---------- second review of #3046 ----------
+
+const OLD = new Date(T0.getTime() - 100 * DAY);
+
+test('refresh: a refusal by the host holding a stored source blocks the institution, even off the home host', async () => {
+  const state = storedState(OLD, SCHEDULE);
+  state.documents[0].url = 'https://docs-cdn.test/bank/fees.pdf';
+  const { ctx } = setup({ 'https://docs-cdn.test/bank/fees.pdf': { status: 403 } }, [], state);
+  const r = await refreshSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.equal(reviewList(ctx.state)[0].reason, 'blocked_for_automation');
+  assert.match(ctx.state.institutions['11'].sourceNotes!, /docs-cdn\.test/);
+});
+
+test('refresh: a redirect to an unrelated host that refuses marks the row, puts it on the review list, and is not asked again', async () => {
+  const state = storedState(OLD, SCHEDULE);
+  const { ctx, web } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: { status: 302, headers: { location: 'https://elsewhere.test/f.pdf' } },
+    'https://elsewhere.test/f.pdf': { status: 403 } }, [], state);
+  await refreshSources(ctx, INST);
+  const [doc] = ctx.state.documents;
+  assert.equal(doc.refusedHost, 'elsewhere.test');
+  assert.ok(doc.refusedAt);
+  assert.equal(ctx.state.institutions['11'].sourceStatus, 'found', 'the institution itself is not blocked');
+  const row = reviewList(ctx.state).find((x) => x.id === 11)!;
+  assert.equal(row.reason, 'source_host_refused');
+  assert.equal(row.refusedSources[0].host, 'elsewhere.test');
+  assert.equal(visitFor(ctx.state, 11, T0), 'fresh', 'a refused row is not fetched again');
+  const n = web.requests.length;
+  await refreshSources(ctx, INST);
+  assert.equal(web.requests.length, n);
+});
+
+test('refresh: one stale row does not re-fetch the fresh ones', async () => {
+  const state = storedState(OLD, SCHEDULE);
+  state.documents.push({ ...state.documents[0], url: `${SITE}/checking`, role: 'supporting', contentKind: 'product_page',
+    contentSha256: 'b'.repeat(64), fetchedAt: new Date(T0.getTime() - 5 * DAY).toISOString() });
+  const { ctx, web } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE, [`${SITE}/checking`]: '<p>x</p>' }, [], state);
+  await refreshSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/docs/fee-schedule.pdf`));
+  assert.ok(!web.paths().includes(`${SITE}/checking`));
+});
+
+test('refresh: a page that now says noindex is not stored again; it is superseded and the institution searched again', async () => {
+  const state = storedState(OLD, SCHEDULE);
+  const { ctx } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: { body: SCHEDULE, headers: { 'x-robots-tag': 'noindex' } }, [`${SITE}/`]: '<p>hi</p>' },
+    [{ action: 'done', note: 'none' }], state);
+  const r = await refreshSources(ctx, INST);
+  assert.match(r.visit, /refresh, then find/);
+  assert.equal(ctx.state.documents.length, 1);
+  assert.equal(ctx.state.documents[0].role, 'superseded');
+  assert.match(ctx.state.documents[0].notes!, /not to be indexed/);
+});
+
+test('a page that says nofollow gives no candidates', async () => {
+  const home = '<a href="/disclosures">Disclosures</a>';
+  const { ctx, model } = setup({ [`${SITE}/`]: home,
+    [`${SITE}/disclosures`]: '<meta name="robots" content="nofollow"><a href="/fee-schedule.pdf">Fee Schedule</a>' },
+  [{ action: 'open', n: [1] }, { action: 'done', note: '' }]);
+  const r = await findSources(ctx, INST);
+  assert.doesNotMatch(model.requests[1].messages.at(-1)!.content, /fee-schedule\.pdf/);
+  assert.match(model.requests[1].messages.at(-1)!.content, /not followed/);
+  assert.ok(r.problems.some((p) => /nofollow/.test(p)));
+});
+
+test('the host the home page lands on is remembered as the institution\'s own', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: { status: 301, headers: { location: 'https://newname.test/' } }, 'https://newname.test/': '<p>hi</p>' },
+    [{ action: 'done', note: '' }]);
+  await findSources(ctx, INST);
+  assert.deepEqual(ctx.state.institutions['11'].seenHosts, ['bank.test', 'newname.test']);
+});
+
+test('a site down or busy three runs in a row goes on the review list', async () => {
+  let state: MagellanState = { institutions: {}, documents: [] };
+  for (let run = 1; run <= 3; run++) {
+    const { ctx } = setup({ [`${SITE}/`]: { status: 503 } }, [], state);
+    await runMagellan(ctx, [INST]);
+    state = ctx.state;
+    assert.equal(state.institutions['11'].busyRuns, run);
+    assert.equal(reviewList(state).length, run >= 3 ? 1 : 0);
+  }
+  assert.equal(reviewList(state)[0].reason, 'site_down_or_busy');
+});

@@ -90,10 +90,11 @@ export function createFetcher(opts: FetcherOptions) {
     }
   }
 
-  /** robots.txt for one origin, read once per run. Redirects are followed (each hop checked for a
-   * refusal) and the file they end at is used. A 4xx on the first request means there is none
-   * (allow all); anything else that does not end in a readable file means the host is unreachable
-   * and nothing on it is fetched in this run. */
+  /** robots.txt for one origin, read once per run. Redirects are followed and the file they end
+   * at is used. Each hop's host is checked against hosts already refused or busy in this run, and
+   * a refusal or outage on a hop is recorded under that hop's host too. A chain that ends in a 4xx
+   * (other than a refusal) means there is no file: no rules (RFC 9309). No answer, a 5xx, or a
+   * chain that ends nowhere means the host is unreachable and nothing on it is fetched this run. */
   function robotsFor(origin: string): Promise<RobotsAnswer> {
     let p = robotsByOrigin.get(origin);
     if (!p) { p = readRobots(origin); robotsByOrigin.set(origin, p); }
@@ -104,10 +105,18 @@ export function createFetcher(opts: FetcherOptions) {
     let url = `${origin}/robots.txt`;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const host = new URL(url).host;
+      const before = refusedHosts.get(host);
+      if (before) return { refused: `robots.txt at ${host}: ${before} (earlier in this run)` };
+      const busy = busyHosts.get(host);
+      if (busy) return { unreachable: `robots.txt at ${host}: ${busy} (earlier in this run)` };
       const { res, at, error } = await raw(url, MIN_GAP_MS);
-      if (!res) return { unreachable: `robots.txt: no answer (${error})` };
+      if (!res) { busyHosts.set(host, `no answer (${error})`); return { unreachable: `robots.txt at ${host}: no answer (${error})` }; }
       const refused = refusalReason(res);
-      if (refused) return { refused: `robots.txt at ${host}: ${refused}` };
+      if (refused) { refusedHosts.set(host, refused); return { refused: `robots.txt at ${host}: ${refused}` }; }
+      if (busyStatus(res.status)) {
+        busyHosts.set(host, `the site answered ${res.status}`);
+        return { unreachable: `robots.txt at ${host}: the site answered ${res.status}` };
+      }
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.location;
         if (!loc) return { unreachable: `robots.txt: redirect ${res.status} with no address` };
@@ -123,8 +132,8 @@ export function createFetcher(opts: FetcherOptions) {
         nextSlot.set(pageHost, Math.max(nextSlot.get(pageHost) ?? 0, at + delay * 1000));
         return { robots };
       }
-      if (hop === 0 && res.status >= 400 && res.status < 500) return { robots: ALLOW_ALL };
-      return { unreachable: `robots.txt: the site answered ${res.status}${hop ? ' after a redirect' : ''}` };
+      if (res.status >= 400 && res.status < 500) return { robots: ALLOW_ALL };
+      return { unreachable: `robots.txt: the site answered ${res.status}${res.tooLarge ? ', too large' : ''}` };
     }
     return { unreachable: `robots.txt: more than ${MAX_REDIRECTS} redirects` };
   }

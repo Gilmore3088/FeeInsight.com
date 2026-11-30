@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRobots } from './robots.ts';
 import { createFetcher, MIN_GAP_MS, nodeHttpGet, PRODUCT_TOKEN, refusalReason, userAgent } from './fetcher.ts';
-import { extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, sitemapUrls } from './links.ts';
+import { extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, robotsDirective, sitemapUrls } from './links.ts';
 import { fakeWeb, PDF_WITH_TEXT, type Page } from './fakes.test.ts';
 
 const SITE = 'https://example.test';
@@ -104,15 +104,50 @@ test('robots.txt redirects are followed: same host, and to another host whose fi
   assert.ok(!cross.paths().includes(`${SITE}/`));
 });
 
-test('a robots.txt redirect that does not end in a readable file means nothing on the host is fetched', async () => {
-  const web = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/gone.txt' } }, [`${SITE}/`]: 'home' });
-  const r = await fetcherFor(web).get(`${SITE}/`);
-  assert.equal(r.kind, 'busy');
-  assert.ok(!web.paths().includes(`${SITE}/`));
+test('a robots.txt redirect chain: a 4xx at the end means no rules; a 5xx or a loop means nothing is fetched', async () => {
+  const missing = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/gone.txt' } }, [`${SITE}/`]: 'home' });
+  assert.equal((await fetcherFor(missing).get(`${SITE}/`)).kind, 'ok', 'RFC 9309: a 4xx is no file');
+  const down = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/r.txt' } }, [`${SITE}/r.txt`]: { status: 503 }, [`${SITE}/`]: 'home' });
+  assert.equal((await fetcherFor(down).get(`${SITE}/`)).kind, 'busy');
+  assert.ok(!down.paths().includes(`${SITE}/`));
   const loop = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/robots.txt' } }, [`${SITE}/`]: 'home' });
   assert.equal((await fetcherFor(loop).get(`${SITE}/`)).kind, 'busy');
-  const refused = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: 'https://waf.test/r' } }, 'https://waf.test/r': { status: 403 } });
-  assert.equal((await fetcherFor(refused).get(`${SITE}/`)).kind, 'refused');
+  for (const status of [401, 403, 429]) {
+    const refused = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: 'https://waf.test/r' } }, 'https://waf.test/r': { status } });
+    assert.equal((await fetcherFor(refused).get(`${SITE}/`)).kind, 'refused', `a ${status} on a hop is a refusal`);
+  }
+});
+
+test('a robots.txt redirect to a host already refused in the run is not asked again, and is a refusal', async () => {
+  const web = fakeWeb({ 'https://waf.test/a': { status: 403 }, [`${SITE}/robots.txt`]: { status: 302, headers: { location: 'https://waf.test/robots.txt' } }, [`${SITE}/`]: 'home' });
+  const f = fetcherFor(web);
+  assert.equal((await f.get('https://waf.test/a')).kind, 'refused');
+  const before = web.requests.length;
+  assert.equal((await f.get(`${SITE}/`)).kind, 'refused');
+  assert.deepEqual(web.paths().slice(before), [`${SITE}/robots.txt`], 'the refused hop host is not asked');
+});
+
+test('a robots.txt redirect to a busy host is not asked again; a refusal or outage on a hop is kept under the hop host', async () => {
+  const web = fakeWeb({ 'https://down.test/x': { status: 500 }, [`${SITE}/robots.txt`]: { status: 302, headers: { location: 'https://down.test/robots.txt' } },
+    'https://other.test/robots.txt': { status: 302, headers: { location: 'https://deny.test/robots.txt' } }, 'https://deny.test/robots.txt': { status: 403 },
+    'https://deny.test/page': 'page' });
+  const f = fetcherFor(web);
+  assert.equal((await f.get('https://down.test/x')).kind, 'busy');
+  const before = web.requests.length;
+  assert.equal((await f.get(`${SITE}/`)).kind, 'busy');
+  assert.deepEqual(web.paths().slice(before), [`${SITE}/robots.txt`]);
+  assert.equal((await f.get('https://other.test/')).kind, 'refused');
+  assert.equal(f.refusedHosts.has('deny.test'), true);
+  const n = web.requests.length;
+  assert.equal((await f.get('https://deny.test/page')).kind, 'refused');
+  assert.equal(web.requests.length, n, 'the hop host is not asked again');
+});
+
+test('nofollow is read from a robots meta tag or the X-Robots-Tag header', () => {
+  const body = Buffer.from('<meta name="robots" content="nofollow"><a href="/fees">Fees</a>');
+  assert.ok(robotsDirective('nofollow', {}, body, PRODUCT_TOKEN, true));
+  assert.ok(robotsDirective('nofollow', { 'x-robots-tag': 'none' }, Buffer.from(''), PRODUCT_TOKEN, false));
+  assert.equal(robotsDirective('nofollow', {}, Buffer.from('<meta name="robots" content="noindex">'), PRODUCT_TOKEN, true), null);
 });
 
 test('401, 429 and bot challenge headers are refusals', async () => {

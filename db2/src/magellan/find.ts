@@ -7,9 +7,10 @@
 import { gunzipSync } from 'node:zlib';
 import type { Message, ModelClient } from '../model/wrapper.ts';
 import { MAX_BYTES, PRODUCT_TOKEN, type Fetcher, type FetchResult } from './fetcher.ts';
-import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, sitemapUrls } from './links.ts';
+import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, robotsDirective,
+  sitemapUrls } from './links.ts';
 import { candidateLines, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
-import { CONTENT_KINDS, currentDocuments, saveFile, sha256, upsertDocument, type ContentKind,
+import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
 
 export const MAX_TURNS = 6;           // model calls per institution
@@ -74,11 +75,23 @@ class Session {
   constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string) {
     this.ctx = ctx;
     this.inst = inst;
-    this.ownHosts = new Set([siteOf(inst.homeUrl)]);
+    // The institution's own hosts: its home page, where the home page landed before, and where its
+    // stored sources sit. A refusal on any of them is the institution's own.
+    this.ownHosts = new Set([siteOf(inst.homeUrl), ...(ctx.state.institutions[String(inst.id)]?.seenHosts ?? []),
+      ...ctx.state.documents.filter((d) => d.institutionId === inst.id && !d.refusedAt).map((d) => siteOf(d.url))]);
     this.report = { id: inst.id, visit, status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
   }
 
-  /** The institution's own site: the home page's host and where the home page landed, without "www.". */
+  /** Keeps the own hosts and the run of down-or-busy runs in the institution's state. */
+  remember(): void {
+    const inst = this.ctx.state.institutions[String(this.inst.id)];
+    if (!inst) return;
+    for (const d of this.stored) this.ownHosts.add(siteOf(d.url));
+    inst.seenHosts = [...this.ownHosts].sort();
+    inst.busyRuns = this.ownBusy ? (inst.busyRuns ?? 0) + 1 : 0;
+  }
+
+  /** The institution's own site, by host without "www.", counting subdomains. */
   isOwn(host: string): boolean {
     const h = siteOf(`https://${host}`);
     return [...this.ownHosts].some((o) => h === o || h.endsWith(`.${o}`) || o.endsWith(`.${h}`));
@@ -160,10 +173,18 @@ class Session {
         continue;
       }
       const html = r.body.toString('utf8');
-      for (const l of extractLinks(html, r.url)) this.addCandidate(l.url, l.text, `page [${n}]`, c.path, c.depth + 1);
-      out.push(`[${n}] ${c.url}\n${pageGlimpse(html)}`);
+      const nofollow = this.followLinks(r, html, `page [${n}]`, c.path, c.depth + 1);
+      out.push(`[${n}] ${c.url}${nofollow ? ` (its links are not followed: ${nofollow})` : ''}\n${pageGlimpse(html)}`);
     }
     return out.join('\n\n');
+  }
+
+  /** Adds a page's links as candidates, unless the page says nofollow. Returns that reason, if any. */
+  followLinks(r: Extract<FetchResult, { kind: 'ok' }>, html: string, foundOn: string, path: string[], depth: number): string | null {
+    const nofollow = robotsDirective('nofollow', r.headers, r.body, PRODUCT_TOKEN, true);
+    if (nofollow) { this.report.problems.push(`nofollow: ${r.url}: ${nofollow}; its links are not used`); return nofollow; }
+    for (const l of extractLinks(html, r.url)) this.addCandidate(l.url, l.text, foundOn, path, depth);
+    return null;
   }
 
   async store(docs: any[]): Promise<string> {
@@ -229,7 +250,7 @@ export async function findSources(ctx: MagellanContext, inst: InstitutionInput, 
   const home = await s.get(inst.homeUrl, true);
   if (home.kind === 'ok') {
     const html = /html/.test(home.contentType) ? home.body.toString('utf8') : '';
-    for (const l of extractLinks(html, home.url)) s.addCandidate(l.url, l.text, 'home page', ['home page'], 1);
+    if (html) s.followLinks(home, html, 'home page', ['home page'], 1);
     await s.readSitemaps(new URL(home.url).origin);
     if (!s.stopped()) await converse(s, html);
   }
@@ -290,33 +311,47 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
   }
   const checked = `checked ${checkedAt}: home page ${home.kind}, ${s.cands.size} candidate links, ${report.fetches} fetches, ` +
     `${kept.length} sources stored, ${report.problems.length} problems`;
+  const prev = ctx.state.institutions[String(inst.id)];
   ctx.state.institutions[String(inst.id)] = {
     id: inst.id, name: inst.name, websiteUrl: inst.homeUrl, findTier: tier, sourceStatus: report.status,
     sourceCheckedAt: checkedAt, sourceNotes: [why, checked, report.note].filter(Boolean).join('. '),
+    seenHosts: prev?.seenHosts, busyRuns: prev?.busyRuns,
   };
+  s.remember();
   return report;
 }
 
-/** Re-fetch each stored source older than 90 days. Same bytes: the fetch date moves on. New bytes:
- * a new row with the labels carried over, the old one superseded. Only a source the site says is
- * gone (404, 410) is superseded and sends the institution back to a full find. A refusal by the
- * institution's own site blocks it; anything else (busy, forbidden, out of budget, another site's
- * refusal) leaves the row as it is, with a note, to be tried next run. No model call unless a
- * full find follows. */
+/** Re-fetch each stored source older than 90 days; fresher ones are left alone. Same bytes: the
+ * fetch date moves on. New bytes: a new row with the labels carried over, the old one superseded.
+ * A source the site says is gone (404, 410), or that now says noindex, is superseded and sends the
+ * institution back to a full find. A refusal by a host the institution was seen on blocks it. A
+ * refusal by any other host (a redirect elsewhere) marks that row, so it is not asked again and
+ * sits on the review list. Anything else (busy, forbidden, out of budget) leaves the row as it is,
+ * noted, to be tried next run. No model call unless a full find follows. */
 export async function refreshSources(ctx: MagellanContext, inst: InstitutionInput): Promise<InstitutionReport> {
   const s = new Session(ctx, inst, 'refresh');
-  const docs = currentDocuments(ctx.state, inst.id).filter((d) => d.fetchedVia === 'plain');
+  const docs = currentDocuments(ctx.state, inst.id).filter((d) => isStale(d, ctx.now()));
   let refreshed = 0;
   for (const d of docs) {
     const r = await s.get(d.url);
+    const now = ctx.now().toISOString();
     if (s.refusal) return finish(s, r);
-    if (r.kind === 'gone') {
+    if (r.kind === 'refused') {
+      d.refusedAt = now;
+      d.refusedHost = r.host;
+      d.notes = [d.notes, `the host ${r.host} refused automated visitors at ${now}; not asked again; on the review list`].filter(Boolean).join('; ');
+      continue;
+    }
+    const noindex = r.kind === 'ok' ? noindexReason(r.headers, r.body, PRODUCT_TOKEN, /html/.test(r.contentType)) : null;
+    if (r.kind === 'gone' || noindex) {
+      const why = noindex ?? (r.kind === 'gone' ? r.reason : '');
+      if (noindex) s.report.problems.push(`noindex: ${r.url}: ${noindex}; not stored`);
       d.role = 'superseded';
-      d.notes = [d.notes, `gone at ${ctx.now().toISOString()}: ${r.reason}`].filter(Boolean).join('; ');
-      return findSources(ctx, inst, `refresh, then find (${d.url}: ${r.reason})`);
+      d.notes = [d.notes, `${noindex ? 'now asks not to be indexed' : 'gone'} at ${now}: ${why}`].filter(Boolean).join('; ');
+      return findSources(ctx, inst, `refresh, then find (${d.url}: ${why})`);
     }
     if (r.kind !== 'ok') continue; // listed in report.problems; the row is left unchanged
-    const hash = sha256(r.body), now = ctx.now().toISOString();
+    const hash = sha256(r.body);
     const changed = hash !== d.contentSha256;
     const format = changed ? formatOf(r.body, r.contentType) : d.format;
     const role = d.role;
@@ -335,9 +370,10 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
   }
   const known = ctx.state.institutions[String(inst.id)];
   known.sourceCheckedAt = ctx.now().toISOString();
+  s.remember();
   s.report.status = known.sourceStatus;
-  s.report.note = `re-fetched ${refreshed} of ${docs.length} sources` +
-    (refreshed < docs.length ? '; the rest are left as they were and tried again next run' : '');
+  s.report.note = `re-fetched ${refreshed} of ${docs.length} stale sources` +
+    (refreshed < docs.length ? '; the rest are left as they were (see problems)' : '');
   return s.report;
 }
 
