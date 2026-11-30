@@ -55,7 +55,7 @@ async function one([id, t]: [string, StoredText]) {
       source: storedTextSource(textId, t.text, t.pageStarts), now: () => new Date(),
     });
     results.set(t.institutionId, [...(results.get(t.institutionId) ?? []), r]);
-    report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped });
+    report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook });
     console.error(`text ${textId}: kept ${r.fees.length}, dropped ${r.dropped.length}, ${r.turns} turns, $${r.costUsd.toFixed(4)} (${r.note})`);
   } catch (err) {
     report.push({ textId, institutionId: t.institutionId, note: `not read: ${(err as Error).name}: ${(err as Error).message}` });

@@ -11,6 +11,7 @@ import { isFamily } from '../fees/families.ts';
 import { settleUnit } from '../fees/units.ts';
 import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
+import { secondLookMessage, unquotedLines } from './second-look.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -36,9 +37,11 @@ export interface ReadResult {
   turns: number;
   costUsd: number;
   note: string;            // why reading stopped
+  searches: string[];      // every search Knox made, in order
+  secondLook: { lines: number; added: number } | null; // lines shown again, fees added; null when not asked
 }
 
-type Reply = { action: 'search'; query: string } | { action: 'submit'; fees: unknown[] } | null;
+type Reply = { action: 'search'; query: string } | { action: 'submit' | 'add'; fees: unknown[] } | null;
 
 /** The first JSON object in a reply, or null. */
 export function parseReply(text: string): Reply {
@@ -48,7 +51,7 @@ export function parseReply(text: string): Reply {
   let obj: any;
   try { obj = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
   if (obj?.action === 'search' && typeof obj.query === 'string') return { action: 'search', query: obj.query };
-  if (obj?.action === 'submit' && Array.isArray(obj.fees)) return { action: 'submit', fees: obj.fees };
+  if ((obj?.action === 'submit' || obj?.action === 'add') && Array.isArray(obj.fees)) return { action: obj.action, fees: obj.fees };
   return null;
 }
 
@@ -74,8 +77,9 @@ export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; famil
     quoteCheckedAt: null, quoteCheckVersion: null,
   };
   if (priceKind === 'free' && record.amountUsd === 0) record.amountUsd = null;
-  record.unit = settleUnit(record);
-  return { record, family: isFamily(raw?.family) ? raw.family : null };
+  const family = isFamily(raw?.family) ? raw.family : null;
+  record.unit = settleUnit({ ...record, family });
+  return { record, family };
 }
 
 // "$0/$25", "$35 / $60" or "Free/$25": two prices in one cell, split by a slash.
@@ -129,14 +133,22 @@ export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: 
   });
 }
 
-/** Read one document. Stops at a submit that fully passes, an empty submit, or the turn budget. */
+const rejectedText = (c: ReturnType<typeof checkAll>, what: string) =>
+  `The quote check kept ${c.kept.length}${what} and rejected ${c.lines.length}:\n${c.lines.join('\n')}\n`;
+
+/** Read one document. Knox submits its whole list until every fee passes the quote check. Then,
+ * with a turn left, plain code shows it once the priced lines near a family's words that no kept
+ * quote covers (the second look, second-look.ts), and Knox adds the fees it left out; an added fee
+ * passes the same check. Stops when the list (and any additions) pass, or at the turn budget. */
 export async function readDocument(input: ReadInput): Promise<ReadResult> {
   const ex = excerpt(input.source);
-  const out: ReadResult = { fees: [], families: [], dropped: [], turns: 0, costUsd: 0, note: '' };
+  const out: ReadResult = { fees: [], families: [], dropped: [], turns: 0, costUsd: 0, note: '', searches: [], secondLook: null };
   if (!ex.text.trim()) { out.note = 'no line mentions a fee family; no model call made'; return out; }
 
   const messages: Message[] = [{ role: 'user', content: firstMessage(ex.text, ex.shownChars, ex.totalChars) }];
   let last: ReturnType<typeof checkAll> | null = null;
+  let added: ReturnType<typeof checkAll> | null = null;
+  const rejected = new Map<string, Dropped>(); // every fee the check rejected, by name, on any submit
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const res = await input.client.call({
       agent: 'knox', runId: input.runId, model: input.model, system: SYSTEM_PROMPT, messages: [...messages], maxTokens: MAX_REPLY_TOKENS,
@@ -146,26 +158,56 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
     messages.push({ role: 'assistant', content: res.text });
     const reply = parseReply(res.text);
     let answer: string;
-    if (!reply) answer = 'That was not one JSON object with "action" set to "search" or "submit". Reply with one JSON object only.';
-    else if (reply.action === 'search') answer = `Search results for "${reply.query}":\n${search(input.source, reply.query)}`;
-    else {
+    if (!reply) answer = 'That was not one JSON object with "action" set to "search", "submit" or "add". Reply with one JSON object only.';
+    else if (reply.action === 'search') {
+      out.searches.push(reply.query);
+      answer = `Search results for "${reply.query}":\n${search(input.source, reply.query)}`;
+    } else if (out.secondLook) {
+      added = checkAll(reply.fees, input);
+      for (const d of added.dropped) rejected.set(nameKey(d.feeName), d);
+      out.secondLook.added = added.kept.length;
+      if (!added.lines.length) { out.note = `second look on turn ${turn}; every added fee passed`; break; }
+      answer = `${rejectedText(added, ' of the added fees')}Fix each rejected fee or drop it, and send every added fee again with "action":"add".`;
+    } else {
       last = checkAll(reply.fees, input);
-      if (!last.lines.length) { out.note = `submitted on turn ${turn}; every fee passed`; break; }
-      answer = `The quote check kept ${last.kept.length} and rejected ${last.lines.length}:\n${last.lines.join('\n')}\n` +
-        'Fix each rejected fee (copy the quote exactly from the text, with its price inside) or drop it, and submit the whole list again.';
+      for (const d of last.dropped) rejected.set(nameKey(d.feeName), d);
+      if (last.lines.length) {
+        answer = `${rejectedText(last, '')}Fix each rejected fee (copy the quote exactly from the text, with its price inside) or drop it, and submit the whole list again.`;
+      } else {
+        const lines = turn < MAX_TURNS ? unquotedLines(input.source, last.kept.map((k) => k.record.quote)) : '';
+        if (!lines) { out.note = `submitted on turn ${turn}; every fee passed`; break; }
+        out.secondLook = { lines: countLines(lines), added: 0 };
+        answer = secondLookMessage(lines);
+        // The list that passed replaces the turns that led to it, so the second look does not pay
+        // to re-send rejected lists: the document, the passed list, then the lines.
+        messages.splice(1, messages.length - 2);
+      }
     }
     if (turn === MAX_TURNS) { out.note = `turn budget of ${MAX_TURNS} used`; break; }
-    if (turn === MAX_TURNS - 1) answer += '\nYour next reply is your last turn: submit your whole list now, with no more searches.';
+    if (turn === MAX_TURNS - 1) {
+      answer += out.secondLook ? '\nYour next reply is your last turn: send the added fees now, with no more searches.'
+        : '\nYour next reply is your last turn: submit your whole list now, with no more searches.';
+    }
     messages.push({ role: 'user', content: answer });
   }
   if (last) {
-    const kept = dedupe(last.kept);
+    const kept = dedupe([...last.kept, ...(added?.kept ?? [])]);
     out.fees = kept.map((k) => k.record);
     out.families = kept.map((k) => k.family);
-    out.dropped = last.dropped;
+    out.dropped = [...last.dropped, ...(added?.dropped ?? [])];
+    // A fee rejected on an earlier submit and then left off the list is dropped too, never silently.
+    const named = new Set([...kept.map((k) => k.record.feeName), ...out.dropped.map((d) => d.feeName)].map(nameKey));
+    for (const [name, d] of rejected) {
+      if (!named.has(name)) out.dropped.push({ ...d, problems: [...d.problems, 'left off the list after the quote check rejected it'] });
+    }
   } else if (!out.note) out.note = 'nothing was submitted';
   return out;
 }
+
+const nameKey = (feeName: string) => feeName.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** The text lines shown in a second look, page labels and gap marks left out. */
+const countLines = (shown: string) => shown.split('\n').filter((l) => l.trim() && !/^\[page \d+\]$/.test(l) && l !== '...').length;
 
 /** The kept fees of every document of one institution with their family, once each. This is
  * what Darwin checks, and the same rows the scorer reads. */

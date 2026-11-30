@@ -16,8 +16,7 @@ import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, previousRun } from './gates.ts';
 import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
 
-const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\n'
-  + 'Safe deposit box $40.00';
+const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item';
 const TEXTS: Record<string, StoredText> = {
   7: { institutionId: 100, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
   8: { institutionId: 200, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },

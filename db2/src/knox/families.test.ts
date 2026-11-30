@@ -8,6 +8,7 @@ import { FAMILIES, FAMILY_DEFS, type Family } from '../fees/families.ts';
 import { readDocument } from './read.ts';
 import { excerpt, familiesIn, FAMILY_WORDS } from './tools.ts';
 import { SYSTEM_PROMPT } from './prompt.ts';
+const ADD_NONE = JSON.stringify({ action: 'add', fees: [] });
 
 /** One generic line per family, with the fee as Knox would hand it in. No bank's own words. */
 const SAMPLES: Record<Family, { line: string; feeName: string; priceKind: string; amountUsd?: number; ratePct?: number }> = {
@@ -106,8 +107,8 @@ test('should_keep_a_fee_of_every_family_with_its_family_and_percent_fees_as_rate
 
 test('should_send_back_a_fee_whose_family_is_not_on_the_list_instead_of_filing_it_anywhere', async () => {
   const stray = { ...handIn('wire'), family: 'wires' };
-  const r = await readDocument(readInput(client([JSON.stringify({ action: 'submit', fees: [stray] }), JSON.stringify({ action: 'submit', fees: [handIn('wire')] })])));
-  assert.equal(r.turns, 2, 'the stray family was sent back');
+  const r = await readDocument(readInput(client([JSON.stringify({ action: 'submit', fees: [stray] }), JSON.stringify({ action: 'submit', fees: [handIn('wire')] }), ADD_NONE])));
+  assert.equal(r.turns, 3, 'the stray family was sent back, then the second look');
   assert.deepEqual(r.families, ['wire']);
 });
 
