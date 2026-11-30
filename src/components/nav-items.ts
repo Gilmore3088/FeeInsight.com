@@ -71,6 +71,19 @@ export const PRIMARY_CTA_NAV = { label: "See where your fees stand", href: "/ins
 export const HEADER_CTA_NAV = { label: "See plans", href: "/subscribe" } as const;
 
 /**
+ * Consumer pages, where the header drops the navy plans button: a reader checking their own
+ * bank's fees is not a Hamilton buyer. The Product menu's Hamilton card stays. `/guides/pro`
+ * is the bank-facing guide set, so it keeps the button.
+ */
+const CONSUMER_PATHS = ["/for-consumers", "/guides"] as const;
+const CONSUMER_PATH_EXCEPTIONS = ["/guides/pro"] as const;
+
+export function isConsumerPath(pathname: string | null): boolean {
+  if (CONSUMER_PATH_EXCEPTIONS.some((href) => isActivePath(pathname, href))) return false;
+  return CONSUMER_PATHS.some((href) => isActivePath(pathname, href));
+}
+
+/**
  * Product menu: three cards, the free index, the market benchmarks and Hamilton (James, 2026-10-19).
  * No card claims "every fee": the index covers the schedules collected so far.
  */

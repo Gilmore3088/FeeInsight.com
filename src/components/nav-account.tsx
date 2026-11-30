@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HAMILTON_ACCOUNT_NAV, HAMILTON_REFERENCE_NAV } from "@/lib/hamilton/navigation";
-import { HEADER_CTA_NAV } from "./nav-items";
+import { HEADER_CTA_NAV, isConsumerPath } from "./nav-items";
 import { SignOutForm } from "./sign-out-form";
 import { useSessionChrome, type SessionChrome } from "./use-session-chrome";
 import { useHamiltonNavigationHref } from "./hamilton/layout/hamilton-navigation-context";
@@ -60,7 +61,10 @@ export function NavAccount() {
 const PRIMARY_CTA_CLASS =
   "inline-flex items-center rounded-md bg-ink px-3 py-1.5 text-[12px] font-semibold text-on-ink transition-opacity hover:opacity-90";
 
+/** Hidden on consumer pages (`isConsumerPath`); the Product menu still offers the plans. */
 function PrimaryCtaLink() {
+  const pathname = usePathname();
+  if (isConsumerPath(pathname)) return null;
   return (
     <Link href={HEADER_CTA_NAV.href} className={PRIMARY_CTA_CLASS}>
       {HEADER_CTA_NAV.label}
@@ -74,7 +78,8 @@ function PrimaryCtaLink() {
  */
 export function NavPrimaryCtaTablet() {
   const session = useSessionChrome();
-  if (session?.signedIn) return null;
+  const pathname = usePathname();
+  if (session?.signedIn || isConsumerPath(pathname)) return null;
   return (
     <div className="hidden sm:block lg:hidden">
       <PrimaryCtaLink />
