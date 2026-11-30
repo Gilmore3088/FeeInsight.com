@@ -261,7 +261,7 @@ export function summarize(key: KeyFile, fees: FeeLine[]): ScoreSummary {
   return {
     precision: total.precision, recall: total.recall, coverage: cov.share,
     precisionInterval: total.precisionInterval, recallInterval: total.recallInterval,
-    keyLines: total.keyLines, readerFees: total.readerFees, matched: total.matched,
+    keyLines: total.keyLines, readerFees: total.readerFees, againstUnscored: total.againstUnscored, matched: total.matched,
     wrongPrice: total.wrongPrice, extra: total.extra, missed: total.missed,
     covered: cov.covered, institutions: cov.institutions,
   };

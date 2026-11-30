@@ -1,11 +1,11 @@
 // One command that prints the score: precision, recall and coverage against an answer key.
-//   node src/deming/score-cli.ts --key <key.json> --fees <fees.json> [--by-institution]
+//   node src/deming/score-cli.ts --key <key.json> --fees <fees.json> [--by-institution] [--list-unscored]
 // The fees file is a JSON list of fee lines (src/deming/score.ts, FeeLine), or Knox's records or
 // Darwin's verdicts ({ family, record }). Plain code, no model.
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { score, type FeeLine, type Score } from './score.ts';
+import { judgeInstitution, score, type FeeLine, type Score } from './score.ts';
 import { keyFeeLines, loadKey, validateKey, type KeyFile } from './key-file.ts';
 import { familyFeeLines } from '../fees/record.ts';
 
@@ -40,7 +40,19 @@ export function familyWarning(fees: FeeLine[]): string | null {
     : null;
 }
 
-export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitution: boolean): string {
+/** Every reader fee judged against a key line with no scorable price, with that key line, so a
+ * person can check each one (docs/scoring.md, "Same printed line"). */
+export function unscoredList(k: KeyFile, fees: FeeLine[]): string[] {
+  const key = keyFeeLines(k);
+  const one = (l: FeeLine) => `${l.feeName} (${l.priceKind}): "${l.quote.replace(/\s+/g, ' ')}"`;
+  return k.institutions.flatMap(({ institutionId: id }) => {
+    const reader = fees.filter((f) => f.institutionId === id);
+    const j = judgeInstitution(key.filter((l) => l.institutionId === id), reader);
+    return j.unscored.map((u) => `${id}  fee ${one(reader[u.r])}\n${' '.repeat(String(id).length)}  key ${one(j.unscoredKey[u.k])}`);
+  });
+}
+
+export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitution: boolean, listUnscored = false): string {
   const { total, byInstitution: per } = score(keyFeeLines(k), fees);
   const cov = coverage(k, fees);
   const verdict = (x: number | null, gate: number, r: [number, number] | null) =>
@@ -55,7 +67,9 @@ export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitu
     '',
     `Matched ${total.matched}, wrong price ${total.wrongPrice}, extra ${total.extra}, missed ${total.missed}, ` +
       `consumer/business mix-ups ${total.audienceMixUps}, unit differences ${total.unitMismatches}`,
+    `Judged against an unscored key line ${total.againstUnscored} (left out of precision; --list-unscored lists them)`,
   ];
+  if (listUnscored) out.push('', 'Fees judged against a key line with no scorable price:', ...unscoredList(k, fees));
   if (byInstitution) {
     out.push('', 'Institution                                   Key  Fees   Prec  Recall');
     const name = new Map(k.institutions.map((i) => [i.institutionId, i.name]));
@@ -67,9 +81,11 @@ export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitu
 }
 
 if (import.meta.main) {
-  const { values } = parseArgs({ options: { key: { type: 'string' }, fees: { type: 'string' }, 'by-institution': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: {
+    key: { type: 'string' }, fees: { type: 'string' }, 'by-institution': { type: 'boolean' }, 'list-unscored': { type: 'boolean' },
+  } });
   if (!values.key || !values.fees) {
-    console.error('usage: node src/deming/score-cli.ts --key <key.json> --fees <fees.json> [--by-institution]');
+    console.error('usage: node src/deming/score-cli.ts --key <key.json> --fees <fees.json> [--by-institution] [--list-unscored]');
     process.exit(2);
   }
   const k = loadKey(values.key);
@@ -81,5 +97,5 @@ if (import.meta.main) {
   const fees = readerFees(JSON.parse(readFileSync(values.fees, 'utf8')));
   const warning = familyWarning(fees);
   if (warning) console.error(warning);
-  console.log(report(k, fees, values.fees, Boolean(values['by-institution'])));
+  console.log(report(k, fees, values.fees, Boolean(values['by-institution']), Boolean(values['list-unscored'])));
 }
