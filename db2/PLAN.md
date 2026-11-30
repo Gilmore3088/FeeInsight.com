@@ -86,6 +86,26 @@ about 10 are a second Knox row whose key line was taken by a twin row; about 6 a
 has wrong against the text or misses; about 9 are fees outside the families or not in the key.
 Spend: $7.18 for these three runs, $14.00 in all.
 
+## Darwin: the independent fee checker (2026-11-30, branch db2/darwin)
+Built in `src/darwin/`, not yet run on a real model. Darwin takes each fee Knox kept and the stored
+text of its document and decides keep or reject on its own. It sees the fee record (type, name,
+quote, page, price, unit, conditions, product, audience) and the text, never Knox's prompt, turns
+or reasons. Plain code runs the shared quote check first (`src/fees`); a fee that fails is rejected
+with no model call. The rest go to the model, up to 20 fees per conversation and 3 model calls per
+conversation, every call through the wrapper (same $400 cap, $200 pause, same ledger file as Knox).
+Every fee leaves with `kept` or `rejected` and one reason from a fixed list; a fee with no verdict
+in the budget is rejected as `not_checked`, never dropped. Darwin may suggest a corrected type,
+product or audience, kept only when the text prints it, and never adds a fee. Rules:
+`docs/darwin.md`.
+
+Run (after a Knox run, which now also writes `<out>.records.json`):
+`node src/darwin/cli.ts --fees out/knox-fees.json.records.json --texts <texts.json>
+--out out/darwin-fees.json --ledger out/ledger.jsonl --model <id> --input-price <n>
+--output-price <n> --budget-usd <n>`, then
+`npm run score -- --key <practice key> --fees out/darwin-fees.json`. Compare with Knox's score on the
+same key: Darwin earns its place only if precision rises beyond run-to-run noise without recall
+falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed.
 - Access to the DB2 Supabase project: the connector here sees only DB1's project.

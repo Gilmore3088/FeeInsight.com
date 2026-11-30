@@ -1,0 +1,167 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createModelClient, InMemoryLedger, type Transport, type TransportRequest } from '../model/wrapper.ts';
+import { storedTextSource } from '../rosetta/stored-text.ts';
+import type { FeeRecord } from '../fees/record.ts';
+import { checkDocument, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck } from './check.ts';
+import { checkCorrection, context, locate, plainCheck, reasonOf, search } from './tools.ts';
+import { REASONS, SYSTEM_PROMPT } from './prompt.ts';
+
+const PAGE1 = 'Schedule of Fees\nWire transfer $25.00\nStop payment $30.00';
+const PAGE2 = 'Personal Accounts\nRegular Checking\nmonthly service fee $8.00\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\nBusiness Accounts\nBusiness Checking\nmonthly service fee $15.00\nDaily overdraft limit 4 items';
+const source = storedTextSource(7, `${PAGE1}\n${PAGE2}`, [0, PAGE1.length + 1]);
+const T0 = new Date('2026-11-30T00:00:00Z');
+
+function rec(over: Partial<FeeRecord> = {}): FeeRecord {
+  return {
+    institutionId: 100, sourceDocumentId: 7, page: 2, quote: 'NSF Fee $32.00 per item', feeName: 'NSF Fee', category: null,
+    priceKind: 'flat', amountUsd: 32, amountMaxUsd: null, ratePct: null, unit: 'per_item', conditions: null, product: null,
+    audience: 'consumer', documentDate: null, readAt: T0.toISOString(), runId: 'knox-secret-run', status: 'checked',
+    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-2', ...over,
+  };
+}
+const nsf: FeeToCheck = { family: 'nsf', record: rec() };
+const od: FeeToCheck = { family: 'overdraft', record: rec({ quote: 'Overdraft Fee $32.00 per item', feeName: 'Overdraft Fee' }) };
+const bizMonthly: FeeToCheck = { family: 'monthly_maintenance', record: rec({ quote: 'monthly service fee $15.00', feeName: 'monthly service fee', amountUsd: 15, unit: 'per_month', product: 'Regular Checking' }) };
+
+function client(replies: string[]) {
+  const requests: TransportRequest[] = [];
+  const transport: Transport = async (r) => {
+    requests.push(r);
+    return { text: replies[Math.min(requests.length - 1, replies.length - 1)], usage: { inputTokens: 1000, outputTokens: 100 } };
+  };
+  const ledger = new InMemoryLedger();
+  const c = createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger, now: () => T0 });
+  return { c, requests, ledger };
+}
+const input = (c: ReturnType<typeof client>['c'], fees: FeeToCheck[]) => ({ client: c, model: 'm', runId: 'darwin-r', source, fees });
+const verdicts = (vs: object[]) => JSON.stringify({ action: 'verdicts', verdicts: vs });
+const kept = (id: number) => ({ id, verdict: 'kept', reason: 'confirmed', note: 'the line names it' });
+
+test('should_reject_with_a_plain_reason_and_no_model_call_when_the_quote_check_fails', async () => {
+  const fees: FeeToCheck[] = [
+    { family: 'nsf', record: rec({ quote: 'NSF Fee $35.00 per item', amountUsd: 35 }) },
+    { family: 'nsf', record: rec({ amountUsd: 30 }) },
+    { family: 'nsf', record: rec({ feeName: 'Wire transfer' }) },
+    { family: 'nsf', record: rec({ priceKind: 'flat', amountUsd: null }) },
+  ];
+  const { c, requests } = client([verdicts([])]);
+  const r = await checkDocument(input(c, fees));
+  assert.equal(requests.length, 0);
+  assert.deepEqual(r.verdicts.map((v) => [v.verdict, v.reason]), [
+    ['rejected', 'quote_not_in_text'], ['rejected', 'amount_not_in_quote'], ['rejected', 'name_not_in_quote'], ['rejected', 'bad_record'],
+  ]);
+  assert.ok(r.verdicts.every((v) => v.note.length > 0));
+});
+
+test('should_keep_fees_the_model_confirms_and_reject_with_its_reason', async () => {
+  const { c, requests } = client([verdicts([kept(1), kept(2), { id: 3, verdict: 'rejected', reason: 'wrong_product', note: 'the $15 line sits under Business Checking', product: 'Business Checking', audience: 'business' }])]);
+  const r = await checkDocument(input(c, [nsf, od, bizMonthly]));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(r.verdicts.map((v) => [v.verdict, v.reason]), [['kept', 'confirmed'], ['kept', 'confirmed'], ['rejected', 'wrong_product']]);
+  assert.deepEqual(r.verdicts[2].correction, { product: 'Business Checking', audience: 'business' });
+  assert.equal(r.verdicts[2].record.product, 'Regular Checking', 'a suggestion never changes the record');
+  assert.equal(keptFeeLines(r.verdicts).length, 2);
+  assert.deepEqual(reasonCounts(r.verdicts), { confirmed: 2, wrong_product: 1 });
+});
+
+test('should_show_the_model_only_the_fee_record_and_the_text_never_how_it_was_read', async () => {
+  const { c, requests } = client([verdicts([kept(1)])]);
+  await checkDocument(input(c, [nsf]));
+  const sent = requests[0].system + requests[0].messages.map((m) => m.content).join('\n');
+  assert.doesNotMatch(sent, /knox-secret-run|quoteChecked|status|readAt|Knox/);
+  assert.deepEqual(Object.keys(view(1, nsf)).sort(), ['amountMaxUsd', 'amountUsd', 'audience', 'conditions', 'family', 'feeName', 'id', 'page', 'priceKind', 'product', 'quote', 'ratePct', 'unit']);
+  assert.match(requests[0].messages[0].content, /Personal Accounts/);
+  assert.match(requests[0].messages[0].content, /> NSF Fee \$32\.00 per item/);
+});
+
+test('should_ignore_a_verdict_for_a_fee_it_was_not_given_so_darwin_cannot_add_fees', async () => {
+  const { c, requests } = client([verdicts([kept(1), kept(2)]), verdicts([kept(1)])]);
+  const r = await checkDocument(input(c, [nsf]));
+  assert.equal(r.verdicts.length, 1);
+  assert.equal(requests.length, 1);
+  const { c: c2, requests: req2 } = client([verdicts([kept(9)]), verdicts([kept(1)])]);
+  const r2 = await checkDocument(input(c2, [nsf]));
+  assert.equal(req2.length, 2);
+  assert.match(req2[1].messages.at(-1)!.content, /id 9 is not a fee you were given/);
+  assert.equal(r2.verdicts.length, 1);
+  assert.equal(r2.verdicts[0].verdict, 'kept');
+});
+
+test('should_reject_as_not_checked_when_no_verdict_comes_back_within_the_budget', async () => {
+  const { c, requests } = client(['not json']);
+  const r = await checkDocument(input(c, [nsf, od]));
+  assert.equal(requests.length, MAX_TURNS);
+  assert.match(requests[MAX_TURNS - 1].messages.at(-1)!.content, /last turn/);
+  assert.deepEqual(r.verdicts.map((v) => v.reason), ['not_checked', 'not_checked']);
+  assert.ok(r.verdicts.every((v) => v.verdict === 'rejected'));
+});
+
+test('should_ask_again_for_fees_left_out_or_given_a_bad_verdict', async () => {
+  const { c, requests } = client([verdicts([kept(1), { id: 2, verdict: 'kept', reason: 'wrong_price' }]), verdicts([{ id: 2, verdict: 'rejected', reason: 'not_a_fee', note: 'a limit' }])]);
+  const r = await checkDocument(input(c, [nsf, od]));
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].messages.at(-1)!.content, /id 2: a kept fee takes the reason "confirmed"/);
+  assert.deepEqual(r.verdicts.map((v) => v.reason), ['confirmed', 'not_a_fee']);
+});
+
+test('should_answer_a_search_from_the_text', async () => {
+  const { c, requests } = client(['{"action":"search","query":"business checking"}', verdicts([kept(1)])]);
+  const r = await checkDocument(input(c, [nsf]));
+  assert.match(requests[1].messages.at(-1)!.content, /\[page 2\] Business Checking/);
+  assert.equal(r.verdicts[0].verdict, 'kept');
+  assert.match(search(source, 'zzz'), /No line holds/);
+});
+
+test('should_turn_a_failed_model_call_into_not_checked_verdicts', async () => {
+  const transport: Transport = async () => { throw new Error('down'); };
+  const c = createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger: new InMemoryLedger(), now: () => T0, sleep: async () => {} });
+  const r = await checkDocument(input(c, [nsf]));
+  assert.equal(r.verdicts[0].reason, 'not_checked');
+  assert.match(r.notes[0], /ModelCallError/);
+});
+
+test('should_check_many_fees_in_groups_and_keep_their_order', async () => {
+  const many = Array.from({ length: GROUP_SIZE + 2 }, (_, i) => (i % 2 ? od : nsf));
+  const all = (n: number) => verdicts(Array.from({ length: n }, (_, i) => kept(i + 1)));
+  const { c, requests } = client([all(GROUP_SIZE), all(2)]);
+  const r = await checkDocument(input(c, many));
+  assert.equal(requests.length, 2);
+  assert.equal(r.verdicts.length, many.length);
+  assert.deepEqual(r.verdicts.map((v) => v.family), many.map((f) => f.family));
+});
+
+test('should_place_a_fee_on_the_page_that_holds_its_quote', () => {
+  const p = plainCheck(rec({ page: 1 }), source);
+  assert.equal(p.reason, null);
+  assert.equal(p.page, 2);
+});
+
+test('should_find_the_lines_of_a_quote_that_runs_over_a_line_break', () => {
+  const lines = ['Heading', 'Regular Checking', 'monthly service fee $8.00', 'other'];
+  assert.deepEqual(locate(lines, 'Regular Checking monthly service fee $8.00'), [1, 2]);
+  assert.deepEqual(locate(lines, 'monthly service fee $8.00'), [2, 2]);
+  assert.equal(locate(lines, 'not here'), null);
+  assert.match(context(source, 'monthly service fee $15.00', 2), /Business Checking\n> monthly service fee \$15\.00/);
+});
+
+test('should_keep_only_corrections_the_text_supports', () => {
+  assert.deepEqual(checkCorrection({ family: 'nsf', product: 'Business Checking', audience: 'business' }, source), { family: 'nsf', product: 'Business Checking', audience: 'business' });
+  assert.equal(checkCorrection({ family: 'wire', product: 'Gold Checking', audience: 'everyone' }, source), null);
+});
+
+test('should_read_replies_and_verdicts_strictly', () => {
+  assert.deepEqual(parseReply('x {"action":"search","query":"nsf"} y'), { action: 'search', query: 'nsf' });
+  assert.equal(parseReply('{"action":"submit","fees":[]}'), null);
+  assert.match(readVerdict({ id: 1, verdict: 'rejected', reason: 'confirmed' }, source) as string, /needs one of/);
+  assert.match(readVerdict({ id: 1, verdict: 'maybe', reason: 'confirmed' }, source) as string, /must be "kept" or "rejected"/);
+  assert.match(readVerdict({ verdict: 'kept' }, source) as string, /no id/);
+  assert.equal(reasonOf(['the quote sits on a page marked for image reading; its text is not trusted']), 'quote_not_in_text');
+});
+
+test('should_give_every_unreadable_fee_a_verdict_and_use_only_listed_reasons', () => {
+  const vs = unchecked([nsf, od], 'not_checked', 'the run budget is spent');
+  assert.equal(vs.length, 2);
+  assert.ok(vs.every((v) => v.verdict === 'rejected' && REASONS.includes(v.reason)));
+  for (const r of ['wrong_fee_type', 'wrong_price', 'wrong_product', 'wrong_audience', 'not_a_fee']) assert.match(SYSTEM_PROMPT, new RegExp(r));
+});
