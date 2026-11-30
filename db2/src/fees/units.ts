@@ -24,7 +24,7 @@ const ACCOUNT_END: Record<string, RegExp> = {
   dormant: /\bclos|terminat|cancel|escheat|unclaimed|per account|\/\s*account/i,
 };
 /** Words that say the price is charged per event, not once to the account. */
-const PER_EVENT = /per item|\beach\b|per notice|per transfer|per withdrawal|transaction|\/\s*transfer|per occurrence|per check/i;
+const PER_EVENT = /per item|\bnotices?\b|\bnotification\b|\beach\b|per notice|per transfer|per withdrawal|transaction|\/\s*transfer|per occurrence|per check/i;
 /** A fee name for a copy or printout, priced per copy. */
 const COPY = /\bcop(y|ies)\b|print ?outs?\b|\bprintouts?\b|\bhistory\b|\breprint/i;
 /** Words that say the price is charged each statement cycle or month after all. */
