@@ -35,7 +35,7 @@ test('should_accept_a_rate_with_its_minimum_and_maximum_and_refuse_them_on_any_o
 });
 
 test('should_pass_a_minimum_printed_in_the_quote_in_every_way_a_schedule_says_it', () => {
-  assert.equal(rate('Check cashing (non-customer) 1.5% of check amount, $3 minimum', { rateMinUsd: 3 }).ok, true);
+  assert.equal(rate('Check cashing (non-customer) 1.5%, $3 minimum', { rateMinUsd: 3 }).ok, true);
   assert.equal(rate('Check cashing fee $5 or 1.5% whichever is greater', { rateMinUsd: 5 }).ok, true);
   assert.equal(rate('Check cashing ........ Greater of 1.5% or $15.00', { rateMinUsd: 15 }).ok, true);
   assert.equal(rate('Check cashing 1.5% ($1.00 min)', { rateMinUsd: 1 }).ok, true);
@@ -86,6 +86,8 @@ test('should_accept_a_limit_word_tied_to_its_own_figure_in_every_valid_form', ()
     ['Check cashing 1.5% ($1.00 min)', { rateMinUsd: 1 }],
     ['Check cashing 1.5%, $3 minimum charge', { rateMinUsd: 3 }],
     ['Check cashing 1.5% (min $3); wire transfer 2% (min $25)', { rateMinUsd: 3 }],
+    ['Check cashing | 1.5% | $5 minimum', { rateMinUsd: 5 }],
+    ['Check cashing 1.5%\nminimum $5', { rateMinUsd: 5 }],
   ];
   for (const [q, over] of ok) assert.equal(rate(q, over).ok, true, `${q} ${JSON.stringify(over)}: ${rate(q, over).problems}`);
 });
@@ -112,6 +114,14 @@ test('should_refuse_a_limit_word_that_belongs_to_another_figure_or_a_threshold',
     ['Check cashing 1.5%, a maximum of $2,500 per day', { rateMaxUsd: 2500 }],
     ['Check cashing 1.5%, $5 minimum deposit', { rateMinUsd: 5 }],
     ['Check cashing 1.5%, $500 maximum per month', { rateMaxUsd: 500 }],
+    // The third review: a limit across a statement end, or one that belongs to another fee's percent.
+    ['Check cashing | 1.5% | Coin counting | $5 minimum', { rateMinUsd: 5 }],
+    ['Check cashing 1.5% | Coin bags | $5 min', { rateMinUsd: 5 }],
+    ['Check cashing 1.5%; coin counting: minimum $5', { rateMinUsd: 5 }],
+    ['Check cashing 1.5%\nCoin counting (min $5)', { rateMinUsd: 5 }],
+    ['Coin counting 2% of the deposited amount, min $5, check cashing 1.5%', { rateMinUsd: 5 }],
+    // Words other than limit words across a comma: strict, so the limit stays in the conditions.
+    ['Check cashing (non-customer) 1.5% of check amount, $3 minimum', { rateMinUsd: 3 }],
   ];
   for (const [q, over] of refused) {
     const r = rate(q, over);

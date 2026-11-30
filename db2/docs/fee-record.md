@@ -119,10 +119,18 @@ Some cases worth knowing:
   (`src/fees/rate-limits.ts`) must find it as that limit of this fee's own percent. The rule is
   strict on purpose: a limit missed only stays in the conditions, while a threshold read as a
   limit is a wrong price. All of these must hold:
-  - **Its own percent.** The percent nearest the figure is the fee's `ratePct`, with no other
-    percent between them, no dollar figure between them but the fee's other limit, and at most 6
-    words between them. So in "1.5% (min $3); wire transfer 2% (min $25)" the 1.5% fee's minimum
-    is $3, never $25.
+  - **Its own percent.** The limit is bound to the first percent before it in its statement, or,
+    only when no percent comes before it there, the first one after it; that percent must be the
+    fee's `ratePct`. A semicolon, bar, colon, line break or full stop ends a statement, unless the
+    limit starts right after it ("1.5%; Min. $3", "1.5% | $5 minimum") or the full stop ends a
+    limit word ("Min."). Between the percent and the limit there is no dollar figure but the fee's
+    other limit. When a comma or bracket sits between them, every word between must be a limit
+    word, "charge", "fee", "of", "at", "with" or "and"; with no punctuation, at most 6 words. So
+    "1.5% (min $3); wire transfer 2% (min $25)" gives the 1.5% fee $3, never $25; "Check cashing
+    1.5% | Coin counting | $5 minimum", "1.5%; coin counting: minimum $5", a minimum on the next
+    line under another fee, and "2% of the deposited amount, min $5, check cashing 1.5%" give the
+    1.5% fee no minimum. "1.5% of check amount, $3 minimum" is refused too (words other than limit
+    words across a comma): a limit missed stays in the conditions.
   - **The word right next to the figure**, in one of two layouts; the quote's first limit word
     decides which. Word first: "minimum $3", "min. $3", "minimum charge of $3", "capped at $25"
     (only "charge", "fee", "of" and "at" may sit between). Figure first: "$3 minimum", "$25 max".
@@ -139,6 +147,7 @@ Some cases worth knowing:
   month", "greater than $100", "up to $500", "at least $1,000 balance", "1.5%, $3 minimum, $25
   maximum" with $25 as the minimum, and "$3 min. Max check $5,000" with $5,000 as the maximum.
   These are kept: "1.5% minimum $3 maximum $25", "1.5%; Min. $3", "1.5% with $3.00 minimum",
+  "Check cashing | 1.5% | $5 minimum",
   "(Minimum charge of $50.00, maximum charge of $100.00) 10% of amount" (`quote-check-3`).
 - **Stored runs checked before `quote-check-3`** (every run so far passed `quote-check-2`) are held
   by Hamilton (`quote_check_not_current`) until their fees are checked again under this version.

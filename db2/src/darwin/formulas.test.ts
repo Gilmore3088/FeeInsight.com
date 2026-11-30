@@ -8,7 +8,7 @@ import { view, type FeeToCheck } from './check.ts';
 import { plainCheck } from './tools.ts';
 import { SYSTEM_PROMPT } from './prompt.ts';
 
-const QUOTE = 'Check Cashing (non-customer) 2% of check amount, $5.00 minimum';
+const QUOTE = 'Check Cashing (non-customer) 2%, $5.00 minimum';
 const source = storedTextSource(900000006, `Teller services\n${QUOTE}`, null);
 const T0 = new Date('2026-11-30T00:00:00Z');
 const rec = (over: Partial<FeeRecord>): FeeRecord => ({

@@ -98,7 +98,7 @@ function priceProblems(r: FeeRecord): string[] {
         const n = side === 'minimum' ? r.rateMinUsd : r.rateMaxUsd;
         if (n == null) continue;
         if (!has(money, n)) p.push(`the ${side} charge ${usd(n)} is not in the quote as a dollar figure`);
-        else if (!isLimit(scanFigures(r.quote), n, side, r.ratePct, side === 'minimum' ? r.rateMaxUsd : r.rateMinUsd)) p.push(`the ${side} charge ${usd(n)} is in the quote but not as a ${side}: ${LIMIT_FORMS[side]}`);
+        else if (!isLimit(r.quote.split('\n').map(scanFigures), n, side, r.ratePct, side === 'minimum' ? r.rateMaxUsd : r.rateMinUsd)) p.push(`the ${side} charge ${usd(n)} is in the quote but not as a ${side}: ${LIMIT_FORMS[side]}`);
       }
       break;
     }

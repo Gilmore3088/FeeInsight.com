@@ -7,7 +7,7 @@ import { storedTextSource } from '../rosetta/stored-text.ts';
 import { dedupe, readDocument, toRecord } from './read.ts';
 import { SYSTEM_PROMPT } from './prompt.ts';
 
-const TEXT = 'Check Cashing (non-customer) 2% of check amount, $5.00 minimum\nCoin Counting: greater of 5% or $3.00\nLevy (Minimum charge of $50.00, maximum charge of $100.00) 10% of amount';
+const TEXT = 'Check Cashing (non-customer) 2%, $5.00 minimum\nCoin Counting: greater of 5% or $3.00\nLevy (Minimum charge of $50.00, maximum charge of $100.00) 10% of amount';
 const T0 = new Date('2026-11-30T00:00:00Z');
 function client(replies: string[]) {
   let n = 0;
@@ -15,7 +15,7 @@ function client(replies: string[]) {
   return createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger: new InMemoryLedger(), now: () => T0 });
 }
 const input = (c: ReturnType<typeof client>) => ({ client: c, model: 'm', runId: 'r', institutionId: 900000005, sourceDocumentId: 900000005, source: storedTextSource(900000005, TEXT, null), now: () => T0 });
-const cashing = { family: 'check_cashing', feeName: 'Check Cashing', quote: 'Check Cashing (non-customer) 2% of check amount, $5.00 minimum', page: null, priceKind: 'rate', ratePct: 2, rateMinUsd: 5, unit: 'per_item', audience: 'consumer' };
+const cashing = { family: 'check_cashing', feeName: 'Check Cashing', quote: 'Check Cashing (non-customer) 2%, $5.00 minimum', page: null, priceKind: 'rate', ratePct: 2, rateMinUsd: 5, unit: 'per_item', audience: 'consumer' };
 const submit = (fees: object[]) => JSON.stringify({ action: 'submit', fees });
 
 test('should_tell_knox_that_a_minimum_or_maximum_with_a_percent_is_part_of_the_price', () => {
