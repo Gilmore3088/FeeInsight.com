@@ -13,7 +13,7 @@ no weekly precision drop of more than 1 point.
 | # | Milestone | Done when | State |
 |---|---|---|---|
 | 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | built on branch claude/m1-yardstick; PR waits on James |
-| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader built on branch db2/m2-knox-reader; practice key 85.1% precision (three families), sealed key not run |
+| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader built on branch db2/m2-knox-reader; practice key 82 to 85% precision across runs (three families), sealed key not run |
 | 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
@@ -63,6 +63,28 @@ Prompt 3: 283 fees kept; 37 match no key line. Reading those 37 by hand: about 8
 whose DB1 key quote runs on into the next table cell, so the scorer's word overlap falls under 60%;
 others are business-only fees, a "$0/$25" cell read as a range, and price disagreements with the key.
 This is far from the 97% gate. Spend for all runs: $6.82 (486 calls, ledger in `out/ledger.jsonl`).
+
+**Prompt 4 (2026-11-29).** Changes: a "$0/$25" cell is two prices, never a range (the prompt says
+so, and `splitSlashPrices` in `read.ts` splits a slash cell handed in as a range); business fees are
+kept with audience "business", because the key records every fee line on the document and the
+practice key holds business lines (dropping them on prompt 3's output gave precision 86.2% but
+recall 61.0%); paper statement, dormant account and service or equipment fees are not monthly
+maintenance; Knox's tools send back a quote that holds under half of the fee name (the tail of a
+row). The shared quote check and the scorer are unchanged.
+
+| Run | Key | Precision | Recall | Coverage |
+|---|---|---|---|---|
+| prompt 4, without the tail rule | three families | 83.7% (79.0 to 87.5) | 69.3% (64.3 to 73.9) | 98.4% |
+| prompt 4, final, run A | three families | 82.3% (77.5 to 86.3) | 66.8% (61.7 to 71.5) | 98.4% |
+| prompt 4, final, run B | three families | 84.2% (79.4 to 88.0) | 67.0% (62.0 to 71.8) | 96.8% |
+
+Two runs of one version differ by about 2 points, inside the 95% ranges, so prompt 3's single
+85.1% and prompt 4 cannot be told apart: these changes did not move precision measurably. Of run
+B's 44 unmatched fees, about 19 are the same fee at the same price as a key line but under the
+scorer's 60% word overlap (the key quote runs into the next table cell, or holds only the price);
+about 10 are a second Knox row whose key line was taken by a twin row; about 6 are prices the key
+has wrong against the text or misses; about 9 are fees outside the families or not in the key.
+Spend: $7.18 for these three runs, $14.00 in all.
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed.
