@@ -5,7 +5,7 @@
 import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { applyCheck } from '../fees/publish.ts';
-import { AUDIENCES, PRICE_KINDS, UNITS, toFeeLine, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
+import { AUDIENCES, PRICE_KINDS, UNITS, priceKey, toFeeLine, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
 import type { FeeLine, PriceKind } from '../deming/score.ts';
 import { isFamily } from '../fees/families.ts';
 import { settleUnit } from '../fees/units.ts';
@@ -67,6 +67,7 @@ export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; famil
     category: null, priceKind,
     amountUsd: rate ? null : num(raw?.amountUsd), amountMaxUsd: rate ? null : num(raw?.amountMaxUsd),
     ratePct: rate ? num(raw?.ratePct) : null,
+    rateMinUsd: rate ? num(raw?.rateMinUsd) : null, rateMaxUsd: rate ? num(raw?.rateMaxUsd) : null,
     unit: pick(UNITS, raw?.unit, 'other') as Unit, conditions: str(raw?.conditions), product: str(raw?.product),
     audience: pick(AUDIENCES, raw?.audience, 'unknown') as Audience, documentDate: null,
     readAt: input.now().toISOString(), runId: input.runId, status: 'read', withdrawalReason: null,
@@ -119,7 +120,7 @@ function checkAll(fees: unknown[], input: ReadInput) {
 export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
   const seen = new Set<string>();
   return items.filter(({ record: r, family }) => {
-    const price = [family ?? '', r.priceKind, r.amountUsd, r.amountMaxUsd, r.ratePct].join('|');
+    const price = `${family ?? ''}|${priceKey(r)}`;
     const byQuote = `q|${price}|${r.quote.replace(/\s+/g, '').toLowerCase()}`;
     const byName = `n|${price}|${r.feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${(r.product ?? '').toLowerCase()}`;
     if (seen.has(byQuote) || seen.has(byName)) return false;

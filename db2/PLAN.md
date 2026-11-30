@@ -427,6 +427,17 @@ separate piece (branch db2/rate-limits); the quote check stays `quote-check-2`.
   unmapped bags). No key line shown in Knox's first message before drops out
   (`docs/families.md`). Not yet scored on a model run.
 
+## A rate's minimum and maximum charge (2026-11-30, branch db2/rate-limits)
+Reader side only; the scorer and the keys are unchanged, and no model was called. A percent fee
+keeps its dollar minimum and maximum as `rateMinUsd` and `rateMaxUsd` ("1.5%, $3 minimum",
+"greater of 2% or $15") instead of words in the conditions; only a rate holds them (table columns:
+`0005_rate_limits.sql`). The quote check (`quote-check-3`, `src/fees/rate-limits.ts`) keeps one
+only when it is the limit of the fee's own percent with its word right next to it, or a formula;
+thresholds ("minimum $100 balance", "maximum of $2,500 per day", "up to $500") are refused. Knox
+(`knox-prompt-9`) reads them; Darwin (`darwin-prompt-7`) sees them and calls a misplaced one a
+wrong price. Hamilton holds fees checked under `quote-check-2` until they are checked again, and
+does not publish or diff the two limits yet (follow-up).
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

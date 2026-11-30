@@ -25,6 +25,12 @@ export interface FeeRecord {
   amountUsd: number | null;        // flat price, or the low end of a range; null or 0 when free
   amountMaxUsd: number | null;     // high end of a range
   ratePct: number | null;          // 1.5 means 1.5%; set only for a rate
+  /** A rate's minimum charge in dollars ("1.5%, $3 minimum", "$5 or 1%, whichever is greater").
+   * Set only for a rate; absent means none printed. */
+  rateMinUsd?: number | null;
+  /** A rate's maximum charge in dollars ("1%, $25 maximum", "lesser of 3% or $10"). Set only for a
+   * rate; absent means none printed. */
+  rateMaxUsd?: number | null;
   unit: Unit;
   conditions: string | null;
   product: string | null;
@@ -59,6 +65,9 @@ export function validateFee(r: FeeRecord): string[] {
   if (badNumber(r.amountUsd)) p.push('the amount must be a number, zero or more');
   if (badNumber(r.amountMaxUsd)) p.push('the highest amount must be a number, zero or more');
   if (badNumber(r.ratePct)) p.push('the percent must be a number, zero or more');
+  const min = r.rateMinUsd ?? null, max = r.rateMaxUsd ?? null;
+  if (badNumber(min)) p.push('the minimum charge must be a number, zero or more');
+  if (badNumber(max)) p.push('the maximum charge must be a number, zero or more');
   if (r.priceKind === 'flat' && r.amountUsd == null) p.push('a flat fee needs an amount');
   if (r.priceKind === 'range') {
     if (r.amountUsd == null || r.amountMaxUsd == null) p.push('a range needs a lowest and a highest amount');
@@ -67,9 +76,11 @@ export function validateFee(r: FeeRecord): string[] {
   if (r.priceKind === 'free' && (r.amountUsd ?? 0) !== 0) p.push('a free fee cannot have an amount above zero');
   if (r.priceKind === 'rate') {
     if (r.ratePct == null) p.push('a rate needs a percent');
-    if (r.amountUsd != null || r.amountMaxUsd != null) p.push('a percent fee cannot also hold a dollar amount; a minimum or cap goes in the conditions');
-  } else if (r.ratePct != null) {
-    p.push('only a rate can hold a percent; a dollar fee and a percent fee are separate rows');
+    if (r.amountUsd != null || r.amountMaxUsd != null) p.push('a percent fee cannot also hold a dollar amount; its minimum or maximum charge goes in rateMinUsd or rateMaxUsd');
+    if (min != null && max != null && max < min) p.push('the maximum charge of a rate is below its minimum charge');
+  } else {
+    if (r.ratePct != null) p.push('only a rate can hold a percent; a dollar fee and a percent fee are separate rows');
+    if (min != null || max != null) p.push('only a rate can hold a minimum or maximum charge; a dollar fee\'s minimum goes in the conditions');
   }
 
   if (blank(r.readAt) || Number.isNaN(Date.parse(r.readAt))) p.push('the time the fee was read is missing');
@@ -78,6 +89,12 @@ export function validateFee(r: FeeRecord): string[] {
   if ((r.status === 'checked' || r.status === 'live') && r.quoteCheckedAt == null) p.push(`a fee cannot be ${r.status} before it has passed the quote check`);
   if ((r.quoteCheckedAt == null) !== (r.quoteCheckVersion == null)) p.push('the quote check time and version must be set together');
   return p;
+}
+
+/** The price of a fee as one string: two rows with the same price give the same string. A rate's
+ * minimum and maximum charge are part of its price. */
+export function priceKey(r: FeeRecord): string {
+  return [r.priceKind, r.amountUsd, r.amountMaxUsd, r.ratePct, r.rateMinUsd ?? null, r.rateMaxUsd ?? null].join('|');
 }
 
 /** The fee as the scorer sees it, field for field. */

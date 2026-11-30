@@ -5,9 +5,10 @@
 import type { StandardPage, StandardSource } from '../rosetta/convert.ts';
 import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { validateFee, type FeeRecord } from './record.ts';
+import { isLimit, LIMIT_FORMS } from './rate-limits.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-2';
+export const QUOTE_CHECK_VERSION = 'quote-check-3';
 
 export interface CheckResult {
   ok: boolean;
@@ -32,20 +33,32 @@ const WELL_FORMED = /^(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?$/; // commas only as 
  * "%" or "percent" is a percent and never money. A number with misplaced commas is nothing. */
 export function figuresIn(text: string): Figures {
   const out: Figures = { money: [], percents: [] };
+  for (const f of scanFigures(text).figures) (f.kind === 'money' ? out.money : out.percents).push(f.value);
+  return out;
+}
+
+export interface Figure { kind: 'money' | 'percent'; value: number; start: number; end: number }
+
+/** The quote as the check reads it, and every money and percent figure in it with where it sits. */
+export function scanFigures(text: string): { text: string; figures: Figure[] } {
   // Leader dots ("Coin counting........5%") are a gap between a fee's name and its price, not part
   // of the number, so a run of two or more points is read as a space (quote-check-2). A run right
   // after a digit ("1..5%", "$1..50") may be a mistyped decimal, so it is left alone and fails safe.
-  for (const m of normalizeText(text).replace(/(?<![\d.])\.{2,}/g, ' ').matchAll(FIGURE)) {
-    const parts = WELL_FORMED.exec(m[2].replace(/[.,]+$/, '')); // drop sentence punctuation
+  const read = normalizeText(text).replace(/(?<![\d.])\.{2,}/g, ' ');
+  const figures: Figure[] = [];
+  for (const m of read.matchAll(FIGURE)) {
+    const digits = m[2].replace(/[.,]+$/, ''); // drop sentence punctuation
+    const parts = WELL_FORMED.exec(digits);
     if (!parts || !/\d/.test(parts[0])) continue;
     const value = Number(`${parts[1].replace(/,/g, '') || '0'}.${parts[2] ?? '0'}`);
     const dollar = m[1] !== undefined;
     const mark = (m[3] ?? '').trim().toLowerCase();
-    if (mark === '%' || mark === 'percent') { if (!dollar) out.percents.push(value); }
-    else if (mark) { if (!dollar) out.money.push(value / 100); }
-    else if (dollar || parts[2]?.length === 2) out.money.push(value);
+    const at = { start: m.index!, end: m.index! + m[0].length - (mark ? 0 : m[2].length - digits.length) };
+    if (mark === '%' || mark === 'percent') { if (!dollar) figures.push({ kind: 'percent', value, ...at }); }
+    else if (mark) { if (!dollar) figures.push({ kind: 'money', value: value / 100, ...at }); }
+    else if (dollar || parts[2]?.length === 2) figures.push({ kind: 'money', value, ...at });
   }
-  return out;
+  return { text: read, figures };
 }
 
 const has = (list: number[], n: number) => list.some((v) => Math.abs(v - n) < 1e-9);
@@ -77,9 +90,18 @@ function priceProblems(r: FeeRecord): string[] {
       if (!(r.amountUsd === 0 && upTo)) need(r.amountUsd, 'the lowest amount');
       need(r.amountMaxUsd, 'the highest amount');
       break;
-    case 'rate':
+    case 'rate': {
       if (r.ratePct != null && !has(percents, r.ratePct)) p.push(`the percent ${r.ratePct}% is not in the quote as a percent figure`);
+      // A formula price ("1.5%, $3 minimum", "greater of 2% or $15"): each dollar limit is in the
+      // quote as a dollar figure, and the words next to that figure make it that kind of limit.
+      for (const side of ['minimum', 'maximum'] as const) {
+        const n = side === 'minimum' ? r.rateMinUsd : r.rateMaxUsd;
+        if (n == null) continue;
+        if (!has(money, n)) p.push(`the ${side} charge ${usd(n)} is not in the quote as a dollar figure`);
+        else if (!isLimit(r.quote.split('\n').map(scanFigures), n, side, r.ratePct, side === 'minimum' ? r.rateMaxUsd : r.rateMinUsd)) p.push(`the ${side} charge ${usd(n)} is in the quote but not as a ${side}: ${LIMIT_FORMS[side]}`);
+      }
       break;
+    }
     case 'free':
       if (!has(money, 0) && !FREE_PHRASE.test(normalizeText(r.quote))) p.push('the quote does not say the fee is free (free, no charge, no fee, n/c, waived, included, complimentary, none or $0)');
       need(r.amountMaxUsd, 'the highest amount');

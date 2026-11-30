@@ -11,7 +11,7 @@ silently: the number of fees out always equals the number of fees in.
 
 Darwin sees only the fee record and the text. It never sees Knox's prompt, its turns, its searches
 or why it kept a fee. What it sees of a fee: the type (one of the families in `docs/families.md`), the
-name, the quote, the page, the price, the unit, the conditions, the product and the audience.
+name, the quote, the page, the price (with a rate's minimum and maximum charge), the unit, the conditions, the product and the audience.
 The meaning of every type comes from the shared family list (`src/fees/families.ts`), the same
 words Knox is given for each family; that is the fee taxonomy, not Knox's prompt. A suggested
 type is kept only when it is on that list. Tests for the families: `src/darwin/families.test.ts`.
@@ -41,12 +41,12 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `incomplete_audience` | kept | model or plain code | The audience is unknown, or the text does not settle consumer or business. |
 | `disputed_type` | kept | model or plain code | A real fee at the recorded price whose line fits another family better (an overdraft transfer read as overdraft, say). That type is the suggestion. |
 | `quote_not_in_text` | rejected | plain code | The quote is not in the stored text, or the page's text is not trusted. |
-| `amount_not_in_quote` | rejected | plain code | The price is not inside the quote. |
+| `amount_not_in_quote` | rejected | plain code | The price is not inside the quote, or a rate's minimum or maximum charge is not in it as one (the quote check, `docs/fee-record.md`). |
 | `quote_too_short` | rejected | plain code | A fee that varies is quoted with fewer than two words. |
 | `name_not_in_quote` | rejected | plain code | No word of the fee name is in the quote. |
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
 | `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a loan, mortgage or credit card fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee). |
-| `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit |
+| `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit, or a rate's recorded minimum or maximum charge is wrong (a minimum recorded as a maximum, or a figure of another fee or tier). A minimum the line prints but the record leaves empty is not wrong. |
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
