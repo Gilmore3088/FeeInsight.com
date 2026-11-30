@@ -6,6 +6,9 @@ This page lists each proposed correction with the key line as it is, the stored 
 and the fix. **Nothing here is applied until James accepts it, line by line.** The sealed key is
 never touched: the tool refuses any key that is not a practice (`dev`) key.
 
+A second batch (K0012 to K0160) is in `docs/practice-key-corrections-2.md`. Its entries are in the
+same JSON file, so both batches apply in one run.
+
 ## How to accept
 1. In `docs/practice-key-corrections.json`, set a correction's `"decision"` to `"accept"` (or
    `"reject"`) and `"decidedBy"` to `"James Gilmore"`. Only names on `ACCEPTERS` in
