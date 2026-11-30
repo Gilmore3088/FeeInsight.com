@@ -19,7 +19,7 @@ code in `db2/src/<name>/`, one job each (plain-code checks such as the quote che
 | Magellan | Finds each institution's fee schedule, fetches it, stores it with a fetch date, re-fetches past 90 days | to build |
 | Rosetta | Turns every stored document into one standard text | built (`src/rosetta`) |
 | Knox | Reads fees with exact quote, product, tier and audience | built (`src/knox`) |
-| Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | to build next |
+| Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | built (`src/darwin`), not yet scored |
 | Deming | Owns the score and the casebook: every confirmed mistake becomes a permanent test | scorer built (`src/deming`); casebook to build |
 | Hamilton | Publishes fees that pass every gate | milestone 5, needs James |
 | Hoovie | Loads public regulator and survey data | to build; timing not yet set |
