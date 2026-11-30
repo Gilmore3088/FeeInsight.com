@@ -16,7 +16,7 @@ import { DARWIN_PROMPT_VERSION } from '../darwin/prompt.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
 import { casebookTexts, loadCasebook, type Casebook } from '../deming/casebook.ts';
-import { toFeeLine, type FeeRecord } from '../fees/record.ts';
+import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { checkGates, drops, issueDrafts, previousRun, writeIssueDrafts } from './gates.ts';
 import {
@@ -199,9 +199,7 @@ export async function runCycle(
   const isPractice = (r: FromText) => !caseIds.has(r.record.sourceDocumentId);
   const isCase = (r: FromText) => !isPractice(r);
   // Fee lines carry their family, so Deming can apply the family rule (docs/scoring.md).
-  const toLines = (rs: { family?: string; record: FeeRecord; verdict?: string }[]) => rs
-    .filter((r) => !r.verdict || r.verdict === 'kept')
-    .map((r) => ({ ...toFeeLine(r.record), family: r.family ?? null }));
+  const toLines = familyFeeLines;
 
   let docs: Doc[] = [];
   const rosettaInputs = {

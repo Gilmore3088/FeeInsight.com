@@ -1,11 +1,13 @@
 // One command that prints the score: precision, recall and coverage against an answer key.
 //   node src/deming/score-cli.ts --key <key.json> --fees <fees.json> [--by-institution]
-// The fees file is a JSON list of fee lines (src/deming/score.ts, FeeLine). Plain code, no model.
+// The fees file is a JSON list of fee lines (src/deming/score.ts, FeeLine), or Knox's records or
+// Darwin's verdicts ({ family, record }). Plain code, no model.
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { score, type FeeLine, type Score } from './score.ts';
 import { keyFeeLines, loadKey, validateKey, type KeyFile } from './key-file.ts';
+import { familyFeeLines } from '../fees/record.ts';
 
 export const GATE = { precision: 0.97, recall: 0.85 };
 
@@ -21,21 +23,21 @@ export function coverage(k: KeyFile, fees: FeeLine[]): Coverage {
   return { covered, institutions: k.institutions.length, share: k.institutions.length ? covered / k.institutions.length : null };
 }
 
-interface FamilyRecord { family?: string | null; record: FeeLine; verdict?: string }
+type FamilyRecord = Parameters<typeof familyFeeLines>[0][number];
 
 /** The fees to score from a fees file: a list of fee lines, or a list of { family, record } as
  * Knox's records and Darwin's verdicts are written (only kept fees count), so the family is known. */
 export function readerFees(rows: (FeeLine | FamilyRecord)[]): FeeLine[] {
-  return rows.flatMap((x) => {
-    if (!('record' in x)) return [x];
-    if (x.verdict && x.verdict !== 'kept') return [];
-    const r = x.record;
-    return [{
-      institutionId: r.institutionId, feeName: r.feeName, quote: r.quote, priceKind: r.priceKind,
-      amountUsd: r.amountUsd, amountMaxUsd: r.amountMaxUsd, ratePct: r.ratePct, unit: r.unit,
-      product: r.product, audience: r.audience, family: x.family ?? null,
-    }];
-  });
+  return rows.flatMap((x) => ('record' in x ? familyFeeLines([x]) : [x]));
+}
+
+/** A warning when no fee carries a family: then the family rule and the fee-name test cannot
+ * apply, and the score is the likeness rule alone. */
+export function familyWarning(fees: FeeLine[]): string | null {
+  return fees.length && !fees.some((f) => f.family)
+    ? 'Warning: no fee in this file carries a family, so the family rule and the fee-name test do not apply '
+      + '(docs/scoring.md). Score the Knox records or Darwin verdicts file instead.'
+    : null;
 }
 
 export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitution: boolean): string {
@@ -77,5 +79,7 @@ if (import.meta.main) {
     process.exit(1);
   }
   const fees = readerFees(JSON.parse(readFileSync(values.fees, 'utf8')));
+  const warning = familyWarning(fees);
+  if (warning) console.error(warning);
   console.log(report(k, fees, values.fees, Boolean(values['by-institution'])));
 }

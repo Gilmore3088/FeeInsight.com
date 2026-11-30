@@ -8,15 +8,18 @@ never touched: the tool refuses any key that is not a practice (`dev`) key.
 
 ## How to accept
 1. In `docs/practice-key-corrections.json`, set a correction's `"decision"` to `"accept"` (or
-   `"reject"`) and `"decidedBy"` to your name. A model cannot accept.
+   `"reject"`) and `"decidedBy"` to `"James Gilmore"`. Only names on `ACCEPTERS` in
+   `src/deming/key-corrections.ts` can accept; a model never can.
 2. Run, on the full practice key and then on the narrowed one (or narrow again afterwards):
    ```
    npm run key:correct -- --key <practice-key.json> --corrections docs/practice-key-corrections.json \
      --texts <db1-practice-texts.json> --out <practice-key.corrected.json>
    ```
-   The input key is left as it is. Each accepted correction must find exactly one line, its evidence
-   must be in the stored text, and the corrected line must not fail the quote check in any way the
-   old line did not. On any problem nothing is written. A correction whose line is not in a narrowed
+   The input key is left as it is. The key must be the one the file names (`forKey`) or that key
+   narrowed. Each accepted correction must find exactly one line, of the institution and text the
+   correction names; its evidence must be at least 12 characters of the text's words (not a price
+   alone) and be in the stored text; and the corrected line must not fail the quote check in any way
+   the old line did not. On any problem nothing is written. A correction whose line is not in a narrowed
    key is listed, not an error.
 3. Score against the new file. Each changed line records who accepted which correction.
 

@@ -32,7 +32,14 @@ export interface Applied { key: KeyFile; applied: string[]; notInKey: string[]; 
 
 const sameLine = (l: KeyLine, m: LineMatch) => l.institutionId === m.institutionId && l.feeName === m.feeName
   && l.quote === m.quote && l.priceKind === m.priceKind && (l.amountUsd ?? null) === (m.amountUsd ?? null);
-const isPerson = (who: string | null) => Boolean(who?.trim()) && !/claude|model|agent|session/i.test(who!);
+/** The people who may accept a practice-key correction. A model never may. */
+export const ACCEPTERS: readonly string[] = ['James Gilmore'];
+const isAccepter = (who: string | null) => who != null && ACCEPTERS.includes(who.trim());
+/** Evidence must be words of the text, not a bare price: at least 12 characters with a word in them. */
+const MIN_EVIDENCE = 12;
+const enoughEvidence = (e: string) => e.trim().length >= MIN_EVIDENCE && /[a-z]{3,}/i.test(e.replace(/\$[\d,.]+/g, ' '));
+/** A key is the one the file was written for, or that key narrowed (its name plus "-<label>"). */
+const keyFits = (keyName: string, forKey: string) => keyName === forKey || keyName.startsWith(`${forKey}-`);
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** The key with every accepted correction applied; the input key is not changed. A correction
@@ -45,12 +52,17 @@ export function applyCorrections(k: KeyFile, file: CorrectionsFile, texts?: Map<
     out.problems.push(`"${k.name}" is a ${k.kind} key; only a practice (dev) key is corrected here`);
     return out;
   }
+  if (!keyFits(k.name, file.forKey)) {
+    out.problems.push(`these corrections are for "${file.forKey}", not "${k.name}"`);
+    return out;
+  }
   const ids = new Set<string>();
   for (const c of file.corrections) {
     if (ids.has(c.id)) out.problems.push(`${c.id} is listed twice`);
     ids.add(c.id);
     if (c.decision !== 'accept') { if (c.decision == null) out.waiting.push(c.id); continue; }
-    if (!isPerson(c.decidedBy)) { out.problems.push(`${c.id}: an accepted correction must name the person who accepted it`); continue; }
+    if (!isAccepter(c.decidedBy)) { out.problems.push(`${c.id}: an accepted correction must name a person on the list (${ACCEPTERS.join(', ')})`); continue; }
+    if (!enoughEvidence(c.evidence)) { out.problems.push(`${c.id}: the evidence must be at least ${MIN_EVIDENCE} characters of the text's words, not a price alone`); continue; }
     const text = texts?.get(c.textId);
     if (texts && (!text || !flat(text.text).includes(flat(c.evidence)))) {
       out.problems.push(`${c.id}: the evidence is not in stored text ${c.textId}`);
@@ -64,9 +76,17 @@ export function applyCorrections(k: KeyFile, file: CorrectionsFile, texts?: Map<
       const hits = out.key.lines.filter((l) => sameLine(l, c.line!));
       if (hits.length === 0) { out.notInKey.push(c.id); continue; }
       if (hits.length > 1) { out.problems.push(`${c.id}: ${hits.length} lines fit; a correction must name one line`); continue; }
+      if (hits[0].institutionId !== c.institutionId || hits[0].textId !== c.textId) {
+        out.problems.push(`${c.id}: the line is institution ${hits[0].institutionId}, text ${hits[0].textId}, not the correction's ${c.institutionId}, text ${c.textId}`);
+        continue;
+      }
       before = quoteProblems(hits[0]);
       changed = Object.assign(hits[0], c.change, { recordedBy: `${hits[0].recordedBy}; corrected ${c.id} (${c.decidedBy})` });
     } else if (c.add) {
+      if (c.add.institutionId !== c.institutionId || c.add.textId !== c.textId) {
+        out.problems.push(`${c.id}: the added line's institution or text is not the correction's`);
+        continue;
+      }
       if (!out.key.institutions.some((i) => i.institutionId === c.add!.institutionId)) { out.notInKey.push(c.id); continue; }
       changed = { ...c.add, recordedBy: `${c.decidedBy} (practice-key correction ${c.id})` };
       out.key.lines.push(changed);

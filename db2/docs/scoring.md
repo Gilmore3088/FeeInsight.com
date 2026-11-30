@@ -34,7 +34,8 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
 
 1. **Never paired, whatever the words say:**
    - a different institution;
-   - a different family (overdraft, NSF, monthly maintenance), when both sides state one;
+   - a different **known** family (overdraft, NSF, monthly maintenance): both sides state one and
+     they differ;
    - a different unit, when both sides state one (per item against per day, say). A statement
      cycle and a month are one unit; a unit of "other" or none is not stated.
 2. **Same price** (the same kind of price and the same numbers to the cent). The pair is the same
@@ -49,6 +50,15 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
    way round. Of all the ways to pair them, the scorer takes the one with the most same-price
    pairs, then the most wrong-price pairs, then the most alike words (`src/deming/assign.ts`).
    No fee can take a key line that another fee needed just because it was looked at first.
+5. **No routing around rule 1.** A pair does not stand when either line is more alike some other
+   line (60% or more) that rule 1 kept it from. That other line is its real counterpart; pairing it
+   elsewhere, by likeness or by name, would count a fee filed under the wrong family as right. (Four
+   free lines "Non-sufficient Funds Fee – Item Paid / Returned" and "Overdraft Fee – Item Paid /
+   Returned", filed one way by the key and the other by the reader, score 2 matched, 2 missed and
+   2 extra, not 4 matched.)
+6. **The weights.** A same-price pair is worth more than any number of wrong-price pairs, which are
+   worth more than any total of likeness. That holds while an institution has fewer than 999
+   possible pairs; the scorer refuses more rather than order them wrongly.
 
 Likeness is twice the number of shared words, divided by the words in both. Dollar amounts,
 percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the" and the
@@ -64,23 +74,45 @@ Darwin's verdicts). A key line copied from DB1 names its family as its fee name;
 names into the reader's families (`FAMILY_OF` in `score.ts`): overdraft, continuous od and od
 protection transfer are overdraft; nsf is NSF; monthly maintenance and minimum balance are monthly
 maintenance. A name outside that list has no known family, so only the likeness test applies to it.
-A key name that is a family is not a printed fee name, so the fee-name test looks for the reader's
-name in the key's quote, not the other way round. DB1's live fees carry their fee key as their family
-(`src/copy/db1.ts`), so the DB1 baseline is scored by exactly the same rule.
+A name that is only a family name ("nsf", "monthly maintenance") is not a printed fee name, so it
+never passes the fee-name test, on either side: not a DB1 key line's name, and not a DB1 live fee's
+name when DB1 had no name and `src/copy/db1.ts` made one from the fee key. So for the practice key
+the test looks for the reader's name in the key's quote. DB1's live fees carry their fee key as their
+family, so the DB1 baseline is scored by exactly the same rule.
+
+**Which family is the reader's answer.** The family Knox gave the fee. When Darwin keeps a fee as
+`disputed_type` and suggests another family, the suggestion is not used for the score: Darwin checks
+fees, it does not re-file them, and a score must not depend on which of two agents' answers is picked
+after the fact. If Knox's family is wrong, the fee is wrong.
+
+`npm run score` warns when no fee in the file carries a family (the family rule and the fee-name test
+then cannot apply). Atlas writes the family into its fee files. Darwin's own command (`src/darwin/cli.ts`)
+still writes fee lines without it; score its `<out>.verdicts.json` instead.
 
 **What this rule can no longer do (the guard against a looser rule inflating precision):**
 - A different price never matches, however alike the words.
-- A different family never matches, even on the same quote. A fee filed under the wrong family is
-  wrong; the old rule could pair an overdraft fee with an NSF key line at the same price.
+- A different known family never matches, even on the same quote, and a line kept from its
+  counterpart that way cannot be paired with a near-alike line instead (rule 5). A fee filed under
+  the wrong family is wrong; the old rule could pair an overdraft fee with an NSF key line at the
+  same price.
 - A different stated unit never matches.
-- A line with no family, or a name made only of filler words, gets no fee-name test.
+- A line with no family, a name made only of filler words, or a name that is only a family name
+  gets no fee-name test.
 - A key quote that holds only the price, with no fee words, cannot be matched by the fee-name test;
   that is a key defect and is fixed in the key (`docs/practice-key-corrections.md`), not in the rule.
 
-**Known limits.** The families are coarse: within overdraft, an overdraft-transfer fee and an
-overdraft item fee at the same price and unit could pair if the reader missed one and the key quote
-holds the other's name. The one-to-one pairing keeps this rare. Twin business and consumer rows
-are not decided here (#3041).
+**Known limits.**
+- The families are coarse: within overdraft, an overdraft-transfer key line can pair by name with
+  the reader's overdraft fee at the same price and unit when the reader missed the transfer row and
+  the key's quote holds the overdraft fee's name. When the reader has both rows, the one-to-one
+  pairing gives the key line to the transfer row (pinned by a test in `match-rule.test.ts`).
+- On the practice key the product and unit guards seldom act: every DB1 key line has no product,
+  and 162 of its 349 three-family lines have unit "other" (not stated). They act fully only on a key
+  that records products and units, as the sealed key is meant to.
+- Knox files a fee whose family the model left out or misspelled as overdraft (`src/knox/read.ts`),
+  and its output does not say so. Such a fee is scored as overdraft, fee-name test included. Deming
+  cannot tell these apart until Knox marks them; that is a Knox change.
+- Twin business and consumer rows are not decided here (#3041).
 
 ## What counts as what
 | Case | Precision | Recall |

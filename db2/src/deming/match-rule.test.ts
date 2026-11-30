@@ -2,7 +2,8 @@
 // what now pairs, and what must never pair however alike the words are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { familyOf, nameWords, namedIn, score, unitsClash, words, type FeeLine } from './score.ts';
+import { familyOf, nameWords, namedIn, pairUp, score, unitsClash, words, type FeeLine } from './score.ts';
+import { db1LiveFees } from '../copy/db1.ts';
 
 // A key line copied from DB1: its name is its family, its quote whatever the recorder copied.
 const keyLine = (o: Partial<FeeLine>): FeeLine => ({
@@ -112,4 +113,50 @@ test('should_not_use_a_key_family_label_as_a_printed_fee_name', () => {
   const key = keyLine({ feeName: 'overdraft', quote: '$30.00', unit: 'per_item' });
   const reader = readerFee({ family: 'overdraft', feeName: 'Courtesy Pay', quote: 'Courtesy Pay (Overdraft) $30.00' });
   assert.equal(counts([key], [reader]).matched, 0);
+});
+
+test('should_not_route_around_the_family_rule_by_pairing_a_blocked_line_elsewhere', () => {
+  // Four free lines printed as "Non-sufficient Funds Fee - Item Paid/Returned" and "Overdraft Fee -
+  // Item Paid/Returned". The key files "Item Paid" as overdraft and "Item Returned" as NSF; the
+  // reader files by the printed name. Two pairs agree exactly; the other two are blocked by family
+  // and must not be paired with a near-alike line of the right family instead.
+  const free = { priceKind: 'free' as const, amountUsd: null, unit: 'per_item' };
+  const nsfPaid = 'Non-sufficient Funds Fee – Item Paid | No charge';
+  const nsfReturned = 'Non-sufficient Funds Fee – Item Returned | No charge';
+  const odPaid = 'Overdraft Fee – Item Paid | No charge';
+  const odReturned = 'Overdraft Fee – Item Returned | No charge';
+  const key = [
+    keyLine({ ...free, feeName: 'overdraft', quote: nsfPaid }), keyLine({ ...free, feeName: 'overdraft', quote: odPaid }),
+    keyLine({ ...free, feeName: 'nsf', quote: nsfReturned }), keyLine({ ...free, feeName: 'nsf', quote: odReturned }),
+  ];
+  const fee = (family: string, quote: string) => readerFee({ ...free, family, feeName: quote.split(' | ')[0], quote });
+  const reader = [fee('nsf', nsfPaid), fee('nsf', nsfReturned), fee('overdraft', odPaid), fee('overdraft', odReturned)];
+  assert.deepEqual(counts(key, reader), { matched: 2, wrongPrice: 0, extra: 2, missed: 2 });
+});
+
+test('should_not_use_a_DB1_live_fee_name_made_from_its_fee_key', () => {
+  const [made] = db1LiveFees([[1, null, 30, 'per_item', 'consumer', null, 'nsf']]); // name "nsf", from the key
+  const key = keyLine({ quote: 'NSF fee | $30 | Stop Payment | $30' });
+  assert.equal(namedIn(made, key), false);
+  const [printed] = db1LiveFees([[1, 'NSF fee', 30, 'per_item', 'consumer', null, 'nsf']]);
+  assert.equal(counts([key], [printed]).matched, 1);
+});
+
+test('should_pin_the_overdraft_sibling_limit_and_let_the_right_row_win', () => {
+  // Families are coarse: an overdraft-transfer key line can pair by name with a reader's overdraft
+  // fee at the same price and unit when the reader missed the transfer row ...
+  const transfer = keyLine({ feeName: 'od protection transfer', quote: 'Overdraft Transfer Fee | $5.00 per transfer', amountUsd: 5, unit: 'per_item' });
+  const odFee = readerFee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee | $5.00', amountUsd: 5 });
+  assert.equal(counts([transfer], [odFee]).matched, 1);
+  // ... but when the reader has both rows, the one-to-one pairing gives the key line to the transfer row.
+  const transferRow = readerFee({ family: 'overdraft', feeName: 'Overdraft Transfer Fee', quote: 'Overdraft Transfer Fee | $5.00 per transfer', amountUsd: 5 });
+  const r = score([transfer], [odFee, transferRow]);
+  assert.deepEqual(counts([transfer], [odFee, transferRow]), { matched: 1, wrongPrice: 0, extra: 1, missed: 0 });
+  assert.deepEqual(pairUp([transfer], [odFee, transferRow]), [{ k: 0, r: 1 }]);
+  assert.equal(r.total.matched, 1);
+});
+
+test('should_refuse_more_pairs_than_the_weights_can_order', () => {
+  const many = Array.from({ length: 1000 }, () => keyLine({}));
+  assert.throws(() => score(many, many.map(() => readerFee({}))), /too many for the pairing weights/);
 });

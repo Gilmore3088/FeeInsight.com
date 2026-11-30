@@ -21,7 +21,7 @@ const priceFix = (over: Partial<Correction> = {}): Correction => ({
   id: 'K0001', kind: 'price', institutionId: 1, textId: 10,
   line: { institutionId: 1, feeName: 'Returned Item', quote: 'Returned Item | $28', priceKind: 'flat', amountUsd: 28 },
   change: { quote: 'Returned Item | $25', amountUsd: 25 }, add: null,
-  evidence: 'Returned Item | $25', why: 'the text says $25', decision: 'accept', decidedBy: 'James', ...over,
+  evidence: 'Returned Item | $25', why: 'the text says $25', decision: 'accept', decidedBy: 'James Gilmore', ...over,
 });
 const file = (corrections: Correction[]): CorrectionsFile => ({ name: 'c', forKey: 'practice', proposedBy: 'p', rule: 'r', corrections });
 
@@ -31,7 +31,7 @@ test('should_apply_an_accepted_correction_and_leave_the_input_key_as_it_was', ()
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.applied, ['K0001']);
   assert.equal(r.key.lines[0].amountUsd, 25);
-  assert.match(r.key.lines[0].recordedBy, /corrected K0001 \(James\)/);
+  assert.match(r.key.lines[0].recordedBy, /corrected K0001 \(James Gilmore\)/);
   assert.equal(k.lines[0].amountUsd, 28);
 });
 
@@ -42,9 +42,31 @@ test('should_not_apply_a_correction_no_person_has_accepted', () => {
   assert.equal(r.key.lines[0].amountUsd, 28);
 });
 
-test('should_refuse_an_acceptance_by_a_model', () => {
-  const r = applyCorrections(practiceKey(), file([priceFix({ decidedBy: 'Claude session' })]), texts);
-  assert.match(r.problems.join(), /name the person/);
+test('should_refuse_an_acceptance_by_a_model_or_anyone_not_listed', () => {
+  for (const who of ['Claude session', 'James', 'Someone Else', '']) {
+    const r = applyCorrections(practiceKey(), file([priceFix({ decidedBy: who })]), texts);
+    assert.match(r.problems.join(), /name a person on the list/, who);
+    assert.deepEqual(r.applied, []);
+  }
+});
+
+test('should_refuse_corrections_written_for_another_key', () => {
+  const r = applyCorrections(practiceKey({ name: 'other-key' }), file([priceFix()]), texts);
+  assert.match(r.problems.join(), /for "practice", not "other-key"/);
+  const narrowed = applyCorrections(practiceKey({ name: 'practice-knox-families' }), file([priceFix()]), texts);
+  assert.deepEqual(narrowed.problems, []);
+});
+
+test('should_refuse_a_correction_whose_line_belongs_to_another_text_or_institution', () => {
+  const r = applyCorrections(practiceKey(), file([priceFix({ textId: 11 })]), new Map([...texts, [11, { text: TEXT, pageStarts: null }]]));
+  assert.match(r.problems.join(), /not the correction's 1, text 11/);
+});
+
+test('should_refuse_evidence_that_is_a_bare_price_or_too_short', () => {
+  for (const evidence of ['$25', 'Item | $25']) {
+    const r = applyCorrections(practiceKey(), file([priceFix({ evidence })]), texts);
+    assert.match(r.problems.join(), /at least 12 characters/, evidence);
+  }
 });
 
 test('should_never_correct_a_sealed_key', () => {
@@ -75,5 +97,5 @@ test('should_add_a_missing_line_with_the_person_named', () => {
   const r = applyCorrections(practiceKey(), file([priceFix({ id: 'K0003', kind: 'missing_line', line: null, change: null, add, evidence: 'Monthly Service Charge No fee' })]), texts);
   assert.deepEqual(r.problems, []);
   assert.equal(r.key.lines.length, 2);
-  assert.equal(r.key.lines[1].recordedBy, 'James (practice-key correction K0003)');
+  assert.equal(r.key.lines[1].recordedBy, 'James Gilmore (practice-key correction K0003)');
 });

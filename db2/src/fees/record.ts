@@ -95,3 +95,12 @@ export function toFeeLine(r: FeeRecord): FeeLine {
     audience: r.audience,
   };
 }
+
+/** Knox's records ({ family, record }) or Darwin's verdicts (with `verdict`) as the scorer sees
+ * them, kept fees only, each with its family. For a fee Darwin kept as `disputed_type`, the family
+ * is Knox's original answer, never Darwin's suggestion (docs/scoring.md). */
+export function familyFeeLines(rows: { family?: string | null; record: FeeRecord; verdict?: string }[]): FeeLine[] {
+  return rows
+    .filter((x) => !x.verdict || x.verdict === 'kept')
+    .map((x) => ({ ...toFeeLine(x.record), family: x.family ?? null }));
+}
