@@ -35,7 +35,7 @@ test('the practice key keeps only what a person confirmed, and is valid', () => 
 
 test('DB1 live fees become reader fees with the name standing in for the quote', () => {
   const [f] = db1LiveFees([[7, 'Stop Payment', 30, 'per_item', 'consumer', null, 'stop_payment']]);
-  assert.deepEqual(f, { institutionId: 7, feeName: 'Stop Payment', quote: 'Stop Payment', priceKind: 'flat', amountUsd: 30, amountMaxUsd: null, ratePct: null, unit: 'per_item', product: null, audience: 'consumer', family: 'stop payment' });
+  assert.deepEqual(f, { institutionId: 7, feeName: 'Stop Payment', quote: 'Stop Payment', priceKind: 'flat', amountUsd: 30, amountMaxUsd: null, ratePct: null, unit: 'per_item', product: null, audience: 'consumer', family: 'stop_payment' });
 });
 
 test('a DB1 live fee carries its fee key as its family, so the scorer treats it like a DB2 fee', () => {

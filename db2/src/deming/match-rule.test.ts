@@ -2,7 +2,7 @@
 // what now pairs, and what must never pair however alike the words are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { familyOf, nameWords, namedIn, pairUp, score, unitsClash, words, type FeeLine } from './score.ts';
+import { familyOf, nameWords, namedIn, pairUp, sameFee, score, unitsClash, words, type FeeLine } from './score.ts';
 import { db1LiveFees } from '../copy/db1.ts';
 
 // A key line copied from DB1: its name is its family, its quote whatever the recorder copied.
@@ -151,16 +151,46 @@ test('should_not_use_a_DB1_live_fee_name_made_from_its_fee_key', () => {
   assert.equal(counts([key], [printed]).matched, 1);
 });
 
-test('should_pin_the_overdraft_sibling_limit_and_let_the_right_row_win', () => {
-  // Families are coarse: an overdraft-transfer key line can pair by name with a reader's overdraft
-  // fee at the same price and unit when the reader missed the transfer row ...
-  const transfer = keyLine({ feeName: 'od protection transfer', quote: 'Overdraft Transfer Fee | $5.00 per transfer', amountUsd: 5, unit: 'per_item' });
+test('should_not_count_a_family_label_name_as_alike_a_printed_name', () => {
+  // The key line's name "nsf" is its family. Without this rule "NSF Fee" would be 100% alike every
+  // NSF key line at the same price, whatever the key's quote says.
+  const key = keyLine({ quote: 'Paid item into overdraft, charged per item | $30', unit: 'per_item' });
+  assert.equal(sameFee(key, readerFee({ feeName: 'NSF Fee', quote: 'NSF Fee $30' })), 0);
+  assert.equal(counts([key], [readerFee({ feeName: 'NSF Fee', quote: 'NSF Fee $30' })]).matched, 0);
+});
+
+test('should_not_pair_an_overdraft_fee_with_an_overdraft_transfer_line', () => {
+  // od_transfer is its own family (src/fees/families.ts), so an overdraft fee at the transfer's
+  // price never takes the transfer line, by likeness or by name.
+  const transfer = keyLine({ feeName: 'od protection transfer', quote: 'Overdraft Fee | $5.00 per transfer from savings', amountUsd: 5, unit: 'per_item' });
   const odFee = readerFee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee | $5.00', amountUsd: 5 });
-  assert.equal(counts([transfer], [odFee]).matched, 1);
-  // ... but when the reader has both rows, the one-to-one pairing gives the key line to the transfer row.
-  const transferRow = readerFee({ family: 'overdraft', feeName: 'Overdraft Transfer Fee', quote: 'Overdraft Transfer Fee | $5.00 per transfer', amountUsd: 5 });
-  const r = score([transfer], [odFee, transferRow]);
-  assert.deepEqual(counts([transfer], [odFee, transferRow]), { matched: 1, wrongPrice: 0, extra: 1, missed: 0 });
+  assert.deepEqual(counts([transfer], [odFee]), { matched: 0, wrongPrice: 0, extra: 1, missed: 1 });
+  const transferRow = readerFee({ family: 'od_transfer', feeName: 'Overdraft Fee', quote: 'Overdraft Fee | $5.00 per transfer from savings', amountUsd: 5 });
   assert.deepEqual(pairUp([transfer], [odFee, transferRow]), [{ k: 0, r: 1 }]);
-  assert.equal(r.total.matched, 1);
+});
+
+test('should_not_pair_on_a_one_word_name_with_little_else_in_common', () => {
+  // "Club Fee" names one word, "club", which also sits in the key line's long quote for another
+  // fee of the family at the same price. One word and 29% likeness do not single the fee out.
+  const key = keyLine({ feeName: 'monthly maintenance', quote: 'Regular Share Monthly Fee | $5.00 | Christmas Club | Free', amountUsd: 5, unit: 'per_month' });
+  const club = readerFee({ family: 'monthly_maintenance', feeName: 'Club Fee', quote: 'Club Fee $5.00', amountUsd: 5, unit: 'per_month' });
+  assert.equal(counts([key], [club]).matched, 0);
+  // Two specific words in the quote, or a one-word name with 40% likeness, do.
+  const twoWords = readerFee({ family: 'monthly_maintenance', feeName: 'Regular Share', quote: 'Regular Share $5.00', amountUsd: 5, unit: 'per_month' });
+  assert.equal(counts([key], [twoWords]).matched, 1);
+  const lowBalance = keyLine({ feeName: 'minimum balance', quote: 'A low balance fee of $6.95 will be imposed every statement cycle', amountUsd: 6.95 });
+  const reader = readerFee({ family: 'minimum_balance', feeName: 'low balance fee', quote: 'low balance fee of $6.95', amountUsd: 6.95 });
+  assert.equal(counts([lowBalance], [reader]).matched, 1);
+});
+
+test('should_pin_the_limit_that_a_misread_price_can_match_a_neighbouring_line', () => {
+  // Known limit (docs/scoring.md): the key's NSF line quote runs on into the next row. A reader
+  // that misreads "Returned Item" as $30 matches the NSF line by name at that price, where the old
+  // rule called it a wrong price on the Returned Item line. Same-price pairs come first.
+  const key = [
+    keyLine({ quote: 'NSF Fee | $30 per presentment, maximum three per day | Returned Item | $25', unit: 'per_item' }),
+    keyLine({ quote: 'Returned Item | $25', amountUsd: 25, unit: 'per_item' }),
+  ];
+  const misread = readerFee({ feeName: 'Returned Item', quote: 'Returned Item | $30', amountUsd: 30 });
+  assert.deepEqual(counts(key, [misread]), { matched: 1, wrongPrice: 0, extra: 0, missed: 1 });
 });

@@ -43,7 +43,11 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
    - the descriptions are alike: their fee names, or their quotes, are at least 60% alike; or
    - one line's fee name sits in the other line's quote: every word of the name, up to its first
      note (a bracket, colon, comma, bar or spaced dash), appears in the quote. This needs both
-     families stated and equal, and the two products (when both name one) to share a word.
+     families stated and equal, the two products (when both name one) to share a word, and a name
+     that singles the fee out: at least two words beyond filler and the family's own words
+     ("Return Item", "Overdraft Privilege"), or quotes at least 40% alike behind a shorter name
+     ("low balance fee" against "A low balance fee of $6.95 will be imposed ..."). A one-word name
+     such as "Club Fee" that only happens to sit in a long quote for another fee does not pass.
 3. **Different price.** The pair is a wrong price only when the descriptions are alike (60%). The
    fee-name test never pairs a different price: a different price is never a match.
 4. **One to one, closest first.** Each key line pairs with at most one reader fee and the other
@@ -59,7 +63,9 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
    separate guard beyond that; the pairs added on the three practice runs were all checked by hand
    to be the same fee.
 
-Likeness is twice the number of shared words, divided by the words in both. Dollar amounts,
+Likeness is twice the number of shared words, divided by the words in both. Fee names are compared
+only when neither is a family label: a DB1 key line's name ("nsf") is its family, so otherwise every
+reader fee called "NSF Fee" would be 100% alike every NSF key line at the same price. Dollar amounts,
 percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the" and the
 like) are left out; a footnote number stuck to a word is dropped ("Fee6" is "fee") and a plural is
 read as its singular. So "NSF fee" is still not the same fee as "Safe deposit box NSF fee": a short
@@ -67,12 +73,16 @@ name inside a longer, different one is not alike, and the fee-name test does not
 "safe deposit box NSF" is not one of the families. If both name a product and the product names
 share no word, the likeness is halved.
 
-**Families.** A reader fee's family is its `family` field (Knox's and Darwin's files carry it; Atlas
-writes it into `knox-fees.json` and `darwin-fees.json`; `npm run score` also takes Knox's records or
-Darwin's verdicts). A key line copied from DB1 names its family as its fee name; Deming groups DB1's
-names into the reader's families (`FAMILY_OF` in `score.ts`): overdraft, continuous od and od
-protection transfer are overdraft; nsf is NSF; monthly maintenance and minimum balance are monthly
-maintenance. A name outside that list has no known family, so only the likeness test applies to it.
+**Families.** The families are the shared list in `src/fees/families.ts` (23 of them; Knox reads
+and Darwin checks the same list). A reader fee's family is its `family` field (Knox's and Darwin's
+files carry it; Atlas writes it into `knox-fees.json` and `darwin-fees.json`; `npm run score` also
+takes Knox's records or Darwin's verdicts). A key line copied from DB1 names its family by DB1's
+key name, mapped by `familyOfKeyName` (`KEY_NAMES_BY_FAMILY` in `narrow.ts`): "overdraft" and
+"continuous od" are overdraft, "od protection transfer" is od_transfer, "minimum balance" is
+minimum_balance, and so on. A name in no family has no known family, so only the likeness test
+applies to it. Runs read before the 23 families (Knox prompt 5 and earlier) filed overdraft
+transfers under overdraft and minimum-balance fees under monthly maintenance, so they lose those
+matches when scored against the shared list.
 A name that is only a family name ("nsf", "monthly maintenance") is not a printed fee name, so it
 never passes the fee-name test, on either side: not a DB1 key line's name, and not a DB1 live fee's
 name when DB1 had no name and `src/copy/db1.ts` made one from the fee key. So for the practice key
@@ -101,17 +111,20 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
   that is a key defect and is fixed in the key (`docs/practice-key-corrections.md`), not in the rule.
 
 **Known limits.**
-- The families are coarse: within overdraft, an overdraft-transfer key line can pair by name with
-  the reader's overdraft fee at the same price and unit when the reader missed the transfer row and
-  the key's quote holds the overdraft fee's name. When the reader has both rows, the one-to-one
-  pairing gives the key line to the transfer row, which is more alike (pinned by a test in
-  `match-rule.test.ts`).
+- Same price first plus the fee-name test can turn a misread price into a match with a different
+  fee. When a key line's quote runs on into the next row ("NSF Fee | $30 ... | Returned Item |
+  $25") and the reader misreads Returned Item as $30, the misread fee matches the NSF line by name
+  at $30; the old rule called it a wrong price on the Returned Item line. The misread fee then
+  counts for precision instead of against it, and the NSF line for recall although the reader may
+  never have read it. This can inflate both numbers. Pinned by a test in `match-rule.test.ts`. The key corrections that cut
+  run-on quotes reduce it.
+- An overdraft fee and an overdraft transfer are different families, so they never pair (pinned by
+  a test).
 - On the practice key the product and unit guards seldom act: every DB1 key line has no product,
   and 162 of its 349 three-family lines have unit "other" (not stated). They act fully only on a key
   that records products and units, as the sealed key is meant to.
-- Knox files a fee whose family the model left out or misspelled as overdraft (`src/knox/read.ts`),
-  and its output does not say so. Such a fee is scored as overdraft, fee-name test included. Deming
-  cannot tell these apart until Knox marks them; that is a Knox change.
+- Runs from Knox prompt 5 and earlier could file a fee with a missing or misspelled family as
+  overdraft without saying so. Knox now sends such a fee back (#3052), so new runs do not have this.
 - Twin business and consumer rows are not decided here (#3041).
 
 ## What counts as what

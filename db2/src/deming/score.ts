@@ -2,6 +2,9 @@
 // sealed answer key and reports precision and recall. It is the only scorer in DB2.
 // Rules are written out in docs/scoring.md. Change them there and here together.
 
+import { isFamily, type Family } from '../fees/families.ts';
+import { familyOfKeyName, KEY_NAMES_BY_FAMILY } from './narrow.ts';
+
 export type PriceKind = 'flat' | 'rate' | 'range' | 'free' | 'varies';
 
 export interface FeeLine {
@@ -76,23 +79,30 @@ export function overlap(a: string, b: string): number {
 const productsDiffer = (a: FeeLine, b: FeeLine) =>
   Boolean(a.product && b.product && overlap(a.product, b.product) === 0);
 
-/** How alike two lines are as descriptions of one fee: the better of name and quote overlap. */
+/** How alike two lines are as descriptions of one fee: the better of name and quote overlap. A
+ * name that is only a family label ("nsf", "monthly maintenance") is not a printed name, so names
+ * are compared only when neither is one; otherwise "NSF Fee" would be alike every NSF key line. */
 export function sameFee(a: FeeLine, b: FeeLine): number {
   const product = productsDiffer(a, b) ? 0.5 : 1;
-  return Math.max(overlap(a.feeName, b.feeName), overlap(a.quote, b.quote)) * product;
+  const names = isLabel(a.feeName) || isLabel(b.feeName) ? 0 : overlap(a.feeName, b.feeName);
+  return Math.max(names, overlap(a.quote, b.quote)) * product;
 }
 
-/** DB1's fee names, as a key line copied from DB1 carries them in feeName, grouped into the
- * reader's families. A name that is not here has no known family. */
-export const FAMILY_OF: Readonly<Record<string, string>> = {
-  overdraft: 'overdraft', 'continuous od': 'overdraft', 'od protection transfer': 'overdraft',
-  nsf: 'nsf', 'monthly maintenance': 'monthly_maintenance', 'minimum balance': 'monthly_maintenance',
-};
-const familyName = (f: string) => FAMILY_OF[f.toLowerCase().replace(/_/g, ' ').trim()] ?? null;
+/** True when a name is only a family label: a family id or one of DB1's key names for it. */
+export const isLabel = (name: string) => familyName(name) != null;
+
+/** The family a name or family field stands for, or null: a family id ("od_transfer") or one of
+ * DB1's key names for it ("od protection transfer"), from the shared list (`src/fees/families.ts`,
+ * `KEY_NAMES_BY_FAMILY` in `narrow.ts`). */
+export function familyName(f: string): Family | null {
+  const n = f.toLowerCase().trim();
+  const id = n.replace(/\s+/g, '_');
+  return isFamily(id) ? id : familyOfKeyName(n);
+}
 
 /** A line's fee family, or null when it is not known. A line's `family` field wins; a key line
  * without one has its family as its name (DB1's fee names). A reader's free-text name never does. */
-export function familyOf(l: FeeLine, isKey: boolean): string | null {
+export function familyOf(l: FeeLine, isKey: boolean): Family | null {
   if (l.family) return familyName(l.family);
   return isKey ? familyName(l.feeName) : null;
 }
@@ -120,9 +130,29 @@ export function nameWords(feeName: string): Set<string> {
  * its fee key) is not a printed name and proves nothing, so it never passes. */
 export function namedIn(a: FeeLine, b: FeeLine): boolean {
   const name = nameWords(a.feeName);
-  if (name.size === 0 || familyName(a.feeName) != null) return false;
+  if (name.size === 0 || isLabel(a.feeName)) return false;
   const quote = new Set(tokens(b.quote));
   return [...name].every((w) => quote.has(w));
+}
+
+/** The words that say only which family a fee is in: the family id's words and DB1's key names for
+ * it ("overdraft", "continuous", "od" for overdraft). They do not tell two fees of a family apart. */
+export function familyWords(f: Family): Set<string> {
+  return new Set([f.replace(/_/g, ' '), ...KEY_NAMES_BY_FAMILY[f]].flatMap((n) => tokens(n)));
+}
+
+// The fee-name test needs a name that singles the fee out: at least this many words beyond filler
+// and the family's own words ("Return Item", "Overdraft Privilege"), or a quote overlap of at least
+// NAME_MIN_LIKE behind a shorter name ("low balance" against "A low balance fee of $6.95 ...").
+export const NAME_MIN_WORDS = 2;
+export const NAME_MIN_LIKE = 0.4;
+
+/** True when line a's printed name sits in line b's quote and singles the fee out (see above). */
+function namePasses(a: FeeLine, b: FeeLine, family: Family, like: number): boolean {
+  if (!namedIn(a, b)) return false;
+  const own = familyWords(family);
+  const specific = [...nameWords(a.feeName)].filter((w) => !own.has(w));
+  return specific.length >= NAME_MIN_WORDS || like >= NAME_MIN_LIKE;
 }
 
 export function samePrice(a: FeeLine, b: FeeLine): boolean {
@@ -138,8 +168,8 @@ export function samePrice(a: FeeLine, b: FeeLine): boolean {
 
 /** Whether a key line and a reader fee may be paired, and how alike they are. Two known families
  * or two stated units that differ never pair. At the same price, either the descriptions are alike
- * (SAME_FEE) or one line's printed fee name sits in the other's quote (`named`), with both families
- * known and equal and the products not different. At a different price, only alike descriptions
+ * (SAME_FEE) or one line's printed fee name sits in the other's quote and singles the fee out
+ * (`named`), with both families known and equal and the products not different. At a different price, only alike descriptions
  * pair (a wrong price). Null when nothing ties them. */
 export type Judgement = { like: number; price: boolean; named: boolean } | null;
 
@@ -147,7 +177,8 @@ export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   const kf = familyOf(k, true), rf = familyOf(r, false);
   if ((kf && rf && kf !== rf) || unitsClash(k, r)) return null;
   const like = sameFee(k, r), price = samePrice(k, r);
-  const named = price && kf != null && kf === rf && !productsDiffer(k, r) && (namedIn(r, k) || namedIn(k, r));
+  const named = price && kf != null && kf === rf && !productsDiffer(k, r)
+    && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like));
   return like >= SAME_FEE || named ? { like, price, named } : null;
 }
 
