@@ -1,5 +1,7 @@
 // One publish at a time: a lock file in the publish folder that records the process and the time
-// it was taken. Two publishes can never both hold it:
+// it was taken. Two publishes cannot both hold it, with one known exception: two publishes
+// starting at the same instant after a takeover crashed mid-step could both clear the leftover
+// break lock (check-then-delete). With one operator this is close to impossible.
 // - A lock is made in one step: the holder is written to a file of its own, which is then
 //   hard-linked into place. A link fails when the lock is there, and the lock is never seen
 //   half-written.

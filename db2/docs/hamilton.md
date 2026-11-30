@@ -73,7 +73,7 @@ renamed, so a version is there complete or not at all:
 `out/hamilton/latest.json` then points at the new version. If the pointer cannot be written, the
 new folder is removed again, so no version exists that the pointer skips. One publish runs at a
 time: Hamilton takes a lock file (`out/hamilton/.publish.lock`) that records its process id and
-the time, and refuses while another live process holds it. Two publishes can never both hold it:
+the time, and refuses while another live process holds it. Two publishes cannot both hold it (one known exception: two publishes starting at the same instant right after a takeover crashed mid-step could both clear the leftover break lock; with one operator this is close to impossible):
 - The lock is made in one step: the holder is written to a file of its own, which is then
   hard-linked into place. The link fails when a lock is there, and a lock is never seen
   half-written.
