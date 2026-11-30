@@ -87,12 +87,40 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBe("https://feeinsight.com/fees?category=wire");
   });
 
+  it("keeps the path for every Bank Fee Index domain, www names included", () => {
+    for (const origin of [
+      "https://www.bankfeeindex.com",
+      "https://thebankfeeindex.com",
+      "https://www.thebankfeeindex.com",
+    ]) {
+      const response = proxy(request(`${origin}/methodology`));
+      expect(response.status, origin).toBe(301);
+      expect(response.headers.get("location"), origin).toBe("https://feeinsight.com/methodology");
+    }
+  });
+
+  it("sends the bare Bank Fee Index domains to the national index, tagged", () => {
+    for (const origin of ["https://bankfeeindex.com", "https://www.thebankfeeindex.com"]) {
+      const response = proxy(request(`${origin}/`));
+      expect(response.status, origin).toBe(301);
+      expect(response.headers.get("location"), origin).toBe(
+        "https://feeinsight.com/research/national-fee-index?utm_source=bankfeeindex&utm_medium=domain",
+      );
+    }
+  });
+
+  it("does not treat feeinsight.com as a Bank Fee Index domain", () => {
+    const response = proxy(request("https://feeinsight.com/"));
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
   it("permanently redirects retired public paths to their current homes", () => {
     const cases: Array<[string, string]> = [
       ["https://feeinsight.com/pricing", "https://feeinsight.com/subscribe"],
       ["https://feeinsight.com/districts", "https://feeinsight.com/research#districts"],
       ["https://feeinsight.com/waitlist", "https://feeinsight.com/reports?report=institution#request"],
       ["https://feeinsight.com/consumer", "https://feeinsight.com/for-consumers"],
+      ["https://feeinsight.com/national", "https://feeinsight.com/research/national-fee-index"],
     ];
     for (const [from, to] of cases) {
       const response = proxy(request(from));

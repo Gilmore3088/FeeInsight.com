@@ -40,7 +40,18 @@ const LEGACY_PATH_REDIRECTS: Record<string, string> = {
   "/waitlist": REPORT_REQUEST_HREF,
   // Typed and drafted often; the site's own links go to /subscribe.
   "/pricing": "/subscribe",
+  // Short name for the national index, for use in marketing links.
+  "/national": "/research/national-fee-index",
 };
+
+/** Domains that carry the Bank Fee Index name and redirect to feeinsight.com. */
+const BANK_FEE_INDEX_HOSTS = new Set(["bankfeeindex.com", "thebankfeeindex.com"]);
+/** Where the bare Bank Fee Index domain lands: the national index, the data front page. */
+export const BANK_FEE_INDEX_LANDING = "/research/national-fee-index";
+
+function bareHost(host: string) {
+  return host.toLowerCase().split(":")[0].replace(/^www\./, "");
+}
 
 function permanentRedirectStatus(method: string) {
   return method === "GET" || method === "HEAD" ? 301 : 308;
@@ -50,15 +61,19 @@ export function proxy(request: NextRequest) {
   const host = request.headers.get("host") || "";
   const { pathname } = request.nextUrl;
 
-  // Domain redirects: old domains -> feeinsight.com
-  if (
-    host.includes("bankfeeindex.com") ||
-    host.includes("thebankfeeindex.com")
-  ) {
+  // Domain redirects: the Bank Fee Index domains (and their www names) -> feeinsight.com.
+  // The bare domain lands on the national index, the data front page, tagged so its
+  // visits are counted; any other path keeps its path on feeinsight.com.
+  if (BANK_FEE_INDEX_HOSTS.has(bareHost(host))) {
     const url = new URL(request.url);
     url.hostname = "feeinsight.com";
     url.port = "";
     url.protocol = "https:";
+    if (pathname === "/") {
+      url.pathname = BANK_FEE_INDEX_LANDING;
+      url.searchParams.set("utm_source", "bankfeeindex");
+      url.searchParams.set("utm_medium", "domain");
+    }
     return NextResponse.redirect(url, permanentRedirectStatus(request.method));
   }
 
