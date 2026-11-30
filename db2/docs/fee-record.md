@@ -68,7 +68,7 @@ names the page the quote was found on. It passes only when **all** of these hold
    quote, ignoring case. The words "fee", "charge", "the", "and", "for", "per" and "each" do not
    count, unless the name has no other word. A name with no word that long ("PO") must appear whole.
 
-The check has a version, `quote-check-1`. It changes whenever the same fee and text could get a
+The check has a version, `quote-check-2`. It changes whenever the same fee and text could get a
 different answer.
 
 ### What counts as the price being in the quote
@@ -79,6 +79,11 @@ of a longer number.
 - a number after a dollar sign: `$30`, `$30.00`, `$1,500`, `$1,500.00`, `$.50`;
 - a number with no sign that has a point and exactly two digits after it: `30.00`, `1,500.00`;
 - a number before a cents mark: `25¢`, `25 cents` (read as $0.25).
+
+**Leader dots** (a row of points between a fee's name and its price, as in printed tables) are
+read as a gap, not as part of the number: `Coin counting........5%` holds the percent 5, and
+`Stop payment.....30.00` holds $30. A run of two or more points counts as leader dots
+(`quote-check-2`; `quote-check-1` read neither).
 
 **Not a dollar figure**
 - A bare whole number: `30 days`, `300`, `1,500`. So a $30 fee whose quote holds only "30 days"
