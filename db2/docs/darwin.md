@@ -39,7 +39,7 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `confirmed` | kept | model | Every check holds. |
 | `incomplete_product` | kept | model or plain code | The record has no product, but the text puts the price under a named account, tier or column. The product as printed is the suggestion. |
 | `incomplete_audience` | kept | model or plain code | The audience is unknown, or the text does not settle consumer or business. |
-| `disputed_type` | kept | model or plain code | A real fee at the recorded price whose line fits another family better ("paid NSF" read as overdraft, say). That type is the suggestion. |
+| `disputed_type` | kept | model or plain code | A real fee at the recorded price whose line fits another family better (an overdraft transfer read as overdraft, say). That type is the suggestion. |
 | `quote_not_in_text` | rejected | plain code | The quote is not in the stored text, or the page's text is not trusted. |
 | `amount_not_in_quote` | rejected | plain code | The price is not inside the quote. |
 | `quote_too_short` | rejected | plain code | A fee that varies is quoted with fewer than two words. |

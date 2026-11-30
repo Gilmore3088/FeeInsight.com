@@ -217,5 +217,5 @@ test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_dro
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
   assert.match(SYSTEM_PROMPT, /a monthly or inactivity fee on such a\s+card \(a card is not a deposit account\)/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-6');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-7');
 });

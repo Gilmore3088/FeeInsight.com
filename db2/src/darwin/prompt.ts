@@ -5,7 +5,7 @@
 
 import { FAMILY_MEANING } from '../fees/families.ts';
 
-export const DARWIN_PROMPT_VERSION = 'darwin-prompt-4';
+export const DARWIN_PROMPT_VERSION = 'darwin-prompt-5';
 
 /** What each fee type covers: the shared family list (src/fees/families.ts), every family. */
 export { FAMILY_MEANING };
@@ -43,7 +43,7 @@ A field left empty is not wrong. Keep the fee and flag it instead of rejecting i
 - incomplete_audience: the audience is unknown, or the text does not say whether the fee is for
   consumer or business accounts. Give "audience" when the text says it.
 - disputed_type: the line is a real fee at the recorded price but fits another of the types above
-  better (a "paid NSF" fee read as overdraft, say). Give that "family".
+  better (an overdraft transfer read as overdraft, say). Give that "family".
 A fee printed as free, none or $0 is a fee at no charge, the way the record keeps it: it is not
 "not_a_fee". If every check holds, the verdict is "kept", whatever the note says.
 

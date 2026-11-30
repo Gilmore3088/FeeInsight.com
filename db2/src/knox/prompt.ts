@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-6';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-7';
 
 export { FAMILIES, type Family };
 
@@ -62,8 +62,12 @@ or hand in your list (the whole list, every time):
    "priceKind":"flat","amountUsd":30,"unit":"per_item","audience":"consumer"}]}
 Each fee has family, feeName, quote, page, priceKind, unit and audience; add amountUsd,
 amountMaxUsd, ratePct, conditions and product when they have a value (a field left out is null).
-priceKind is one of flat, rate, range, free, varies. unit is one of per_item, per_day, per_month,
-per_quarter, per_year, per_statement, one_time, per_hour, other.
+priceKind is one of flat, rate, range, free, varies. unit is how often the price is charged, one of:
+per_item (each time the service is used or the event happens: each check, item, transfer, wire,
+request, copy, page, card, key, drilling, late payment), one_time (only when the text says it is
+charged once: a one-time charge, at opening or closing), per_month, per_quarter, per_year,
+per_statement (each statement cycle; a copy of a statement is per_item), per_day, per_hour, other
+(only when none of these fits).
 After a submit, a plain-code quote check answers. Fix or drop each fee it rejects and submit the
 whole list again. A fee that fails the check is not kept. An empty list is a valid answer.`;
 

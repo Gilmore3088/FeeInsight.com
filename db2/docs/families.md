@@ -84,3 +84,16 @@ research_copy): the first broad words put 1,462 of them in the excerpt at about 
 a document; the fee-context words put 1,471 in it at about 8,900. With returned mail, 1,472 of
 1,497. The 25 still outside are mostly safe deposit box sizes, ATM and monthly fee rows far from
 any family word, or past the 60,000 limit; Knox can search for them.
+
+**Name and price together (2026-11-30, branch db2/allfam-extras).** Counting a key line as shown
+only when its name and its price are both in the first message (1,403 priced family lines whose
+name and price sit within 600 characters in the text): 1,329 before, 1,397 after, at about 9,300
+characters a document instead of 8,900 (long documents now fill the limit). Three changes:
+- Two lines of context either side now means two lines with words: blank lines between them are
+  kept but do not count. Pages laid out as "name, blank, label, blank, price" lost every price.
+- When a document's picked parts pass 60,000 characters, the parts with the most priced lines (a
+  price, a percent, "free" or "no fee") for their length are chosen first and shown in document
+  order, instead of the first 60,000 characters. Page labels and separators count toward the
+  limit; a part bigger than the room left is cut to fit, never skipped.
+- Words: box sizes written with "×" or "″", "escheat" and "unclaimed" (dormant), and a club
+  account withdrawal (early_closure).
