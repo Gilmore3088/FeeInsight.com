@@ -154,7 +154,7 @@ or equipment fees and tail-only quotes are written down in the doc but wait for 
 document's text. Not yet run on a real Knox run of the casebook texts (that costs model calls).
 
 ## Magellan: the source finder (2026-11-30, branch db2/magellan)
-Built in `src/magellan/` (1,015 non-test lines; rules in `docs/magellan.md`). A model with one job
+Built in `src/magellan/` (1,060 non-test lines; rules in `docs/magellan.md`). A model with one job
 (`prompt.ts`): choose which public links are an institution's fee sources and label each one. Its
 tools are plain code: fetch under robots.txt with an honest User-Agent, 2 s or the Crawl-delay
 between requests to one host, read links and site maps, store each file once by SHA-256 with its

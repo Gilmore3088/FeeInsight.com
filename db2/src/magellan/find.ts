@@ -10,7 +10,7 @@ import { MAX_BYTES, PRODUCT_TOKEN, type Fetcher, type FetchResult } from './fetc
 import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, robotsDirective,
   sitemapUrls } from './links.ts';
 import { candidateLines, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
-import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, upsertDocument, type ContentKind,
+import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
 
 export const MAX_TURNS = 6;           // model calls per institution
@@ -79,6 +79,10 @@ class Session {
     // stored sources sit. A refusal on any of them is the institution's own.
     this.ownHosts = new Set([siteOf(inst.homeUrl), ...(ctx.state.institutions[String(inst.id)]?.seenHosts ?? []),
       ...ctx.state.documents.filter((d) => d.institutionId === inst.id && !d.refusedAt).map((d) => siteOf(d.url))]);
+    // Hosts that refused in earlier runs are never asked again, also as a redirect hop.
+    for (const [host, h] of Object.entries(ctx.state.refusedHosts ?? {})) {
+      if (!ctx.fetcher.refusedHosts.has(host)) ctx.fetcher.refusedHosts.set(host, `${h.reason}, at ${h.at} (institution ${h.institutionId})`);
+    }
     this.report = { id: inst.id, visit, status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
   }
 
@@ -107,8 +111,18 @@ class Session {
       this.report.problems.push(`not fetched: ${url}: fetch budget of ${MAX_FETCHES} used`);
       return { kind: 'failed', url, reason: `fetch budget of ${MAX_FETCHES} used` };
     }
-    this.report.fetches++;
-    const r = await this.ctx.fetcher.get(url);
+    const known = this.ctx.state.refusedHosts?.[hostOf(url)];
+    let r: FetchResult;
+    if (known) {
+      r = { kind: 'refused', url, host: hostOf(url),
+        reason: `${known.reason}, at ${known.at} (institution ${known.institutionId}); not asked again` };
+    } else {
+      this.report.fetches++;
+      r = await this.ctx.fetcher.get(url);
+    }
+    if (r.kind === 'refused' && r.host && !this.ctx.state.refusedHosts?.[r.host]) {
+      (this.ctx.state.refusedHosts ??= {})[r.host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason: r.reason };
+    }
     if (r.kind === 'ok' && home) this.ownHosts.add(siteOf(r.url));
     const own = (r.kind === 'refused' || r.kind === 'busy') && (home || this.isOwn(r.host));
     if (r.kind === 'refused' && own) this.refusal = `host ${r.host}: ${r.reason}`;
@@ -350,7 +364,15 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       d.notes = [d.notes, `${noindex ? 'now asks not to be indexed' : 'gone'} at ${now}: ${why}`].filter(Boolean).join('; ');
       return findSources(ctx, inst, `refresh, then find (${d.url}: ${why})`);
     }
+    // Counted for a host other than the home page's (an outage of the home site is busyRuns).
+    if (r.kind === 'disallowed' || (r.kind === 'busy' && !sameSite(r.host, siteOf(inst.homeUrl)))) {
+      d.unavailableRuns = (d.unavailableRuns ?? 0) + 1;
+      if (d.unavailableRuns >= UNAVAILABLE_RUNS_FOR_REVIEW) {
+        d.notes = [d.notes, `unavailable ${d.unavailableRuns} runs in a row (${r.reason}); no longer retried; on the review list`].filter(Boolean).join('; ');
+      }
+    }
     if (r.kind !== 'ok') continue; // listed in report.problems; the row is left unchanged
+    d.unavailableRuns = 0;
     const hash = sha256(r.body);
     const changed = hash !== d.contentSha256;
     const format = changed ? formatOf(r.body, r.contentType) : d.format;
@@ -375,6 +397,15 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
   s.report.note = `re-fetched ${refreshed} of ${docs.length} stale sources` +
     (refreshed < docs.length ? '; the rest are left as they were (see problems)' : '');
   return s.report;
+}
+
+function hostOf(url: string): string {
+  try { return new URL(url).host; } catch { return ''; }
+}
+
+function sameSite(host: string, site: string): boolean {
+  const h = siteOf(`https://${host}`);
+  return h === site || h.endsWith(`.${site}`);
 }
 
 /** A host without a leading "www.", so the home page and its own subdomains count as one site. */

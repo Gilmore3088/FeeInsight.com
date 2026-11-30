@@ -435,3 +435,51 @@ test('a site down or busy three runs in a row goes on the review list', async ()
   }
   assert.equal(reviewList(state)[0].reason, 'site_down_or_busy');
 });
+
+// ---------- third review of #3046 ----------
+
+test('a host that refused in one run is never asked again in a later run, with when and for whom kept', async () => {
+  const home = '<a href="/fee-schedule">Fee Schedule</a>';
+  const pages: Record<string, Page> = {
+    [`${SITE}/`]: home, [`${SITE}/fee-schedule`]: { status: 302, headers: { location: 'https://docs-host.test/f.pdf' } },
+    'https://docs-host.test/f.pdf': { status: 403 },
+    'https://cu.test/': '<a href="https://docs-host.test/cu-fees.pdf">Fee Schedule</a>',
+  };
+  const first = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }]);
+  await runMagellan(first.ctx, [INST]);
+  const kept = first.ctx.state.refusedHosts!['docs-host.test'];
+  assert.equal(kept.institutionId, 11);
+  assert.equal(kept.at, T0.toISOString());
+  // A new run: a new fetcher that has never seen the host, the same state.
+  const second = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }],
+    loadState(first.outDir));
+  await runMagellan(second.ctx, [{ id: 12, name: 'Test Credit Union', homeUrl: 'https://cu.test/' }]);
+  assert.ok(!second.web.paths().some((p) => p.startsWith('https://docs-host.test/')), 'not asked again');
+  assert.equal(second.ctx.state.institutions['12'].sourceStatus, 'not_published');
+});
+
+test('a stale source whose other host is busy or forbidden three runs in a row is no longer retried, and goes on the review list', async () => {
+  const state = storedState(OLD, SCHEDULE);
+  state.documents.push({ ...state.documents[0], url: 'https://cdn.test/rates.pdf', role: 'supporting', contentKind: 'rates_and_fees_sheet',
+    contentSha256: 'c'.repeat(64) });
+  let current = state;
+  for (let run = 1; run <= 4; run++) {
+    const { ctx, web } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE, 'https://cdn.test/robots.txt': 'User-agent: *\nDisallow: /' }, [], current);
+    if (run > 1) ctx.state.documents[0].fetchedAt = OLD.toISOString(); // the schedule is stale again each run
+    await refreshSources(ctx, INST);
+    current = ctx.state;
+    const row = current.documents.find((d) => d.url === 'https://cdn.test/rates.pdf')!;
+    if (run <= 3) assert.equal(row.unavailableRuns, run);
+    else assert.ok(!web.paths().includes('https://cdn.test/robots.txt'), 'the fourth run does not try it');
+    const listed = reviewList(current).find((x) => x.id === 11);
+    assert.equal(listed?.reason, run >= 3 ? 'source_host_unavailable' : undefined);
+  }
+});
+
+test('an unavailable count starts over when the source is fetched again', async () => {
+  const state = storedState(OLD, SCHEDULE);
+  state.documents[0].unavailableRuns = 2;
+  const { ctx } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE }, [], state);
+  await refreshSources(ctx, INST);
+  assert.equal(ctx.state.documents[0].unavailableRuns, 0);
+});

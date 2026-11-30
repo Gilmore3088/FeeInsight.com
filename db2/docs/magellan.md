@@ -79,7 +79,9 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 - **A refusal** is a 401, 403 or 429, a bot challenge header (`cf-mitigated`,
   `x-amzn-waf-action`), or a short page asking to prove the visitor is human ("captcha", "verify
   you are human"). Weaker words ("access denied", "unusual traffic") count only on a page that did
-  not answer 200. The host is not asked again in the run, and the notes name it.
+  not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
+  (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
+  again, in this run or any later one, also as a redirect hop.
   - Magellan remembers the hosts each institution was seen on (`seenHosts`: its home page host,
     where the home page landed, and the hosts of its stored sources; subdomains count). When any
     of them refuses, or anything on the way to the home page does, all work on the institution
@@ -89,10 +91,17 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
     during a re-fetch (a stored address now redirects there), the row is marked with the host and
     time (`refusedHost`, `refusedAt`), is never fetched again, and the institution goes on the
     review list (`source_host_refused`).
+  - The own-host test is deliberately broad: any stored source's host counts as the institution's
+    own. A document host shared by many institutions that refuses therefore blocks each
+    institution that stored a source there. That errs on the side of asking a person, which the
+    hard rules prefer; it is the reviewer-accepted design (review of #3046).
 - **Busy or down**: a 5xx or no answer leaves that host alone for the rest of the run. It is not a
   refusal and blocks nothing; stored rows are left as they are and the next run tries again. An
   institution whose own site is down or busy three runs in a row (`busyRuns`) goes on the review
-  list (`site_down_or_busy`).
+  list (`site_down_or_busy`). A stale source on a host other than the home page's that is busy, or
+  that robots.txt now forbids, is counted per row (`unavailableRuns`); after three runs in a row it
+  is no longer retried and the institution goes on the review list (`source_host_unavailable`). A
+  successful fetch starts the count over.
 - **Spacing**: at least 2 seconds between requests to one host, or the Crawl-delay when longer,
   counted from the robots.txt request too. Institutions are visited one at a time.
 - **Only GET**, no cookies, no forms, no sign-in. An address carrying a user name or password is
@@ -108,7 +117,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
 | `blocked_for_automation` | Nothing, ever, until a person clears it |
 
-`seenHosts`, `busyRuns`, `refusedHost` and `refusedAt` are Magellan's memory in `state.json`, not
+`seenHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently
@@ -129,7 +138,7 @@ node src/magellan/cli.ts --institutions <list.json> --out out/magellan --ledger 
 from the environment. `out/` is gitignored. It writes:
 - `out/magellan/state.json`: the `source_documents` rows and the source columns of `institutions`.
 - `out/magellan/files/<sha256>.<ext>`: each file, once.
-- `out/magellan/review-list.json`: what the `source_review_list` view shows, plus `site_down_or_busy` and `source_host_refused`.
+- `out/magellan/review-list.json`: what the `source_review_list` view shows, plus `site_down_or_busy`, `source_host_refused` and `source_host_unavailable`.
 - `out/magellan/runs/<run id>.json`: what happened to each institution, the spend, and every request.
 
 To read a stored file: `node src/rosetta/convert-cli.ts out/magellan/<storagePath> <format>`.

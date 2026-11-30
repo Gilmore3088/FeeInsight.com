@@ -43,6 +43,9 @@ export interface DocumentRow {
   // holding this source refused and was not the institution's own, so it is not asked again.
   refusedAt?: string | null;
   refusedHost?: string | null;
+  // Runs in a row a re-fetch found this source's host busy (another site) or robots.txt forbidding
+  // it. At three it is no longer retried and the institution goes on the review list.
+  unavailableRuns?: number;
 }
 
 /** The source columns of an `institutions` row. */
@@ -61,7 +64,14 @@ export interface InstitutionState {
   busyRuns?: number;
 }
 
-export interface MagellanState { institutions: Record<string, InstitutionState>; documents: DocumentRow[] }
+/** A host that refused automated visitors, kept across runs so it is never asked again. */
+export interface RefusedHost { at: string; institutionId: number; reason: string }
+
+export interface MagellanState {
+  institutions: Record<string, InstitutionState>;
+  documents: DocumentRow[];
+  refusedHosts?: Record<string, RefusedHost>;
+}
 
 export const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex');
 
@@ -111,11 +121,14 @@ export type Visit = 'blocked' | 'fresh' | 'refresh' | 'find';
 
 /** Three runs in a row with the site down or busy puts an institution on the review list. */
 export const BUSY_RUNS_FOR_REVIEW = 3;
+/** Three runs in a row with a source's host unavailable stops retrying it and lists it for review. */
+export const UNAVAILABLE_RUNS_FOR_REVIEW = 3;
+const retired = (d: DocumentRow) => Boolean(d.refusedAt) || (d.unavailableRuns ?? 0) >= UNAVAILABLE_RUNS_FOR_REVIEW;
 
-/** A source Magellan should fetch again: fetched by Magellan, over 90 days old, and its host has
- * not refused. */
+/** A source Magellan should fetch again: fetched by Magellan, over 90 days old, its host has not
+ * refused, and it has not been unavailable three runs in a row. */
 export function isStale(d: DocumentRow, now: Date): boolean {
-  return d.fetchedVia === 'plain' && !d.refusedAt && now.getTime() - Date.parse(d.fetchedAt) > FRESH_DAYS * DAY_MS;
+  return d.fetchedVia === 'plain' && !retired(d) && now.getTime() - Date.parse(d.fetchedAt) > FRESH_DAYS * DAY_MS;
 }
 
 /** What a run should do for one institution. Blocked is never retried by Magellan: a person
@@ -139,10 +152,12 @@ export const currentDocuments = (state: MagellanState, id: number) =>
  * host that refused. A person looks at each. */
 export function reviewList(state: MagellanState) {
   const refusedSource = new Set(state.documents.filter((d) => d.refusedAt).map((d) => d.institutionId));
+  const unavailable = new Set(state.documents.filter((d) => !d.refusedAt && retired(d)).map((d) => d.institutionId));
   const reasonOf = (i: InstitutionState): string | null =>
     i.sourceStatus === 'blocked_for_automation' || i.sourceStatus === 'not_published' ? i.sourceStatus
       : (i.busyRuns ?? 0) >= BUSY_RUNS_FOR_REVIEW ? 'site_down_or_busy'
-      : refusedSource.has(i.id) ? 'source_host_refused' : null;
+      : refusedSource.has(i.id) ? 'source_host_refused'
+      : unavailable.has(i.id) ? 'source_host_unavailable' : null;
   return Object.values(state.institutions)
     .map((i) => ({ i, reason: reasonOf(i) }))
     .filter((x): x is { i: InstitutionState; reason: string } => x.reason !== null)
@@ -150,5 +165,7 @@ export function reviewList(state: MagellanState) {
     .map(({ i, reason }) => ({ id: i.id, name: i.name, websiteUrl: i.websiteUrl, reason, findTier: i.findTier,
       sourceCheckedAt: i.sourceCheckedAt, sourceNotes: i.sourceNotes,
       refusedSources: state.documents.filter((d) => d.institutionId === i.id && d.refusedAt)
-        .map((d) => ({ url: d.url, host: d.refusedHost, at: d.refusedAt })) }));
+        .map((d) => ({ url: d.url, host: d.refusedHost, at: d.refusedAt })),
+      unavailableSources: state.documents.filter((d) => d.institutionId === i.id && !d.refusedAt && retired(d))
+        .map((d) => ({ url: d.url, runs: d.unavailableRuns })) }));
 }
