@@ -1,0 +1,26 @@
+{
+ "id": "C0003-missing-product-is-not-a-rejection",
+ "causedBy": "darwin",
+ "cause": "Darwin rejected real fees at the right price because the record left the product empty while the text puts the price under a named account or column. A missing product is incomplete, not wrong: the fee is kept and flagged incomplete_product, with the product as printed.",
+ "text": {
+  "institutionId": 900000003,
+  "textId": 900000003,
+  "page": null,
+  "excerpt": "Regular Checking\nmonthly service fee $8.00\nNSF Fee $32.00 per item",
+  "from": "fixture: db2/src/darwin/darwin.test.ts"
+ },
+ "expect": [
+  { "outcome": "present", "feeName": "monthly service fee", "quote": "monthly service fee $8.00",
+    "priceKind": "flat", "amountUsd": 8, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": "monthly_maintenance" },
+  { "outcome": "present", "feeName": "NSF Fee", "quote": "NSF Fee $32.00 per item",
+    "priceKind": "flat", "amountUsd": 32, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": "nsf" }
+ ],
+ "confirmed": {
+  "how": "practice-key review",
+  "by": "review of the first Atlas practice-key run (atlas-2026-11-30T16-27-24-782Z): 35 of Darwin's 42 rejections (32 of them practice-key matches) were on a fee whose product or audience was empty, or whose line fits another of the three types",
+  "on": "2026-11-30",
+  "record": "db2/PLAN.md, Darwin section, first practice-key run. The text here is the repo fixture of an account heading over its fees, not the practice documents, whose text is not in the repo."
+ }
+}

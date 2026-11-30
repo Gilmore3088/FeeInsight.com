@@ -1,6 +1,7 @@
 {
  "ids": [
   "C0001-slash-cell-is-two-prices",
-  "C0002-dormant-fee-is-not-monthly-maintenance"
+  "C0002-dormant-fee-is-not-monthly-maintenance",
+  "C0003-missing-product-is-not-a-rejection"
  ]
 }

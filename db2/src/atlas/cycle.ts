@@ -17,7 +17,7 @@ import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
 import { casebookTexts, loadCasebook, type Casebook } from '../deming/casebook.ts';
 import { toFeeLine } from '../fees/record.ts';
-import { keptFeeLines } from '../darwin/check.ts';
+import { keptFeeLines, reportLists } from '../darwin/check.ts';
 import { checkGates, drops, issueDrafts, previousRun, writeIssueDrafts } from './gates.ts';
 import {
   newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
@@ -247,7 +247,7 @@ export async function runCycle(
         keptFeeLines(d.verdicts.filter(isCase))),
       verdicts: darwinVerdictsPath,
       report: writeJson(stageDir, 'darwin-report.json',
-        { runId, prompt: DARWIN_PROMPT_VERSION, model: input.model, documents: d.documents }),
+        { runId, prompt: DARWIN_PROMPT_VERSION, model: input.model, documents: d.documents, ...reportLists(d.verdicts) }),
     };
   });
   const darwinOut = darwin as DarwinOut | null;
