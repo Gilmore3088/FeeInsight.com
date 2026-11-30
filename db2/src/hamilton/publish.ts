@@ -5,9 +5,7 @@
 // written once, whole, and a run that already has one is refused. Institutions the run did not
 // cover keep their previous rows (carry.ts). Rules: docs/hamilton.md.
 
-import {
-  closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
@@ -15,7 +13,9 @@ import { diffCatalogs, type Diff } from './diff.ts';
 import {
   FRESH_DAYS, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo, type RunGate, type Sorted,
 } from './rule.ts';
-import { loadVersion, readLatest, type Latest } from './read.ts';
+import { freshAt, loadVersion, readLatest, type Latest } from './read.ts';
+import { approvalsFor, approvedInstitutions, type Approval } from './approvals.ts';
+import { takeLock } from './lock.ts';
 import {
   carryForward, coveredInstitutions, massRemovals, MAX_REMOVED_SHARE, type Carried,
 } from './carry.ts';
@@ -26,7 +26,7 @@ export const HELD = 'held.json';
 export const DIFF = 'diff.json';
 export const SUMMARY = 'summary.json';
 export const LATEST = 'latest.json';
-export const LOCK = '.publish.lock';
+export { LOCK } from './lock.ts';
 
 export const CUTOVER_NOTE = 'The live site does not read these files. Switching the site to them '
   + '(cutover) is James\'s decision.';
@@ -48,12 +48,17 @@ export interface Summary {
   counts: {
     verdicts: number; keptByDarwin: number; rejectedByDarwin: number; caseTextFees: number;
     published: number; publishedDollar: number; publishedRate: number; held: number;
-    coveredInstitutions: number; carriedForward: number; expiredNotCarried: number;
+    coveredInstitutions: number; carriedForward: number; expired: number;
     catalogRows: number; catalogInstitutions: number;
   };
   heldByReason: Record<string, number>;
   rejectedByReason: Record<string, number>;
-  diff: { previousVersion: string | null; added: number; removed: number; priceChanged: number; unchanged: number };
+  diff: {
+    previousVersion: string | null; added: number; removed: number; priceChanged: number;
+    unchanged: number; expired: number;
+  };
+  /** Removals over the limit that James approved in approvals.json, with who and when. */
+  approvedRemovals: (Approval & { institutionId: number; removed: number; before: number })[];
   note: string;
 }
 
@@ -93,15 +98,16 @@ export function summarize(
       rejectedByDarwin: rejected, caseTextFees: sorted.caseTextFees,
       published: sorted.fees.length + sorted.rates.length,
       publishedDollar: sorted.fees.length, publishedRate: sorted.rates.length, held: sorted.held.length,
-      coveredInstitutions: covered.size, carriedForward: next.carried, expiredNotCarried: next.expired,
+      coveredInstitutions: covered.size, carriedForward: next.carried, expired: diff.expired.length,
       catalogRows: rows.length, catalogInstitutions: new Set(rows.map((r) => r.institutionId)).size,
     },
     heldByReason: countBy(sorted.held.flatMap((h) => h.reasons)),
     rejectedByReason: sorted.rejectedByReason,
     diff: {
       previousVersion: diff.previousVersion, added: diff.added.length, removed: diff.removed.length,
-      priceChanged: diff.priceChanged.length, unchanged: diff.unchanged,
+      priceChanged: diff.priceChanged.length, unchanged: diff.unchanged, expired: diff.expired.length,
     },
+    approvedRemovals: [],
     note: CUTOVER_NOTE,
   };
 }
@@ -126,18 +132,6 @@ function versionBlock(input: PublishInput, latest: Latest | null): string | null
       + 'only a newer run makes a new version';
   }
   return null;
-}
-
-/** One publish at a time: a lock file, made only if none is there. Returns its release. */
-function takeLock(outDir: string): (() => void) | null {
-  mkdirSync(outDir, { recursive: true });
-  const path = join(outDir, LOCK);
-  try {
-    closeSync(openSync(path, 'wx'));
-  } catch {
-    return null;
-  }
-  return () => rmSync(path, { force: true });
 }
 
 /** A refused version is not written; why, and every removal, go to refused/<run id>.json. */
@@ -189,22 +183,31 @@ function build(input: PublishInput, latest: Latest | null): PublishResult {
       + `${rejected} rejected by Darwin); an empty version is not written, so the latest version stays`;
     return { published: false, why, sorted };
   }
-  const previous = latest ? loadVersion(input.outDir, latest.path) : null;
+  // The previous version as it may be shown now: rows over the 90 days are expired, not removed.
+  const previous = latest ? freshAt(loadVersion(input.outDir, latest.path), input.now) : null;
   const covered = coveredInstitutions(input.documents);
-  const next = carryForward(previous, sorted, covered, input.now);
+  const next = carryForward(previous, sorted, covered);
   const diff = diffCatalogs(previous, next);
   const summary = summarize(input, sorted, next, covered, diff);
 
   const mass = massRemovals(previous, diff, next, covered);
-  if (mass.length) {
-    const list = mass.map((m) => `${m.institutionId} (${m.removed.length} of ${m.before} removed, `
+  const { approved, problems } = approvalsFor(input.outDir, input.run.runId);
+  const ok = approvedInstitutions(approved);
+  const refused = mass.filter((m) => !ok.has(m.institutionId));
+  if (refused.length) {
+    const list = refused.map((m) => `${m.institutionId} (${m.removed.length} of ${m.before} removed, `
       + `${m.after} left)`).join(', ');
     const why = `run ${input.run.runId} would remove more than ${100 * MAX_REMOVED_SHARE}% of the fees, `
-      + `or every fee, of ${mass.length} institution(s) it covered: ${list}; `
-      + 'the version is not written and James decides';
-    const refusedFile = writeRefusal(input, why, { institutions: mass, diff, summary, held: sorted.held });
+      + `or every fee, of ${refused.length} institution(s) it covered: ${list}; `
+      + 'the version is not written and James decides (approvals.json)'
+      + (problems.length ? `; ${problems.join('; ')}` : '');
+    const refusedFile = writeRefusal(input, why, { institutions: refused, diff, summary, held: sorted.held });
     return { published: false, why, sorted, refusedFile };
   }
+  summary.approvedRemovals = mass.map((m) => ({
+    ...approved.find((a) => a.institutionIds.includes(m.institutionId))!,
+    institutionId: m.institutionId, removed: m.removed.length, before: m.before,
+  }));
   const dir = writeVersion(input, next, sorted, diff, summary);
   return { published: true, version: input.run.runId, dir, summary, diff };
 }
@@ -214,14 +217,14 @@ function build(input: PublishInput, latest: Latest | null): PublishResult {
 export function publishRun(input: PublishInput): PublishResult {
   const blocked = runBlock(input.run);
   if (blocked) return { published: false, why: blocked, sorted: null };
-  const release = takeLock(input.outDir);
-  if (!release) return { published: false, why: `another publish holds ${join(input.outDir, LOCK)}`, sorted: null };
+  const lock = takeLock(input.outDir);
+  if ('heldBy' in lock) return { published: false, why: lock.heldBy, sorted: null };
   try {
     const latest = readLatest(input.outDir);
     const problem = versionBlock(input, latest);
     return problem ? { published: false, why: problem, sorted: null } : build(input, latest);
   } finally {
-    release();
+    lock.release();
   }
 }
 

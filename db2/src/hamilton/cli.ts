@@ -37,7 +37,7 @@ console.log(result.dir);
 console.log(`published ${counts.publishedDollar} dollar and ${counts.publishedRate} rate fees `
   + `for ${counts.coveredInstitutions} institutions; held ${counts.held} ${JSON.stringify(heldByReason)}`);
 console.log(`carried forward ${counts.carriedForward} rows of institutions this run did not cover `
-  + `(${counts.expiredNotCarried} too old to carry); the catalog holds ${counts.catalogRows} rows`);
+  + `(${counts.expired} rows expired: over 90 days old); the catalog holds ${counts.catalogRows} rows`);
 console.log(`against ${diff.previousVersion ?? 'nothing published before'}: ${diff.added} added, `
   + `${diff.removed} removed, ${diff.priceChanged} price changed`);
 console.log(result.summary.note);

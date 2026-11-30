@@ -249,7 +249,10 @@ removed, price changed against the last version) and `summary.json`, in
 older run never replaces a newer one; an empty version is not written. Institutions a run did not
 cover keep their previous rows (carried forward); a version that would remove more than 10% of a
 covered institution's fees, or all of them, is refused and listed for James
-(`out/hamilton/refused/`). The read layer drops rows over 90 days old at read time. `read.ts` reads the latest
+(`out/hamilton/refused/`) until James approves it in `out/hamilton/approvals.json`, a file only a
+person edits. Rows over 90 days old are expired, not removed, and the read layer drops them at read
+time. Fee identity across versions depends on Knox's wording; the first multi-run check will
+measure how much churn that causes. `read.ts` reads the latest
 catalog by institution, by family and as a peer median per unit. Atlas now writes
 `documents.json` (fetch date and origin per document); stored texts carry a fetch date only if the
 read-only copy gives one, so today such fees are held as `fetch_date_unknown`. No run has passed

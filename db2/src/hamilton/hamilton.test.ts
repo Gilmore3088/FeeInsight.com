@@ -9,6 +9,8 @@ import { decide, freshnessProblem, HELD_FLAGS, runBlock, sortVerdicts, type Docu
 import { diffCatalogs } from './diff.ts';
 import { LOCK, publishRun, runFiles, type PublishInput } from './publish.ts';
 import { MAX_REMOVED_SHARE } from './carry.ts';
+import { APPROVALS, approvalsFor } from './approvals.ts';
+import { takeLock } from './lock.ts';
 import {
   byFamily, byInstitution, freshAt, loadLatest, loadVersion, peerMedian, peerRateMedian, readLatest,
 } from './read.ts';
@@ -118,7 +120,7 @@ test('should_write_a_whole_version_with_catalogs_held_diff_summary_and_a_latest_
   assert.deepEqual(summary.counts, {
     verdicts: 13, keptByDarwin: 11, rejectedByDarwin: 1, caseTextFees: 1, published: 6,
     publishedDollar: 5, publishedRate: 1, held: 5, coveredInstitutions: 4, carriedForward: 0,
-    expiredNotCarried: 0, catalogRows: 6, catalogInstitutions: 2,
+    expired: 0, catalogRows: 6, catalogInstitutions: 2,
   });
   assert.deepEqual(summary.heldByReason, {
     disputed_type: 1, incomplete_audience: 1, fetched_over_90_days: 1, fetch_date_unknown: 1,
@@ -213,7 +215,7 @@ test('should_not_carry_a_row_whose_document_is_now_over_90_days_old', () => {
   assert.ok(r.published);
   if (!r.published) return;
   assert.equal(r.summary.counts.carriedForward, 0);
-  assert.equal(r.summary.counts.expiredNotCarried, 4);
+  assert.equal(r.summary.counts.expired, 6);   // all 6 old rows: none was within 90 days
 });
 
 test('should_refuse_a_version_that_removes_too_many_fees_of_a_covered_institution', () => {
@@ -251,12 +253,74 @@ test('should_refuse_without_a_start_time_or_while_another_publish_holds_the_lock
   const k = publishRun({ ...j, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) });
   assert.equal(k.published, false);
   if (!k.published) assert.match(k.why, /latest version atlas-fixture-1 does not say when its run started/);
+  // A lock held by a live process (the test runner's parent) refuses.
   const l = input();
-  writeFileSync(join(l.outDir, LOCK), '');
+  writeFileSync(join(l.outDir, LOCK), JSON.stringify({ pid: process.ppid, takenAt: '2026-11-30T00:00:00Z' }));
   const locked = publishRun(l);
   assert.equal(locked.published, false);
-  if (!locked.published) assert.match(locked.why, /another publish holds/);
+  if (!locked.published) assert.match(locked.why, new RegExp(`another publish \\(process ${process.ppid}, since 2026-11-30`));
   assert.equal(existsSync(join(l.outDir, 'atlas-fixture-1')), false);
+});
+
+test('should_take_over_a_lock_whose_process_is_gone_and_release_it_after', () => {
+  const dead = spawnSync(process.execPath, ['-e', '']).pid!;      // finished, so no longer running
+  const i = input();
+  writeFileSync(join(i.outDir, LOCK), JSON.stringify({ pid: dead, takenAt: '2026-11-29T00:00:00Z' }));
+  assert.ok(publishRun(i).published);
+  assert.equal(existsSync(join(i.outDir, LOCK)), false);
+  const lock = takeLock(i.outDir);
+  assert.ok('release' in lock);
+  if ('release' in lock) {
+    const holder = JSON.parse(readFileSync(join(i.outDir, LOCK), 'utf8'));
+    assert.equal(holder.pid, process.pid);
+    assert.ok(!Number.isNaN(Date.parse(holder.takenAt)));
+    lock.release();
+  }
+});
+
+test('should_publish_a_refused_version_once_james_approves_it_in_the_approvals_file', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  const next = VERDICTS.filter((v) => v !== named('NSF Fee', 100));
+  const second = { ...i, verdicts: next, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) };
+  assert.equal(publishRun(second).published, false);
+  // A malformed entry approves nothing, and the refusal says so.
+  writeFileSync(join(i.outDir, APPROVALS), JSON.stringify({ approvals: [{ runId: 'atlas-fixture-2', institutionIds: [100] }] }));
+  const bad = publishRun(second);
+  assert.equal(bad.published, false);
+  if (!bad.published) assert.match(bad.why, /approval 1 in .* needs a runId, institutionIds/);
+  // An approval for another run approves nothing for this one.
+  const approve = (runId: string) => writeFileSync(join(i.outDir, APPROVALS), JSON.stringify({ approvals: [
+    { runId, institutionIds: [100], approvedBy: 'James', approvedAt: '2026-12-01' }] }));
+  approve('atlas-other');
+  assert.equal(publishRun(second).published, false);
+  approve('atlas-fixture-2');
+  const r = publishRun(second);
+  assert.ok(r.published);
+  if (!r.published) return;
+  assert.deepEqual(r.diff.removed.map((e) => [e.institutionId, e.feeName]), [[100, 'NSF Fee']]);
+  assert.deepEqual(r.summary.approvedRemovals, [{
+    runId: 'atlas-fixture-2', institutionIds: [100], approvedBy: 'James', approvedAt: '2026-12-01',
+    institutionId: 100, removed: 1, before: 4,
+  }]);
+  assert.deepEqual(approvalsFor(i.outDir, 'atlas-fixture-2').problems, []);
+});
+
+test('should_count_rows_over_90_days_old_as_expired_not_removed', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  // Institution 200's document (fetched 2026-11-01) is now 92 days old; the run reads it again
+  // but its fees are all held, so without the expiry rule it would lose every fee and refuse.
+  const later = new Date('2027-02-01T00:00:00Z');
+  const docs = { ...DOCUMENTS, 7: { ...DOCUMENTS['7'], fetchedAt: '2027-01-30T00:00:00Z' } };
+  const r = publishRun({ ...i, now: later, documents: docs, run: run({ runId: 'atlas-later', startedAt: '2027-01-31T00:00:00Z' }) });
+  assert.ok(r.published, r.published ? '' : r.why);
+  if (!r.published) return;
+  assert.deepEqual(r.diff.removed, []);
+  assert.deepEqual(r.diff.expired.map((e) => [e.institutionId, e.feeName]),
+    [[200, 'Monthly Maintenance Fee'], [200, 'Overdraft Fee']]);
+  assert.equal(r.summary.counts.expired, 2);
+  assert.equal(r.summary.diff.expired, 2);
 });
 
 test('should_not_count_two_same_priced_rows_of_one_fee_as_a_change', () => {

@@ -495,3 +495,33 @@ test('should_score_only_practice_texts_even_when_a_case_text_names_a_key_institu
   assert.equal(record.score.final!.covered, 2, 'its fee is not counted for institution 300');
   assert.equal(record.score.final!.readerFees, 4);
 });
+
+test('should_skip_hamilton_with_the_reason_and_list_the_refusal_when_a_version_is_refused', async () => {
+  const { input, ledger } = setup();
+  // A version published earlier holds a third fee for institution 100 that this run does not read.
+  const row = (feeName: string, family: string, amountUsd: number) => ({
+    institutionId: 100, family, feeName, priceKind: 'flat', amountUsd, amountMaxUsd: null,
+    unit: 'per_item', product: null, conditions: null, audience: 'consumer',
+    quote: `${feeName} $${amountUsd.toFixed(2)} per item`, sourceDocumentId: 7, page: null,
+    fetchedAt: '2026-11-20T00:00:00Z', runId: 'atlas-earlier', flag: null,
+  });
+  const old = join(input.publishDir, 'atlas-earlier');
+  mkdirSync(old, { recursive: true });
+  const fees = [row('NSF Fee', 'nsf', 32), row('Overdraft Fee', 'overdraft', 32), row('Stop Payment Fee', 'nsf', 30)];
+  writeFileSync(join(old, 'catalog.json'), JSON.stringify({ version: 'atlas-earlier', publishedAt: '', fees }));
+  writeFileSync(join(old, 'rate-catalog.json'), JSON.stringify({ version: 'atlas-earlier', publishedAt: '', rates: [] }));
+  writeFileSync(join(input.publishDir, 'latest.json'), JSON.stringify({
+    version: 'atlas-earlier', path: 'atlas-earlier', publishedAt: '', runStartedAt: '2026-11-01T00:00:00Z',
+  }));
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'complete');
+  assert.ok(record.gatesPassed);
+  const h = stage(record, 'hamilton');
+  assert.equal(h.status, 'skipped');
+  assert.match(h.note, /nothing published: .* 100 \(1 of 3 removed, 2 left\).*James decides/);
+  assert.ok(existsSync(h.outputs.refused));
+  const refused = JSON.parse(readFileSync(h.outputs.refused, 'utf8'));
+  assert.deepEqual(refused.institutions[0].removed.map((e: { feeName: string }) => e.feeName), ['Stop Payment Fee']);
+  assert.equal(JSON.parse(readFileSync(join(input.publishDir, 'latest.json'), 'utf8')).version, 'atlas-earlier');
+});

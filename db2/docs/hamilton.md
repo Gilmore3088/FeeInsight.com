@@ -1,6 +1,7 @@
 # Hamilton, the publisher
 
-Code: `src/hamilton/` (`rule.ts`, `publish.ts`, `carry.ts`, `diff.ts`, `read.ts`, `cli.ts`).
+Code: `src/hamilton/` (`rule.ts`, `publish.ts`, `carry.ts`, `approvals.ts`, `lock.ts`, `diff.ts`,
+`read.ts`, `cli.ts`).
 Tests: `src/hamilton/hamilton.test.ts`, with fixtures in `src/hamilton/fixtures/` (run with `npm test`).
 
 ## The job
@@ -63,15 +64,18 @@ renamed, so a version is there complete or not at all:
 - `rate-catalog.json`: the rate fees, the same fields with the percent in place of the amounts.
 - `held.json`: every held fee with its reasons, and the hold list in force.
 - `diff.json`: against the version published before it: fees added, fees removed, fees whose
-  price changed, and how many are unchanged. One fee is the same fee from version to version when
-  its institution, family, name, product, conditions, audience and unit match; rows that share all
-  of those are paired in order of price, by number.
+  price changed, fees expired (over 90 days old), and how many are unchanged. One fee is the same
+  fee from version to version when its institution, family, name, product, conditions, audience
+  and unit match; rows that share all of those are paired in order of price, by number.
 - `summary.json`: the run, the rules in force, the counts, holds and rejections by reason, the
   diff counts and the cutover note.
 
 `out/hamilton/latest.json` then points at the new version. If the pointer cannot be written, the
 new folder is removed again, so no version exists that the pointer skips. One publish runs at a
-time: Hamilton takes a lock file (`out/hamilton/.publish.lock`) and refuses while another holds it.
+time: Hamilton takes a lock file (`out/hamilton/.publish.lock`) that records its process id and
+the time, and refuses while another live process holds it. A lock whose process is gone (a publish
+that crashed), or that cannot be read, is stale and is taken over, the same way the spend ledger's
+lock is (`src/model/file-ledger.ts`).
 
 Hamilton refuses, and writes no version, when:
 - the run already has a version (a version is never edited);
@@ -86,7 +90,7 @@ that would be the later retraction DB1 suffered. The new version therefore carri
 previous version's rows for every institution this run did not cover (did not read a document
 of). A carried row keeps the run id it was published from, so a row whose `runId` differs from the
 version is a carried one. A carried row whose document is now over 90 days old is not carried
-(`expiredNotCarried` in the summary).
+(see expired, below).
 
 For the institutions the run did cover, a fee that is no longer there is listed in `diff.json` as
 removed. If an institution would lose more than `MAX_REMOVED_SHARE` of its published fees (10%,
@@ -94,6 +98,30 @@ one constant in `src/hamilton/carry.ts`), or every fee it had, the whole version
 is published, the latest stays, and `out/hamilton/refused/<run id>.json` lists each such
 institution, every removal, the summary and the held fees, for James. With few fees per
 institution today, one removed fee is usually over 10%, so most removals will come to James.
+
+A row whose document is now over 90 days old is **expired**, not removed: it leaves the catalog
+because it is old, not because a run took it down. Expired rows are listed in `diff.json` under
+`expired` and counted in the summary, are never carried, and never count toward a refusal.
+
+**James's approvals.** To let a refused version publish, James (a person, never an agent) adds an
+entry to `out/hamilton/approvals.json`:
+
+    { "approvals": [
+      { "runId": "<the refused run id>", "institutionIds": [100, 200],
+        "approvedBy": "James", "approvedAt": "2026-12-01" } ] }
+
+Then the run is published again by hand (`npm run hamilton -- --run <its run record>`). The listed
+institutions' removals no longer refuse that run; any other institution over the limit still does.
+An approval names one run, so it never carries over to a later run. An entry missing a field
+approves nothing, and the refusal says which entry is wrong. The published `summary.json` lists
+every approved removal under `approvedRemovals`, with who approved it and when. No code writes this
+file; Hamilton only reads it.
+
+**Fee identity depends on Knox's wording.** A fee is matched across versions by its institution,
+family, name, product, conditions, audience and unit as Knox wrote them. If Knox words the same
+fee differently in two runs ("NSF Fee" and "Non-Sufficient Funds Fee"), the diff shows one fee
+removed and one added, and the removal counts toward a refusal. How often that happens (churn) is
+not known yet; the first check across several real runs will measure it.
 
 In Atlas, a refused publish leaves the `hamilton` stage `skipped` with the reason, and the run
 keeps the status it had before Hamilton ran. A run that published always says `complete`.

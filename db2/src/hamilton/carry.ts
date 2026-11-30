@@ -3,11 +3,12 @@
 // institution this run did not cover are carried into the new version, each keeping the run id
 // it was published from. For the institutions the run did cover, fees that disappear are listed
 // as removed, and a version that would remove too many of one institution's fees is refused and
-// listed for James. Plain code, no model.
+// listed for James. A row whose document is now over the 90 days is expired, not removed: it is
+// neither carried nor counted toward a refusal. Plain code, no model.
 
 import type { Diff, DiffEntry } from './diff.ts';
 import type { Catalog } from './read.ts';
-import { freshnessProblem, type DocumentInfo, type PublishedFee, type PublishedRate } from './rule.ts';
+import type { DocumentInfo, PublishedFee, PublishedRate } from './rule.ts';
 
 /** A covered institution may lose at most this share of its published fees in one version. More
  * than that (or every fee it had) refuses the whole version until James looks. */
@@ -22,21 +23,18 @@ export interface Carried {
   fees: PublishedFee[];
   rates: PublishedRate[];
   carried: number;               // rows taken from the previous version
-  expired: number;               // previous rows of uncovered institutions now over the 90 days
 }
 
-/** This run's rows, plus the previous version's rows for institutions it did not cover. A carried
- * row whose document is now over the 90 days (or has no fetch date) is not carried. */
+/** This run's rows, plus the previous version's rows for institutions it did not cover. Give the
+ * previous version as it may be shown now (`freshAt` in read.ts), so expired rows are not carried. */
 export function carryForward(
-  previous: Catalog | null, own: { fees: PublishedFee[]; rates: PublishedRate[] },
-  covered: Set<number>, now: Date,
+  previous: Catalog | null, own: { fees: PublishedFee[]; rates: PublishedRate[] }, covered: Set<number>,
 ): Carried {
-  const out: Carried = { fees: [...own.fees], rates: [...own.rates], carried: 0, expired: 0 };
+  const out: Carried = { fees: [...own.fees], rates: [...own.rates], carried: 0 };
   if (!previous) return out;
-  const take = <T extends { institutionId: number; fetchedAt: string }>(rows: T[], into: T[]) => {
+  const take = <T extends { institutionId: number }>(rows: T[], into: T[]) => {
     for (const r of rows) {
       if (covered.has(r.institutionId)) continue;
-      if (freshnessProblem(r.fetchedAt, now)) { out.expired++; continue; }
       into.push(r);
       out.carried++;
     }
@@ -49,12 +47,13 @@ export function carryForward(
 /** One covered institution that would lose too many fees. */
 export interface MassRemoval {
   institutionId: number;
-  before: number;                // its rows in the previous version
+  before: number;                // its rows in the previous version still within the 90 days
   after: number;                 // its rows in the new version
   removed: DiffEntry[];
 }
 
-/** Every covered institution whose removals pass MAX_REMOVED_SHARE or that would lose every fee. */
+/** Every covered institution whose removals pass MAX_REMOVED_SHARE or that would lose every fee.
+ * `previous` is the previous version as it may be shown now, so expired rows never count. */
 export function massRemovals(previous: Catalog | null, diff: Diff, next: Carried, covered: Set<number>): MassRemoval[] {
   if (!previous) return [];
   const count = (rows: { institutionId: number }[]) => {

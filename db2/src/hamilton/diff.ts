@@ -23,6 +23,9 @@ export interface Diff {
   previousVersion: string | null;
   added: DiffEntry[];
   removed: DiffEntry[];
+  /** Rows of the previous version whose document is now over the 90 days: they go because they
+   * are old, not because a run took them down, so they are never counted as removed. */
+  expired: DiffEntry[];
   priceChanged: PriceChange[];
   unchanged: number;
 }
@@ -84,13 +87,16 @@ const byPlace = (a: DiffEntry, b: DiffEntry) =>
   a.institutionId - b.institutionId || a.family.localeCompare(b.family) || a.feeName.localeCompare(b.feeName);
 
 export function diffCatalogs(
-  previous: { version: string; fees: PublishedFee[]; rates: PublishedRate[] } | null,
+  previous: {
+    version: string; fees: PublishedFee[]; rates: PublishedRate[]; expired?: { row: Row }[];
+  } | null,
   next: { fees: PublishedFee[]; rates: PublishedRate[] },
 ): Diff {
   const before = keyed(previous?.fees ?? [], previous?.rates ?? []);
   const after = keyed(next.fees, next.rates);
   const diff: Diff = {
     previousVersion: previous?.version ?? null, added: [], removed: [], priceChanged: [], unchanged: 0,
+    expired: (previous?.expired ?? []).map(({ row }) => entry(row.priceKind === 'rate' ? 'rate' : 'fee', row)),
   };
   for (const [id, a] of after) {
     const b = before.get(id);
@@ -103,6 +109,7 @@ export function diffCatalogs(
   for (const [id, b] of before) if (!after.has(id)) diff.removed.push(entry(b.kind, b.row));
   diff.added.sort(byPlace);
   diff.removed.sort(byPlace);
+  diff.expired.sort(byPlace);
   diff.priceChanged.sort((a, b) => byPlace({ ...a, price: '' }, { ...b, price: '' }));
   return diff;
 }
