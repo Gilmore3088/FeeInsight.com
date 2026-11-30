@@ -3,13 +3,15 @@
 //     --model <id> --input-price <usd per million> --output-price <usd per million>
 //     --budget-usd <n, at most 200> [--out out/atlas] [--casebook casebook] [--root ..]
 //     [--institutions <list.json> --contact <email or web address> [--magellan-out out/magellan]]
+//     [--publish-out out/hamilton]
 // With --institutions, Magellan runs first: it finds and fetches each institution's sources
 // under robots.txt, with a User-Agent that names the operator's --contact, and Rosetta converts
 // its current stored files with the stored texts. Without it, nothing is fetched.
 // texts.json maps a stored text id to { institutionId, text, pageStarts } (the read-only copy,
 // the same file Knox's and Darwin's CLIs read). The casebook's own texts are read in the same
 // cycle and every case is checked. Writes out/atlas/runs/<run id>.json, the stage outputs in
-// out/atlas/runs/<run id>/, and issue drafts in out/atlas/issues/. Exits 1 when the cycle
+// out/atlas/runs/<run id>/, and issue drafts in out/atlas/issues/. Last, Hamilton publishes a
+// complete run whose gates passed to out/hamilton/<run id>/ (src/hamilton); otherwise it is skipped. Exits 1 when the cycle
 // stopped or failed, or a gate was not passed. A score drop alone does not change the exit code
 // yet (barPassed in the record): James decides when it becomes a hard fail.
 // ANTHROPIC_API_KEY is read from the environment and used only by the wrapper's transport, for
@@ -35,6 +37,7 @@ const { values } = parseArgs({ options: {
   casebook: { type: 'string', default: 'casebook' }, root: { type: 'string', default: '..' },
   institutions: { type: 'string' }, contact: { type: 'string' },
   'magellan-out': { type: 'string', default: 'out/magellan' },
+  'publish-out': { type: 'string', default: 'out/hamilton' },
 } });
 const inPrice = Number(values['input-price']);
 const outPrice = Number(values['output-price']);
@@ -46,7 +49,7 @@ if (!values.texts || !values.key || !values.ledger || !values.model || !pricesOk
     `--model <id> --input-price <n> --output-price <n> --budget-usd <n, at most ${PAUSE_AT_USD}> ` +
     '[--out out/atlas] [--casebook casebook] [--root ..] '
     + '[--institutions <list.json> --contact <email or web address> '
-    + '[--magellan-out out/magellan]]');
+    + '[--magellan-out out/magellan]] [--publish-out out/hamilton]');
   process.exit(2);
 }
 if (values.institutions && !values.contact?.trim()) {
@@ -87,7 +90,8 @@ try {
   });
   const { record, recordPath } = await runCycle({
     runId: `atlas-${now().toISOString().replace(/[:.]/g, '-')}`,
-    outDir: values.out!, client, ledger, model: values.model, cycleBudgetUsd: budget,
+    outDir: values.out!, publishDir: values['publish-out']!,
+    client, ledger, model: values.model, cycleBudgetUsd: budget,
     texts, textsPath: values.texts, key, keyPath, casebook, fetch,
     now, log: (line) => console.error(line),
   });

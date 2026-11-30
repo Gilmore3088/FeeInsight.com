@@ -12,6 +12,9 @@ Atlas runs one whole cycle with no person in it, and writes down everything that
 4. Darwin checks each fee Knox kept.
 5. Deming scores the fees on the practice key.
 6. Deming's casebook checks the run: every case passes or fails.
+7. Hamilton publishes the run, only when it is complete and its gates passed; otherwise the
+   stage is skipped and its note says why (`docs/hamilton.md`). Its versions go to
+   `--publish-out` (default `out/hamilton`).
 
 Atlas does none of that work itself. Each stage calls the agent's own exported functions
 (`runMagellan`, `convertSource` and `storedTextSource`, `readDocument`, `checkDocument`,
@@ -38,6 +41,11 @@ blocked. A stored file's id comes from the institution's id and the file's hash,
 range (from 10^12 up): the same file keeps its id from run to run, the same bytes stored for two
 institutions get two ids, and a stored text's id is always below the range (Rosetta refuses one
 that is not). Without an institution list nothing is fetched and the stage is marked skipped.
+
+Rosetta's stage writes `documents.json` beside the other stage files: for each document, whose it
+is, when it was fetched (Magellan's fetch date for a stored file; the `fetchedAt` of a stored
+text when the copy gives one, otherwise unknown) and where it came from (stored text, stored file
+or casebook). Hamilton reads it for the 90-day rule and to leave casebook excerpts out.
 
 ## The casebook in every cycle
 The casebook's own texts (`casebookTexts`) are read in the same cycle as the practice texts, by

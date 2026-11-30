@@ -1,0 +1,27 @@
+{
+ "7": {
+  "institutionId": 100,
+  "fetchedAt": "2026-11-20T00:00:00.000Z",
+  "origin": "stored_text"
+ },
+ "8": {
+  "institutionId": 200,
+  "fetchedAt": "2026-11-01T00:00:00.000Z",
+  "origin": "stored_text"
+ },
+ "9": {
+  "institutionId": 300,
+  "fetchedAt": "2026-06-01T00:00:00.000Z",
+  "origin": "stored_text"
+ },
+ "10": {
+  "institutionId": 400,
+  "fetchedAt": null,
+  "origin": "stored_text"
+ },
+ "11": {
+  "institutionId": 500,
+  "fetchedAt": "2026-11-20T00:00:00.000Z",
+  "origin": "casebook"
+ }
+}
