@@ -13,6 +13,7 @@ export interface DiffEntry {
   family: string;
   feeName: string;
   product: string | null;
+  conditions: string | null;
   audience: string;
   unit: string;
   price: string;
@@ -79,6 +80,7 @@ function keyed(fees: PublishedFee[], rates: PublishedRate[]): Map<string, { kind
 function entry(kind: 'fee' | 'rate', r: Row): DiffEntry {
   return {
     kind, institutionId: r.institutionId, family: r.family, feeName: r.feeName, product: r.product,
+    conditions: r.conditions,
     audience: r.audience, unit: r.unit, price: priceText(r),
   };
 }

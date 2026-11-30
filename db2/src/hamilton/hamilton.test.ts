@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
@@ -10,7 +10,7 @@ import { diffCatalogs } from './diff.ts';
 import { LOCK, publishRun, runFiles, type PublishInput } from './publish.ts';
 import { MAX_REMOVED_SHARE } from './carry.ts';
 import { APPROVALS, approvalsFor, removalsHash } from './approvals.ts';
-import { takeLock, UNREADABLE_STALE_MS } from './lock.ts';
+import { BREAK_LOCK, takeLock, UNREADABLE_STALE_MS } from './lock.ts';
 import {
   byFamily, byInstitution, freshAt, loadLatest, loadVersion, peerMedian, peerRateMedian, readLatest,
 } from './read.ts';
@@ -290,6 +290,45 @@ test('should_treat_an_unreadable_lock_as_held_until_it_is_60_seconds_old', () =>
   assert.ok(publishRun(i).published);
   assert.equal(existsSync(path), false);
   assert.deepEqual(readdirSync(i.outDir).filter((f) => f.startsWith(LOCK)), []);   // no temp files left
+});
+
+test('should_let_only_one_of_two_takers_replace_the_same_stale_lock', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hamilton-lock-'));
+  const main = join(dir, LOCK), brk = join(dir, BREAK_LOCK);
+  const dead = spawnSync(process.execPath, ['-e', '']).pid!;
+  const other = process.ppid;                                     // a live process: the other taker
+  const holder = (pid: number) => JSON.stringify({ pid, takenAt: new Date().toISOString() });
+  writeFileSync(main, holder(dead));                              // a stale lock both takers find
+  // Step 1: the other taker found it stale first and holds the break lock.
+  writeFileSync(brk, holder(other));
+  // Step 2: this taker finds the same stale lock, but cannot take the break lock: it stops.
+  const mine = takeLock(dir);
+  assert.ok('heldBy' in mine);
+  if ('heldBy' in mine) assert.match(mine.heldBy, /another publish is clearing a stale lock/);
+  assert.equal(JSON.parse(readFileSync(main, 'utf8')).pid, dead, 'this taker did not touch the main lock');
+  // Step 3: the other taker re-makes the main lock and lets go of the break lock.
+  writeFileSync(main, holder(other));
+  rmSync(brk);
+  // Step 4: this taker tries again and finds the lock held by the other: only one holds it.
+  const again = takeLock(dir);
+  assert.ok('heldBy' in again);
+  if ('heldBy' in again) assert.match(again.heldBy, new RegExp(`another publish \\(process ${other},`));
+  assert.equal(JSON.parse(readFileSync(main, 'utf8')).pid, other);
+  assert.equal(existsSync(brk), false);
+});
+
+test('should_take_over_a_break_lock_left_by_a_crash_and_then_the_stale_lock', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hamilton-lock-'));
+  const dead = spawnSync(process.execPath, ['-e', '']).pid!;
+  const holder = JSON.stringify({ pid: dead, takenAt: '2026-11-29T00:00:00Z' });
+  writeFileSync(join(dir, LOCK), holder);
+  writeFileSync(join(dir, BREAK_LOCK), holder);                   // a takeover that crashed midway
+  const lock = takeLock(dir);
+  assert.ok('release' in lock);
+  assert.equal(JSON.parse(readFileSync(join(dir, LOCK), 'utf8')).pid, process.pid);
+  assert.equal(existsSync(join(dir, BREAK_LOCK)), false);
+  if ('release' in lock) lock.release();
+  assert.deepEqual(readdirSync(dir), []);
 });
 
 test('should_publish_a_refused_version_once_james_approves_exactly_those_removals', () => {

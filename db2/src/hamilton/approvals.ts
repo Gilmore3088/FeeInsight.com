@@ -26,7 +26,7 @@ export interface Approval {
 /** A fingerprint of one institution's removals: the same removals give the same hash, in any order. */
 export function removalsHash(removed: DiffEntry[]): string {
   const lines = removed.map((e) => JSON.stringify([e.kind, e.institutionId, e.family, e.feeName,
-    e.product, e.audience, e.unit, e.price])).sort();
+    e.product, e.conditions, e.audience, e.unit, e.price])).sort();
   return createHash('sha256').update(lines.join('\n')).digest('hex');
 }
 

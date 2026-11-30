@@ -1,17 +1,22 @@
 // One publish at a time: a lock file in the publish folder that records the process and the time
-// it was taken. The lock is made whole in one step: the holder is written to a file of its own,
-// which is then hard-linked into place (a link fails if the lock exists, so two publishes can never
-// both hold it, and a lock is never seen half-written by its maker). A lock whose process is gone
-// (a crashed publish) is stale and is taken over, as with the spend ledger's lock
-// (src/model/file-ledger.ts). A lock that cannot be read is held, unless it is older than
-// UNREADABLE_STALE_MS. Plain code.
+// it was taken. Two publishes can never both hold it:
+// - A lock is made in one step: the holder is written to a file of its own, which is then
+//   hard-linked into place. A link fails when the lock is there, and the lock is never seen
+//   half-written.
+// - Taking over a stale lock (its process is gone, or it cannot be read and is over
+//   UNREADABLE_STALE_MS old) is itself guarded by a second lock, `.publish.lock.break`, made the
+//   same way. Only the holder of the break lock may re-check, delete and re-make the main lock, so
+//   two publishes that both found the same stale lock cannot both replace it. A break lock left by
+//   a crash is stale after UNREADABLE_STALE_MS, or at once when its process is gone.
+// The spend ledger's lock (src/model/file-ledger.ts) is the model for the stale-process rule.
 
 import { linkSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
 export const LOCK = '.publish.lock';
-/** A lock that cannot be read is taken over only when it is older than this. */
+export const BREAK_LOCK = `${LOCK}.break`;
+/** A lock that cannot be read, and a break lock of any kind, is stale only past this age. */
 export const UNREADABLE_STALE_MS = 60_000;
 
 export interface LockHolder { pid: number; takenAt: string }
@@ -35,9 +40,9 @@ function unlinkIfThere(path: string): void {
   }
 }
 
-/** Make the lock in one step; false when a lock is already there. */
+/** Make a lock in one step; false when one is already there. */
 function create(path: string): boolean {
-  const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}`;
+  const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
   const holder: LockHolder = { pid: process.pid, takenAt: new Date().toISOString() };
   writeFileSync(tmp, JSON.stringify(holder), { flag: 'wx' });
   try {
@@ -60,22 +65,37 @@ function holderOf(path: string): LockHolder | null {
   }
 }
 
+/** Age of the file in ms, or null when it is gone. */
+function ageOf(path: string): number | null {
+  try {
+    return Date.now() - statSync(path).mtimeMs;
+  } catch (err) {
+    if (code(err) === 'ENOENT') return null;
+    throw err;
+  }
+}
+
 /** Why the lock there now is held, or null when it is stale (or already gone). */
-function heldReason(path: string, now: number): string | null {
+function heldReason(path: string): string | null {
   const holder = holderOf(path);
   if (holder) {
     return processAlive(holder.pid)
       ? `another publish (process ${holder.pid}, since ${holder.takenAt}) holds ${path}` : null;
   }
-  let age: number;
-  try {
-    age = now - statSync(path).mtimeMs;
-  } catch (err) {
-    if (code(err) === 'ENOENT') return null;
-    throw err;
-  }
-  return age > UNREADABLE_STALE_MS ? null
+  const age = ageOf(path);
+  return age == null || age > UNREADABLE_STALE_MS ? null
     : `${path} is there but cannot be read; it is treated as held until it is ${UNREADABLE_STALE_MS / 1000} s old`;
+}
+
+/** The break lock: made, or taken over when its holder is gone or it is past the stale age. */
+function takeBreakLock(path: string): boolean {
+  if (create(path)) return true;
+  const holder = holderOf(path);
+  const age = ageOf(path);
+  const stale = age == null || age > UNREADABLE_STALE_MS || (holder != null && !processAlive(holder.pid));
+  if (!stale) return false;
+  unlinkIfThere(path);
+  return create(path);
 }
 
 /** Take the lock: its release, or why it is held. */
@@ -83,12 +103,21 @@ export function takeLock(outDir: string): { release: () => void } | { heldBy: st
   mkdirSync(outDir, { recursive: true });
   const path = join(outDir, LOCK);
   if (!create(path)) {
-    const held = heldReason(path, Date.now());
+    const held = heldReason(path);
     if (held) return { heldBy: held };
-    unlinkIfThere(path);
-    if (!create(path)) return { heldBy: `another publish took ${path} while a stale lock was being cleared` };
+    // Stale: replace it only while holding the break lock, after checking again under it.
+    const breakPath = join(outDir, BREAK_LOCK);
+    if (!takeBreakLock(breakPath)) return { heldBy: `another publish is clearing a stale lock (${breakPath})` };
+    try {
+      const stillHeld = heldReason(path);
+      if (stillHeld) return { heldBy: stillHeld };
+      unlinkIfThere(path);
+      if (!create(path)) return { heldBy: `${path} was made by another publish while a stale lock was cleared` };
+    } finally {
+      if (holderOf(breakPath)?.pid === process.pid) unlinkIfThere(breakPath);
+    }
   }
-  // Proceed only if the lock in place is ours.
+  // Go on only if the lock in place is ours.
   if (holderOf(path)?.pid !== process.pid) return { heldBy: `${path} is held by another publish` };
   return {
     release: () => {

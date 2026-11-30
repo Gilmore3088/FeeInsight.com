@@ -73,13 +73,19 @@ renamed, so a version is there complete or not at all:
 `out/hamilton/latest.json` then points at the new version. If the pointer cannot be written, the
 new folder is removed again, so no version exists that the pointer skips. One publish runs at a
 time: Hamilton takes a lock file (`out/hamilton/.publish.lock`) that records its process id and
-the time, and refuses while another live process holds it. The lock is made in one step: the
-holder is written to a file of its own, which is then hard-linked into place, so it is never seen
-half-written and two publishes can never both make it. A lock whose process is gone (a publish
-that crashed) is stale and is taken over, as the spend ledger's lock is
-(`src/model/file-ledger.ts`). A lock that cannot be read (empty, say) is treated as held until it
-is 60 seconds old (`UNREADABLE_STALE_MS` in `src/hamilton/lock.ts`), then taken over. After a
-takeover Hamilton reads the lock again and goes on only if it holds its own process id.
+the time, and refuses while another live process holds it. Two publishes can never both hold it:
+- The lock is made in one step: the holder is written to a file of its own, which is then
+  hard-linked into place. The link fails when a lock is there, and a lock is never seen
+  half-written.
+- A lock whose process is gone (a publish that crashed) is stale, as with the spend ledger's lock
+  (`src/model/file-ledger.ts`). A lock that cannot be read (empty, say) is treated as held until
+  it is 60 seconds old (`UNREADABLE_STALE_MS` in `src/hamilton/lock.ts`), then it is stale too.
+- Taking over a stale lock is guarded by a second lock, `.publish.lock.break`, made the same way.
+  Only its holder checks the main lock again, deletes it and makes a new one, then lets go of the
+  break lock. So two publishes that both find the same stale lock cannot both replace it: the
+  second finds the break lock taken and stops. A break lock left by a crash is stale when its
+  process is gone or after 60 seconds.
+- After making the lock, Hamilton reads it back and goes on only if it holds its own process id.
 
 Hamilton refuses, and writes no version, when:
 - the run already has a version (a version is never edited);
@@ -115,7 +121,8 @@ entry to `out/hamilton/approvals.json`:
         "institutions": [ { "institutionId": 100, "removalsHash": "<from the refusal file>" } ] } ] }
 
 The refusal file gives each refused institution a `removalsHash`: a fingerprint of exactly the
-removals listed for it. Copying that hash into the approval pins it to what James saw. If the
+removals listed for it (each fee's family, name, product, conditions, audience, unit and price).
+Copying that hash into the approval pins it to what James saw. If the
 removals are different when the run is published again (another fee would go, or a different
 one), the hash no longer matches, the approval does not apply, and the refusal says so.
 
