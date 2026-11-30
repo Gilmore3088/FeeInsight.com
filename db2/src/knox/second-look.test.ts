@@ -61,6 +61,13 @@ test('should_label_pages_reach_lines_past_the_first_message_and_stay_under_the_l
   assert.match(unquotedLines(tooFar, ['Wire fee $10.00']), /^$/, 'a quote covers every place it is printed');
 });
 
+test('should_scan_a_long_run_of_digits_quickly', () => {
+  const page = `Wire fee $${'9'.repeat(50_000)}`;
+  const t0 = Date.now();
+  assert.equal(hasUnquotedPrice(page, 0, coveredMask(page, [])), true);
+  assert.ok(Date.now() - t0 < 1_000);
+});
+
 test('should_ask_for_only_the_fees_to_add', () => {
   const m = secondLookMessage('Stop payment $25.00');
   assert.match(m, /<lines>\nStop payment \$25\.00\n<\/lines>/);

@@ -28,7 +28,7 @@ export interface ReadInput {
   now: () => Date;
 }
 
-export interface Dropped { feeName: string; quote: string; problems: string[] }
+export interface Dropped { feeName: string; quote: string; price: string; problems: string[] }
 
 export interface ReadResult {
   fees: FeeRecord[];       // passed the quote check (status `checked`)
@@ -111,7 +111,7 @@ function checkAll(fees: unknown[], input: ReadInput) {
     if (family == null) result.problems.push(`the family "${String((raw as any)?.family)}" is not on the list; use one of the family ids`);
     if (result.ok && family != null) kept.push({ record: applyCheck(placed, result, input.now()), family });
     else {
-      dropped.push({ feeName: record.feeName, quote: record.quote, problems: result.problems });
+      dropped.push({ feeName: record.feeName, quote: record.quote, price: priceKey(record), problems: result.problems });
       lines.push(`fee ${i + 1} (${record.feeName || 'no name'}): ${result.problems.join('; ')}`);
     }
   });
@@ -148,7 +148,7 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
   const messages: Message[] = [{ role: 'user', content: firstMessage(ex.text, ex.shownChars, ex.totalChars) }];
   let last: ReturnType<typeof checkAll> | null = null;
   let added: ReturnType<typeof checkAll> | null = null;
-  const rejected = new Map<string, Dropped>(); // every fee the check rejected, by name, on any submit
+  const rejected = new Map<string, Dropped>(); // every fee the check rejected, on any submit
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const res = await input.client.call({
       agent: 'knox', runId: input.runId, model: input.model, system: SYSTEM_PROMPT, messages: [...messages], maxTokens: MAX_REPLY_TOKENS,
@@ -162,15 +162,17 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
     else if (reply.action === 'search') {
       out.searches.push(reply.query);
       answer = `Search results for "${reply.query}":\n${search(input.source, reply.query)}`;
+    } else if (reply.action === 'add' && !out.secondLook) {
+      answer = 'An "add" reply is only for the second look, which has not been shown. Submit your whole list with "action":"submit".';
     } else if (out.secondLook) {
       added = checkAll(reply.fees, input);
-      for (const d of added.dropped) rejected.set(nameKey(d.feeName), d);
+      for (const d of added.dropped) rejected.set(quoteKey(d.quote, d.price), d);
       out.secondLook.added = added.kept.length;
       if (!added.lines.length) { out.note = `second look on turn ${turn}; every added fee passed`; break; }
       answer = `${rejectedText(added, ' of the added fees')}Fix each rejected fee or drop it, and send every added fee again with "action":"add".`;
     } else {
       last = checkAll(reply.fees, input);
-      for (const d of last.dropped) rejected.set(nameKey(d.feeName), d);
+      for (const d of last.dropped) rejected.set(quoteKey(d.quote, d.price), d);
       if (last.lines.length) {
         answer = `${rejectedText(last, '')}Fix each rejected fee (copy the quote exactly from the text, with its price inside) or drop it, and submit the whole list again.`;
       } else {
@@ -196,15 +198,22 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
     out.families = kept.map((k) => k.family);
     out.dropped = [...last.dropped, ...(added?.dropped ?? [])];
     // A fee rejected on an earlier submit and then left off the list is dropped too, never silently.
-    const named = new Set([...kept.map((k) => k.record.feeName), ...out.dropped.map((d) => d.feeName)].map(nameKey));
-    for (const [name, d] of rejected) {
-      if (!named.has(name)) out.dropped.push({ ...d, problems: [...d.problems, 'left off the list after the quote check rejected it'] });
+    // It counts as fixed when a kept fee has its quote and price, or (a quote corrected to the
+    // text) its name and price; a fee of the same name at another price does not fix it.
+    const done = new Set([
+      ...kept.flatMap((k) => [quoteKey(k.record.quote, priceKey(k.record)), nameKey(k.record.feeName, priceKey(k.record))]),
+      ...out.dropped.map((d) => quoteKey(d.quote, d.price)),
+    ]);
+    for (const [key, d] of rejected) {
+      if (done.has(key) || done.has(nameKey(d.feeName, d.price))) continue;
+      out.dropped.push({ ...d, problems: [...d.problems, 'left off the list after the quote check rejected it'] });
     }
   } else if (!out.note) out.note = 'nothing was submitted';
   return out;
 }
 
-const nameKey = (feeName: string) => feeName.replace(/\s+/g, ' ').trim().toLowerCase();
+const quoteKey = (quote: string, price: string) => `q|${quote.replace(/\s+/g, '')}|${price}`;
+const nameKey = (feeName: string, price: string) => `n|${feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${price}`;
 
 /** The text lines shown in a second look, page labels and gap marks left out. */
 const countLines = (shown: string) => shown.split('\n').filter((l) => l.trim() && !/^\[page \d+\]$/.test(l) && l !== '...').length;

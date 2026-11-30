@@ -508,8 +508,10 @@ Changes, reader side only (scorer, keys and `src/rosetta` untouched; no model ca
   no kept quote covers, on every page, and Knox adds only what it left out (`"action":"add"`),
   each through the same quote check. Budget unchanged (5 calls a document). Knox prompt 10.
 - **Whole tables** for (a): a family line that is a table row keeps its table (40 rows either side).
-- **Unit** for (d): an early closure, escheat or IRA closing fee read `per_item` is `one_time`
-  unless its words say it repeats (`settleUnit`, `docs/fee-record.md`); Knox's prompt says so too.
+- **Unit** for (d): an early closure or IRA fee whose words say the account is closed, cancelled
+  or terminated, or a dormant fee that also says escheat or unclaimed, read `per_item`, is
+  `one_time`, unless its words say it repeats or is charged per event (per item, each, per notice,
+  per transfer, a transaction...) (`settleUnit`, `docs/fee-record.md`); Knox's prompt says so too.
   The prompt also asks for the fee table's row, not a sentence, when one fee is printed twice.
 - **Visible**: Knox's report now lists its searches, the second look (lines shown, fees added) and
   every fee rejected and then left off the list.
@@ -520,8 +522,9 @@ waits on James's call on whether "first 3 free" is a fee line (with #3041's key 
 balance-below fee refiled as `minimum_balance` by plain code gained 2 on this run and lost 3 on
 `21-21-01`, so it is left to the family meanings.
 
-Effect without a model call: the unit rule on the run's own verdicts gives P 83.6%, R 77.0%,
-matched 1,654 (+7), extra 310 (-7), no pair lost (on `21-21-01` +5, on `19-55-38` +9). The second
+Effect without a model call: the unit rule on the run's own verdicts gives P 83.7%, R 77.1%,
+matched 1,655 (+8), extra 309 (-8), no pair lost (21 units changed; on `21-21-01` +7, on
+`19-55-38` +11). The second
 look can only be measured by a paid run. What plain code can say: it shows 79 of the 105 (b) lines
 and 2 of the 8 (a) lines; if Knox adds half to three quarters of them, recall rises by about 40 to
 60 lines (2 to 3 points, to about 79% to 80%), and precision moves by whatever else Knox adds from

@@ -117,8 +117,29 @@ test('should_list_a_fee_knox_left_off_after_the_quote_check_rejected_it', async 
   assert.equal(r.dropped.length, 1);
   assert.equal(r.dropped[0].feeName, 'Wire transfer');
   assert.match(r.dropped[0].problems.join('; '), /left off the list after the quote check rejected it/);
-  const fixed = client([submit([fee({ quote: 'NSF Fee $35.00 per item', amountUsd: 35 })]), submit([fee()]), ADD_NONE]);
-  assert.equal((await readDocument(input(fixed.c))).dropped.length, 0, 'a fee fixed under its name is not dropped');
+  const fixed = client([submit([fee({ quote: 'NSF Fee: $32.00 per item' })]), submit([fee()]), ADD_NONE]);
+  assert.equal((await readDocument(input(fixed.c))).dropped.length, 0, 'a quote fixed at the same name and price is not dropped');
+});
+
+test('should_refuse_an_add_before_the_second_look_is_shown', async () => {
+  const { c, requests } = client([add([fee()]), submit([fee()]), ADD_NONE]);
+  const r = await readDocument(input(c));
+  assert.match(requests[1].messages.at(-1)!.content, /only for the second look, which has not been shown/);
+  assert.equal(requests.length, 3, 'refused, then the list, then the second look');
+  assert.deepEqual(r.fees.map((f) => f.feeName), ['NSF Fee']);
+  const only = client([add([fee()])]);
+  const s = await readDocument(input(only.c));
+  assert.equal(s.fees.length, 0, 'an add alone never becomes a list');
+  assert.equal(only.requests.length, MAX_TURNS);
+});
+
+test('should_log_a_dropped_fee_by_quote_and_price_not_by_name', async () => {
+  const wire25 = fee({ family: 'wire', feeName: 'Wire transfer', quote: 'Wire transfer $25.00', page: 1, amountUsd: 25 });
+  const wire45 = fee({ family: 'wire', feeName: 'Wire transfer', quote: 'Wire transfer $45.00', page: 1, amountUsd: 45 });
+  const { c } = client([submit([wire25, wire45]), submit([wire25]), ADD_NONE]);
+  const r = await readDocument(input(c));
+  assert.equal(r.dropped.length, 1, 'a kept fee of the same name at another price does not hide the dropped one');
+  assert.equal(r.dropped[0].quote, 'Wire transfer $45.00');
 });
 
 test('should_record_every_search_knox_makes', async () => {

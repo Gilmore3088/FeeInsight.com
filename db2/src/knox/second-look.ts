@@ -10,7 +10,8 @@ import { pickLines } from './tools.ts';
 export const SECOND_LOOK_LIMIT = 6_000; // characters of lines shown in the second look
 
 // A printed price: a dollar figure, a percent, or a free entry.
-const PRICE_MARK = /\$\s*\.?\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?\s*%|\bfree\b|\bno (?:fee|charge|cost)\b|\bn\/c\b/gi;
+// Digit runs are bounded so a long run of digits cannot make the scan quadratic.
+const PRICE_MARK = /\$\s*\.?\d{1,6}(?:,\d{3}){0,3}(?:\.\d{1,4})?|\d{1,6}(?:\.\d{1,4})?\s*%|\bfree\b|\bno (?:fee|charge|cost)\b|\bn\/c\b/gi;
 const WORDS = /[a-z]{3,}/i;
 
 /** What Knox is told in the second look. */

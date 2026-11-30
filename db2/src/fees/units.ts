@@ -16,10 +16,15 @@ import type { Unit } from './record.ts';
 /** Words that say a fee is charged once: a one-time charge, or one tied to opening, closing,
  * going dormant or inactive ("after 12 months"), or turning over an account. */
 const ONCE = /one[- ]?time|\bonce\b|\bopen|\bclos|set[- ]?up|initial|enrol|terminat|escheat|unclaimed|dorman|inactiv|after \d+ (days?|months?|years?)|per account|\/\s*account/i;
-/** Families whose closing or turn-over fee happens once to an account. */
-const CLOSING_FAMILIES = new Set(['early_closure', 'dormant', 'ira']);
-/** Words for the end of an account: closing or cancelling it, or turning it over to the state. */
-const ACCOUNT_END = /\bclos|terminat|escheat|unclaimed|cancel|per account|\/\s*account/i;
+/** Words for the end of an account, by family: closing or cancelling it (early_closure, ira), or
+ * also turning it over to the state (dormant). */
+const ACCOUNT_END: Record<string, RegExp> = {
+  early_closure: /\bclos|terminat|cancel/i,
+  ira: /\bclos|terminat|cancel/i,
+  dormant: /\bclos|terminat|cancel|escheat|unclaimed|per account|\/\s*account/i,
+};
+/** Words that say the price is charged per event, not once to the account. */
+const PER_EVENT = /per item|\beach\b|per notice|per transfer|per withdrawal|transaction|\/\s*transfer|per occurrence|per check/i;
 /** A fee name for a copy or printout, priced per copy. */
 const COPY = /\bcop(y|ies)\b|print ?outs?\b|\bprintouts?\b|\bhistory\b|\breprint/i;
 /** Words that say the price is charged each statement cycle or month after all. */
@@ -35,8 +40,9 @@ export interface UnitFacts { unit: Unit; feeName: string; quote: string; conditi
 export function settleUnit(f: UnitFacts): Unit {
   const words = `${f.feeName} ${f.quote} ${f.conditions ?? ''}`;
   if (f.unit === 'one_time' && !ONCE.test(words)) return 'per_item';
-  if (f.unit === 'per_item' && CLOSING_FAMILIES.has(f.family ?? '')
-    && ACCOUNT_END.test(`${f.feeName} ${f.quote}`) && !REPEATS.test(words)) return 'one_time';
+  const end = ACCOUNT_END[f.family ?? ''];
+  if (f.unit === 'per_item' && end?.test(`${f.feeName} ${f.quote}`)
+    && !REPEATS.test(words) && !PER_EVENT.test(words)) return 'one_time';
   if (f.unit === 'per_statement' && COPY.test(f.feeName) && !CYCLE.test(words)) return 'per_item';
   return f.unit;
 }

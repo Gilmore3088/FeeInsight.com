@@ -39,6 +39,11 @@ test('should_keep_per_item_for_a_closing_fee_that_repeats_or_belongs_to_another_
   assert.equal(settleUnit(fam('per_item', 'ira', 'IRA annual fee', 'IRA annual fee, closed or open | $10.00')), 'per_item');
   assert.equal(settleUnit(fam('per_item', 'research_copy', 'Closed account statement copy', 'Closed account statement copy | $5.00')), 'per_item');
   assert.equal(settleUnit(f('per_item', 'Account Closed within 90 Days', 'Account Closed within 90 Days $25.00')), 'per_item', 'no family, no change');
+  assert.equal(settleUnit(fam('per_item', 'dormant', 'Escheated Account', 'Escheated Account | $40.00 per item')), 'per_item');
+  assert.equal(settleUnit(fam('per_item', 'dormant', 'Escheatment notification', 'Escheatment notification | $2 per notice')), 'per_item');
+  assert.equal(settleUnit(fam('per_item', 'ira', 'IRA Transfer Out', 'IRA Transfer Out: $50.00/transfer')), 'per_item');
+  assert.equal(settleUnit(fam('per_item', 'early_closure', 'Christmas Club Withdrawal', 'Christmas Club Withdrawal $5.00')), 'per_item');
+  assert.equal(settleUnit(fam('per_item', 'early_closure', 'Escheat', 'Escheat | $25.00')), 'per_item', 'escheat is not a closing word for early_closure');
 });
 
 test('should_read_a_statement_copy_priced_per_statement_as_per_item', () => {
