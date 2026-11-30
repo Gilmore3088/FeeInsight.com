@@ -110,7 +110,11 @@ test('the same fee read twice is kept once, and institution lines are in the sco
   const lines = institutionFeeLines([r, r]);
   assert.equal(lines.length, 1);
   assert.deepEqual(Object.keys(lines[0]).sort(), ['amountMaxUsd', 'amountUsd', 'audience', 'feeName', 'institutionId', 'priceKind', 'product', 'quote', 'ratePct', 'unit']);
-  assert.equal(dedupe([{ record: r.fees[0] }, { record: { ...r.fees[0], product: 'Other' } }]).length, 2);
+  const f = r.fees[0];
+  assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, product: 'Other' }, family: 'nsf' }]).length, 1);
+  assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, product: 'Other', quote: 'Other $32.00' }, family: 'nsf' }]).length, 2);
+  assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, feeName: 'Overdraft' }, family: 'overdraft' }]).length, 2);
+  assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, amountUsd: 35 }, family: 'nsf' }]).length, 2);
 });
 
 test('the file ledger carries spending from one run to the next', () => {

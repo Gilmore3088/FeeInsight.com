@@ -13,7 +13,7 @@ no weekly precision drop of more than 1 point.
 | # | Milestone | Done when | State |
 |---|---|---|---|
 | 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | built on branch claude/m1-yardstick; PR waits on James |
-| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader built on branch db2/m2-knox-reader; not yet run (see below) |
+| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader built on branch db2/m2-knox-reader; practice key 85.1% precision (three families), sealed key not run |
 | 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
@@ -28,7 +28,7 @@ no weekly precision drop of more than 1 point.
 Traced on the practice key: of 2,305 key fees, 64.7% are live at the right price. Losses: 9.6% thrown out by verification, 9.6% shown only at another price for the same fee type (no product or tier identity), 6.2% filed under the wrong fee type, 5% percentage fees kept off the site, 3.0% taken down after going live, 3.4% never read, about 1% not in stored text. Full write-up: the Claude Doc "How the FeeInsight pipeline works and where it loses accuracy". DB2 must carry product and tier identity, keep percentage fees, and never drop a quoted fee silently.
 
 ## Milestone 2: Knox's reader (2026-11-29, branch db2/m2-knox-reader)
-Built in `src/knox/` (311 non-test lines): a model with one job (`prompt.ts`), its own plain-code
+Built in `src/knox/` (330 non-test lines): a model with one job (`prompt.ts`), its own plain-code
 tools (`tools.ts`: pick the lines that mention the three families, search the text, run the quote
 check), a budget of 5 model calls per document, and every call through the wrapper with a $400 cap
 and a $200 pause (approved by James 2026-11-29). Text comes from Rosetta (`storedTextSource`).
@@ -42,16 +42,29 @@ Run: `node src/knox/cli.ts --texts <texts.json> --out out/knox-fees.json --ledge
 `npm run score -- --key <practice key> --fees out/knox-fees.json`. `out/` is gitignored.
 `texts.json` maps a stored text id to `{ institutionId, text, pageStarts }`.
 
-**Practice-key score: not run yet.** The session that built Knox was refused read access to DB1 by
-its permission settings, so it could not build the practice key or the texts file, and it made no
-model calls (spend $0.00). No precision, recall or coverage is claimed. Next: a session with DB1
-read access builds the practice key and texts file, runs Knox, scores it, and iterates on the
-practice key only. The practice key holds every fee family, so recall against it will be low by
-design; recall on the three families needs the key narrowed to them.
+**Practice-key score (2026-11-29, prompt `knox-prompt-3`, model `claude-sonnet-5-5`, one run each).**
+The three-family key is the practice key narrowed with `node src/deming/narrow-cli.ts` to DB1's
+overdraft, continuous od, od protection transfer, nsf, monthly maintenance and minimum balance lines
+(349 scored lines; daily caps are left out because they are limits, not fees). All 62 institutions
+stay in it.
+
+| Run | Key | Precision | Recall | Coverage |
+|---|---|---|---|---|
+| prompt 1 | three families | 76.0% (71.1 to 80.4) | 69.9% (64.9 to 74.5) | 95.2% (59 of 62) |
+| prompt 2 | three families | 83.8% (78.9 to 87.8) | 63.9% (58.7 to 68.8) | 93.5% (58 of 62) |
+| prompt 3 | three families | **85.1% (80.5 to 88.8)** | **68.8% (63.7 to 73.4)** | **96.8% (60 of 62)** |
+| prompt 3 | whole key (2,147 lines) | 87.6% (83.3 to 91.0) | 11.6% (10.3 to 13.0) | 96.8% (60 of 62) |
+
+Ranges are 95%. Recall on the whole key is low by design: Knox reads only three families.
+Changes between runs: two fees on one line become two rows; the same fee at the same price is kept
+once; quotes run from the fee's name to its price; interest rates, deposited-item returns and daily
+caps are left out; account tables give one row per account; a last-turn notice so Knox always submits.
+Prompt 3: 283 fees kept; 37 match no key line. Reading those 37 by hand: about 8 are real fees
+whose DB1 key quote runs on into the next table cell, so the scorer's word overlap falls under 60%;
+others are business-only fees, a "$0/$25" cell read as a range, and price disagreements with the key.
+This is far from the 97% gate. Spend for all runs: $6.82 (486 calls, ledger in `out/ledger.jsonl`).
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed.
-- Allow a session to read DB1 (read-only psql) and use the API key, so Knox can be run and scored on
-  the practice key.
 - Access to the DB2 Supabase project: the connector here sees only DB1's project.
 - Freeze of DB1 (auto-merge, lanes, feature work): a change to the live system, so his call.

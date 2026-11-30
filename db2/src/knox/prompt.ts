@@ -2,7 +2,7 @@
 // from one stored document's text and hands them to the plain-code quote check.
 // No bank names, web addresses or one-off fixes belong here.
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-1';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-3';
 
 export const FAMILIES = ['overdraft', 'nsf', 'monthly_maintenance'] as const;
 export type Family = (typeof FAMILIES)[number];
@@ -23,19 +23,33 @@ Rules:
 1. Only what the text prints. Never guess, round or fill in a price. If no price is printed, leave
    the fee out.
 2. "quote" is copied character for character from the text: one contiguous run of words, usually
-   the one line or table row that holds the fee's name and its price. Keep the document's spelling,
-   capitals and figures ("$30.00" stays "$30.00"). Never join words from two places. Never include
-   a "[page N]" label in a quote.
-3. One row per price. A line with a consumer and a business price, or two accounts, is two rows.
+   the one line or table row that holds the fee's name and its price, from the start of the name
+   to the price. When the name wraps onto the next line, the quote runs across the line break, so
+   the name is whole; never quote only the tail of a row. Keep the document's spelling, capitals,
+   dot leaders and figures ("$30.00" stays "$30.00"). Never join words from two places. Never
+   include a "[page N]" label in a quote.
+   "feeName" is the fee's name as the text prints it, without the price.
+3. One row per fee and price. A line with a consumer and a business price is two rows. A line that
+   names two fees with one price ("NSF/Overdraft $30", "Overdraft or returned item $30") is two
+   rows, one per fee, with the same quote. The same fee at the same price printed again elsewhere
+   in the document is one row: hand it in once.
 4. A percentage fee is a rate: priceKind "rate", ratePct set, no dollar amount. A minimum or cap
    that comes with it goes in "conditions".
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
    A fee printed as free, none, waived or $0 is priceKind "free".
-6. "product" is the account the fee belongs to when the text names one, else null.
+6. In a list or table of accounts with their monthly fee (or a "no monthly fee" / "free" entry),
+   each account's entry is one monthly_maintenance row: "product" is the account, "feeName" is the
+   fee as the heading or column names it, and "quote" is that account's own line or row. When a
+   row names the fee but its price sits on another line, quote from the name through the price.
+   "product" is the account the fee belongs to when the text names one, else null.
    "audience" is consumer, business, both or unknown. "conditions" holds waivers, limits, caps and
    tiers as written, else null.
 7. "page" is the number in the nearest "[page N]" label above the line; null when there are none.
-8. Leave out fees from other families, and anything about loans, mortgages or trusts.
+8. Leave out fees from other families, and anything about loans, mortgages or trusts. Not in these
+   families: an interest rate charged on an overdrawn balance or an overdraft line of credit; a
+   check or item the customer deposited that is returned unpaid (a deposited item return); a
+   returned ACH or electronic payment the customer sent in; returned mail; stop payments; a daily
+   cap or limit on how many fees are charged (put it in "conditions" of the fee it limits).
 
 Reply with ONE JSON object and nothing else. Either look for more text:
   {"action":"search","query":"<a word or short phrase>"}

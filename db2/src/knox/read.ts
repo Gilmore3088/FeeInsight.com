@@ -89,14 +89,17 @@ function checkAll(fees: unknown[], input: ReadInput) {
   return { kept, dropped, lines };
 }
 
-/** Same fee, same price, same product and audience: kept once. */
-export function dedupe<T extends { record: FeeRecord }>(items: T[]): T[] {
+/** One fee of one family at one price is kept once: a second row with the same quote (one line
+ * split over products), or the same name and product, at the same price is the same fee printed
+ * twice, not a new fee. The first row read is kept. */
+export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
   const seen = new Set<string>();
-  return items.filter(({ record: r }) => {
-    const k = [r.feeName.toLowerCase(), r.priceKind, r.amountUsd, r.amountMaxUsd, r.ratePct, r.unit,
-      (r.product ?? '').toLowerCase(), r.audience].join('|');
-    if (seen.has(k)) return false;
-    seen.add(k);
+  return items.filter(({ record: r, family }) => {
+    const price = [family ?? '', r.priceKind, r.amountUsd, r.amountMaxUsd, r.ratePct].join('|');
+    const byQuote = `q|${price}|${r.quote.replace(/\s+/g, '').toLowerCase()}`;
+    const byName = `n|${price}|${r.feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${(r.product ?? '').toLowerCase()}`;
+    if (seen.has(byQuote) || seen.has(byName)) return false;
+    seen.add(byQuote).add(byName);
     return true;
   });
 }
@@ -127,6 +130,7 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
         'Fix each rejected fee (copy the quote exactly from the text, with its price inside) or drop it, and submit the whole list again.';
     }
     if (turn === MAX_TURNS) { out.note = `turn budget of ${MAX_TURNS} used`; break; }
+    if (turn === MAX_TURNS - 1) answer += '\nYour next reply is your last turn: submit your whole list now, with no more searches.';
     messages.push({ role: 'user', content: answer });
   }
   if (last) {
@@ -140,5 +144,6 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
 
 /** The kept fees of every document of one institution, as the scorer reads them, once each. */
 export function institutionFeeLines(results: ReadResult[]): FeeLine[] {
-  return dedupe(results.flatMap((r) => r.fees.map((record) => ({ record })))).map(({ record }) => toFeeLine(record));
+  return dedupe(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
+    .map(({ record }) => toFeeLine(record));
 }
