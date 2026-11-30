@@ -7,6 +7,7 @@ import { score } from '../deming/score.ts';
 import { validateFee, toFeeLine, PRICE_KINDS, UNITS, AUDIENCES, STATUSES, type FeeRecord } from './record.ts';
 import { checkFee, figuresIn, QUOTE_CHECK_VERSION } from './quote-check.ts';
 import { nextStatus, canGoLive, applyCheck, withdraw } from './publish.ts';
+import { accountFeeKey, sameAudience, twinsOf } from './twins.ts';
 
 // Small made-up fixtures only. No real institution, document or fee.
 const page = (n: number | null, text: string, more: Partial<StandardPage> = {}): StandardPage =>
@@ -367,4 +368,40 @@ test('leader dots are a gap before a price, not part of the number (quote-check-
   assert.deepEqual(figuresIn('$1...50 per item').money, []);
   assert.deepEqual(figuresIn('$2...00').money, []);
   assert.deepEqual(figuresIn('Item 2...30.00').money, []);
+});
+
+test('should_give_one_key_to_one_recorded_accounts_monthly_fee_at_one_price', () => {
+  const onPage = fee({ quote: '$10.00 Monthly Maintenance Fee', feeName: 'Monthly Maintenance Fee', amountUsd: 10, product: 'Easy Checking' });
+  const inTable = fee({ quote: 'Easy Checking Maintenance | $10.00 per month', feeName: 'Easy Checking Maintenance', amountUsd: 10, product: 'easy  checking' });
+  const k = accountFeeKey('monthly_maintenance', onPage);
+  assert.ok(k);
+  assert.equal(accountFeeKey('monthly_maintenance', inTable), k, 'case and spacing of the account do not matter');
+  assert.notEqual(accountFeeKey('monthly_maintenance', { ...inTable, amountUsd: 12 }), k, 'another price is another fee');
+  assert.notEqual(accountFeeKey('monthly_maintenance', { ...inTable, product: 'Gold Checking' }), k, 'another account is another fee');
+  assert.notEqual(accountFeeKey('monthly_maintenance', { ...inTable, institutionId: 2 }), k);
+});
+
+test('should_never_join_rows_with_no_recorded_account_or_outside_monthly_maintenance', () => {
+  assert.equal(accountFeeKey('monthly_maintenance', fee({ product: null })), null);
+  assert.equal(accountFeeKey('monthly_maintenance', fee({ product: '  ' })), null);
+  assert.equal(accountFeeKey('nsf', fee({ product: 'Easy Checking' })), null, 'one account can carry two NSF or overdraft fees at one price');
+  assert.equal(accountFeeKey(undefined, fee({ product: 'Easy Checking' })), null);
+});
+
+test('should_not_join_rows_that_name_different_audiences', () => {
+  assert.equal(sameAudience(fee({ audience: 'consumer' }), fee({ audience: 'business' })), false);
+  assert.equal(sameAudience(fee({ audience: 'consumer' }), fee({ audience: 'unknown' })), true);
+  assert.equal(sameAudience(fee({ audience: 'business' }), fee({ audience: 'business' })), true);
+});
+
+test('should_keep_the_first_twin_in_document_order_whatever_order_rows_arrive_in', () => {
+  const m = (doc: number, audience: any = 'consumer') => ({ family: 'monthly_maintenance', record: fee({ sourceDocumentId: doc, product: 'Easy Checking', audience }) });
+  const rows = [m(9), m(3), m(5)];
+  assert.deepEqual(twinsOf(rows, (r) => r), [1, null, 1], 'document 3 is kept');
+  assert.deepEqual(twinsOf([rows[2], rows[0], rows[1]], (r) => r), [2, 2, null], 'the same row is kept in another order');
+  assert.deepEqual(twinsOf([m(3, 'consumer'), m(4, 'business')], (r) => r), [null, null], 'a consumer and a business account fee are two fees');
+  assert.deepEqual(twinsOf([m(3, 'unknown'), m(4, 'consumer'), m(5, 'business')], (r) => r), [null, 0, null],
+    'unknown joins consumer; business clashes with the consumer row in that group, so it starts its own');
+  assert.deepEqual(twinsOf([m(3, 'unknown'), m(4, 'consumer'), m(5, 'business'), m(6, 'business')], (r) => r), [null, 0, null, 2]);
+  assert.deepEqual(twinsOf([m(3), null, m(4)], (r) => r), [null, null, 0], 'a row with no view is skipped');
 });

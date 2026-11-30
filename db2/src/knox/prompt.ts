@@ -2,7 +2,7 @@
 // from one stored document's text and hands them to the plain-code quote check.
 // No bank names, web addresses or one-off fixes belong here.
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-4';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-5';
 
 export const FAMILIES = ['overdraft', 'nsf', 'monthly_maintenance'] as const;
 export type Family = (typeof FAMILIES)[number];
@@ -54,7 +54,8 @@ Rules:
    returned ACH or electronic payment the customer sent in; returned mail; stop payments; a daily
    cap or limit on how many fees are charged (put it in "conditions" of the fee it limits). Not
    monthly_maintenance: a paper statement or paper document fee, a dormant or inactive account fee,
-   and a monthly fee for a service or equipment (an ATM, a safe deposit box, bill pay).
+   a monthly fee for a service or equipment (an ATM, a safe deposit box, bill pay), and a monthly
+   fee on a card (a prepaid, gift or debit card): a card is not a deposit account.
 
 Reply with ONE JSON object and nothing else. Either look for more text:
   {"action":"search","query":"<a word or short phrase>"}

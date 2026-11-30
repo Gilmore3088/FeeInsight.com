@@ -3,17 +3,18 @@
 // Darwin sees the fee record and the text only: never the reader's prompt, turns or reasons.
 // No bank names, web addresses or one-off fixes belong here.
 
-export const DARWIN_PROMPT_VERSION = 'darwin-prompt-2';
+export const DARWIN_PROMPT_VERSION = 'darwin-prompt-3';
 
 /** Every verdict carries exactly one of these. Plain code sets the first group. The model keeps a
  * fee with one of the second group (all but `confirmed` are kept fees flagged for a missing or
  * disputed field) and rejects with one of the third. `no_stored_text` and `not_checked` are set
- * when the model could not be asked or gave no verdict in the budget. */
+ * when the model could not be asked or gave no verdict in the budget; `twin` when plain code finds
+ * a kept fee is the same fee as another kept fee (src/fees/twins.ts). */
 export const PLAIN_REASONS = ['quote_not_in_text', 'amount_not_in_quote', 'quote_too_short', 'name_not_in_quote', 'bad_record'] as const;
 export const KEPT_REASONS = ['confirmed', 'incomplete_product', 'incomplete_audience', 'disputed_type'] as const;
 export const REJECT_REASONS = ['wrong_fee_type', 'wrong_price', 'wrong_product', 'wrong_audience', 'not_a_fee'] as const;
 export const MODEL_REASONS = [...KEPT_REASONS, ...REJECT_REASONS] as const;
-export const REASONS = [...PLAIN_REASONS, ...MODEL_REASONS, 'no_stored_text', 'not_checked'] as const;
+export const REASONS = [...PLAIN_REASONS, ...MODEL_REASONS, 'twin', 'no_stored_text', 'not_checked'] as const;
 export type Reason = (typeof REASONS)[number];
 export type ModelReason = (typeof MODEL_REASONS)[number];
 export type KeptReason = (typeof KEPT_REASONS)[number];
@@ -22,7 +23,7 @@ export type KeptReason = (typeof KEPT_REASONS)[number];
 export const FAMILY_MEANING: Record<string, string> = {
   overdraft: 'a fee for paying an item into overdraft (overdraft, paid item, courtesy pay, bounce protection), a daily, continuous or sustained overdraft fee, or the fee to transfer money from another account or line to cover an overdraft',
   nsf: 'a fee for an item returned or declined for insufficient or non-sufficient funds (NSF, returned item, returned check, unpaid item)',
-  monthly_maintenance: "an account's monthly maintenance or service fee, the account fee charged each statement cycle, or the fee charged when a minimum balance is not kept",
+  monthly_maintenance: "a deposit account's monthly maintenance or service fee, the account fee charged each statement cycle, or the fee charged when a minimum balance is not kept (a monthly fee on a prepaid, gift or debit card is not one: a card is not a deposit account)",
 };
 
 export const SYSTEM_PROMPT = `You are Darwin. Your one job: check fees that someone else read from a bank or credit

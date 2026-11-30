@@ -9,7 +9,7 @@ import { convertSource, type StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { institutionRecords, readDocument, type ReadResult } from '../knox/read.ts';
 import {
-  checkDocument, keptFeeLines, reasonCounts, unchecked, type FeeToCheck, type Verdict,
+  checkDocument, keptByDocument, keptFeeLines, markTwins, reasonCounts, unchecked, type FeeToCheck, type Verdict,
 } from '../darwin/check.ts';
 import { toFeeLine } from '../fees/record.ts';
 import { score, type FeeLine } from '../deming/score.ts';
@@ -231,6 +231,9 @@ export async function darwinStage(
       }
     }
   });
+  verdicts.splice(0, verdicts.length, ...markTwins(verdicts));
+  const keptNow = keptByDocument(verdicts);
+  for (const d of documents) if (typeof d.kept === 'number') d.kept = keptNow.get(d.textId as number) ?? 0;
   const fees = keptFeeLines(verdicts);
   const counts: Record<string, number> = {
     feesIn: records.length, verdicts: verdicts.length, kept: fees.length,

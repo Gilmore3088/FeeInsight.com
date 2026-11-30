@@ -47,6 +47,7 @@ name, the quote, the page, the price, the unit, the conditions, the product and 
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
+| `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice (below). |
 | `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
 | `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 
@@ -80,6 +81,26 @@ A fee printed as free, none or $0 is a fee at no charge, the way the record keep
 Flagged fees count as kept for the score. The report counts each flag and lists every flagged fee
 (`flagged`) beside the rejections, so Deming can see which kept fees still lack a product or have a
 disputed type.
+
+## Plain rules after the model
+Two rules in plain code, applied to every verdict whatever the model said:
+- **A card is not a deposit account.** A monthly_maintenance fee whose *recorded* product is plainly
+  a card is rejected as `wrong_fee_type` (`cardProduct` and `settle` in `check.ts`). Plainly a card
+  means the product says "card" and either says prepaid or gift, or holds no deposit-account word
+  (checking, savings, share, money market, account, club). So "Gift Card" and "Prepaid Card
+  Account" are rejected; "Debit Card Rewards Checking", "Travel Rewards Card Checking" and
+  "Payroll Card Account" stay (a payroll card named as an account is left to the model). A product the model only suggested never triggers it. The prompt
+  says the same, so the model can reject such a fee itself.
+- **One account, one monthly fee at one price.** After every document is checked, a kept
+  monthly_maintenance fee that records the same account at the same price as another kept fee of
+  the institution, and names no audience that clashes with a row already in its group, is rejected as `twin`, with a note
+  naming the one kept (`markTwins` in `check.ts`, the rule in `src/fees/twins.ts`). Only a
+  recorded product joins rows, never a suggested one. The kept row is the first in document
+  order, so the result does not depend on which document finished first. Other types are left
+  alone: one account can carry two different overdraft or NSF fees at one price. Knox does not
+  apply this rule (it drops only exact reprints), so every twin is listed in Darwin's report. The
+  twin keeps its verdict, so fees in still equal fees out, and each document's kept count is
+  recounted after this step.
 
 ## Corrections
 Darwin may suggest the right type, product or audience. A suggestion is kept only when the text
