@@ -36,7 +36,7 @@
     "htmlparser2": "8.0.2",
     "lucide-react": "^0.564.0",
     "maplibre-gl": "6.15.0",
-    "next": "16.4.2",
+    "next": "16.4.6",
     "playwright-core": "1.62.1",
     "postgres": "^3.4.8",
     "radix-ui": "^1.4.3",
