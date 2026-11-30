@@ -23,6 +23,8 @@ Plan: "FeeInsight DB2: what's wrong and the plan" (https://claude.ai/artifact/MQ
   its own tools and a turn budget, run through the wrapper; only fees that pass the quote check are kept.
 - `src/darwin/`: Darwin, the independent checker. It re-reads each fee Knox kept against the stored
   text and keeps or rejects it with a reason from a fixed list. See `docs/darwin.md`.
+- `casebook/` and `src/deming/casebook*.ts`: Deming's casebook, every confirmed mistake kept as a case
+  that must pass forever. Run with `npm run casebook`. See `docs/casebook.md`.
 
 ## Order of work
 1. Answer key: draw 30 random institutions, record every fee line, a person confirms 20%.

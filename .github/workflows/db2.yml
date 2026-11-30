@@ -21,4 +21,5 @@ jobs:
         with: { node-version: '22.18' }
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: npm test
+      - run: npm run casebook
       - run: npm run size
