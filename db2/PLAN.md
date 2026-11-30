@@ -153,6 +153,21 @@ Seed cases, from the practice-key review above: C0001 (a "$0/$25" cell read as a
 or equipment fees and tail-only quotes are written down in the doc but wait for the practice
 document's text. Not yet run on a real Knox run of the casebook texts (that costs model calls).
 
+## Magellan: the source finder (2026-11-30, branch db2/magellan)
+Built in `src/magellan/` (1,069 non-test lines; rules in `docs/magellan.md`). A model with one job
+(`prompt.ts`): choose which public links are an institution's fee sources and label each one. Its
+tools are plain code: fetch under robots.txt with an honest User-Agent, 2 s or the Crawl-delay
+between requests to one host, read links and site maps, store each file once by SHA-256 with its
+fetch date, address, type and labels. Budget per institution: 6 model calls and 25 fetches, every
+call through the wrapper ($400 cap, run budget as the pause point). A refusal (401, 403, 429, a bot
+check) by its own site marks the institution `blocked_for_automation` at once; it is never retried and sits on the
+review list. Sources over 90 days old are re-fetched. Output rows fit `source_documents` and
+`institutions` as they are, so no migration. Tested only with a fake web and a fake model: no real
+site fetched, no money spent, so the find rate is unknown.
+
+Run: `node src/magellan/cli.ts --institutions <list.json> --out out/magellan --ledger out/ledger.jsonl
+--contact <email or web address> --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
+
 ## Atlas: the run orchestrator (2026-11-30, branch db2/atlas)
 Built in `src/atlas/` (plain code, no model call of its own; rules in `docs/atlas.md`), not yet
 run on a real model. One command runs Rosetta, Knox, Darwin, Deming's score on the practice key and
