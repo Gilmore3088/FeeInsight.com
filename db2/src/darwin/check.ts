@@ -8,7 +8,7 @@ import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
 import type { FeeLine } from '../deming/score.ts';
-import { MODEL_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
+import { FAMILY_MEANING, KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
 
 export const MAX_TURNS = 3;        // model calls per group of fees
@@ -24,7 +24,7 @@ export interface Verdict {
   verdict: 'kept' | 'rejected';
   reason: Reason;
   note: string;                    // what the text shows, or what the plain check found
-  correction: Correction | null;   // a suggestion only; it never changes the verdict
+  correction: Correction | null;   // a suggestion only; it never changes the record
 }
 
 export interface CheckInput {
@@ -51,16 +51,39 @@ export function parseReply(text: string): Reply {
   return null;
 }
 
-/** A verdict as the model gave it, or why it cannot be used. Kept goes only with "confirmed",
- * and a rejection needs a reason from the model's list other than "confirmed". */
+/** A verdict as the model gave it, or why it cannot be used. A kept fee takes a kept reason
+ * and a rejected fee a rejection reason, each from the model's list. */
 export function readVerdict(raw: any, source: StandardSource): ModelVerdict | string {
   if (!Number.isInteger(raw?.id)) return 'a verdict has no id';
-  const reason = MODEL_REASONS.find((r) => r === raw.reason);
-  if (raw.verdict === 'kept' && reason !== 'confirmed') return `id ${raw.id}: a kept fee takes the reason "confirmed"`;
-  if (raw.verdict === 'rejected' && (!reason || reason === 'confirmed')) return `id ${raw.id}: a rejected fee needs one of ${MODEL_REASONS.filter((r) => r !== 'confirmed').join(', ')}`;
   if (raw.verdict !== 'kept' && raw.verdict !== 'rejected') return `id ${raw.id}: the verdict must be "kept" or "rejected"`;
+  const allowed: readonly string[] = raw.verdict === 'kept' ? KEPT_REASONS : REJECT_REASONS;
+  if (!allowed.includes(raw.reason)) return `id ${raw.id}: a ${raw.verdict} fee takes one of ${allowed.join(', ')}`;
   const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 300) : '';
-  return { id: raw.id, verdict: raw.verdict, reason: reason!, note, correction: checkCorrection(raw, source) };
+  const reason = MODEL_REASONS.find((r) => r === raw.reason)!;
+  return { id: raw.id, verdict: raw.verdict, reason, note, correction: checkCorrection(raw, source) };
+}
+
+const NAMED_AUDIENCES = ['consumer', 'business', 'both'];
+
+/** The rule that a field left empty is never a rejection, in plain code. A rejection stands only
+ * when the record names something the text contradicts:
+ *  - wrong_product on a fee with no product is kept, flagged incomplete_product;
+ *  - wrong_audience stands only when the record names an audience and the text supports a
+ *    different named one; otherwise the fee is kept, flagged incomplete_audience;
+ *  - wrong_fee_type stands only when no other known type is offered; a real fee that fits another
+ *    known type better is kept, flagged disputed_type, with that type as the suggestion. */
+export function settle(v: ModelVerdict, fee: FeeToCheck): ModelVerdict {
+  if (v.verdict !== 'rejected') return v;
+  const r = fee.record, c = v.correction;
+  const keep = (reason: ModelReason): ModelVerdict => ({ ...v, verdict: 'kept', reason });
+  if (v.reason === 'wrong_product' && r.product == null) return keep('incomplete_product');
+  if (v.reason === 'wrong_audience') {
+    const contradicted = NAMED_AUDIENCES.includes(r.audience) && c?.audience != null &&
+      NAMED_AUDIENCES.includes(c.audience) && c.audience !== r.audience;
+    return contradicted ? v : keep('incomplete_audience');
+  }
+  if (v.reason === 'wrong_fee_type' && c?.family && c.family in FAMILY_MEANING && c.family !== fee.family) return keep('disputed_type');
+  return v;
 }
 
 /** What Darwin sees of a fee: the record's facts, never its run, status or check stamps. */
@@ -132,8 +155,9 @@ export async function checkDocument(input: CheckInput): Promise<CheckResult> {
     const decided = await checkGroup(input, group.map((x) => x.fee), out);
     group.forEach(({ index, fee }, i) => {
       const v = decided.get(i + 1);
-      verdicts[index] = v
-        ? { ...fee, verdict: v.verdict, reason: v.reason, note: v.note, correction: v.correction }
+      const s = v && settle(v, fee);
+      verdicts[index] = s
+        ? { ...fee, verdict: s.verdict, reason: s.reason, note: s.note, correction: s.correction }
         : { ...fee, verdict: 'rejected', reason: 'not_checked', note: `no verdict within the budget of ${MAX_TURNS} model calls`, correction: null };
     });
   }

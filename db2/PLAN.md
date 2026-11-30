@@ -140,6 +140,25 @@ Run (after a Knox run, which now also writes `<out>.records.json`):
 same key: Darwin earns its place only if precision rises beyond run-to-run noise without recall
 falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
 
+**First practice-key run (Atlas, 2026-11-30, prompt `darwin-prompt-1`).** Darwin rejected 42 of
+Knox's fees, 37 of them practice-key matches: precision 85.5% to 85.0%, recall 69.1% to 58.5%.
+DB1's mistake again: good fees thrown out by verification. 29 were `wrong_product`, 28 of them on
+a fee with no product at all (a price in one column of a multi-column table, a fee under an
+account heading); 4 `wrong_audience` (all matches; 2 on an unknown audience, 2 where the text did
+not say); 5 `wrong_fee_type` (4 matches: 3 "paid NSF" fees filed between overdraft and NSF, and
+one Courtesy Pay rejected with a note saying it was right; the miss was a returned deposited item,
+a right rejection); 2 `not_a_fee` (both matches, both free entries); 2 `wrong_price` (1 match).
+
+**Fix (prompt `darwin-prompt-2`, branch db2/darwin-keep-incomplete).** An empty field is never a
+rejection: a fee with no product, an unknown audience, or a line that fits another of the three
+types is kept and flagged (`incomplete_product`, `incomplete_audience`, `disputed_type`), with the
+printed product or type as the suggestion. Plain code enforces it. Rejection on product or
+audience needs a named value the text contradicts. The prompt adds that a free fee is a fee and
+that a fee passing every check is kept. Applying only the plain-code rule to the run's own
+verdicts (no new model call) keeps 35 of the 42 (32 key matches, 3 not): precision 85.8%, recall
+67.6%, against Knox's 85.5% and 69.1%, scored the same way. This is an estimate from old verdicts;
+a real run with prompt 2 is next. Casebook case C0003.
+
 ## Deming's casebook (2026-11-30, branch db2/deming-casebook)
 Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.
 A case holds its text (an excerpt, until DB2's stored texts are reachable), what the pipeline must

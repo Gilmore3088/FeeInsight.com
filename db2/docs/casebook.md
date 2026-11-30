@@ -93,6 +93,7 @@ cases use the repo fixture that holds the same pattern, and say so in `confirmed
 |---|---|---|---|
 | C0001-slash-cell-is-two-prices | Knox | A "$0/$25" cell read as one range from $0 to $25 | fixture `src/knox/knox.test.ts` |
 | C0002-dormant-fee-is-not-monthly-maintenance | Knox | A dormant account fee filed as monthly maintenance | fixture `src/rosetta/fixtures/tabs.html` |
+| C0003-missing-product-is-not-a-rejection | Darwin | Real fees at the right price rejected because the record left the product empty | fixture `src/darwin/darwin.test.ts` |
 
 C0002 also needs the real monthly service fee on the same text ($10.00, as the fixture prints it)
 kept as monthly maintenance, so a run that keeps nothing fails it instead of passing.

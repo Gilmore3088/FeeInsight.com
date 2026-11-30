@@ -34,32 +34,51 @@ name, the quote, the page, the price, the unit, the conditions, the product and 
 | Reason | Verdict | Set by | Means |
 |---|---|---|---|
 | `confirmed` | kept | model | Every check holds. |
+| `incomplete_product` | kept | model or plain code | The record has no product, but the text puts the price under a named account, tier or column. The product as printed is the suggestion. |
+| `incomplete_audience` | kept | model or plain code | The audience is unknown, or the text does not settle consumer or business. |
+| `disputed_type` | kept | model or plain code | A real fee at the recorded price whose line fits another of the three types better ("paid NSF" read as overdraft, say). That type is the suggestion. |
 | `quote_not_in_text` | rejected | plain code | The quote is not in the stored text, or the page's text is not trusted. |
 | `amount_not_in_quote` | rejected | plain code | The price is not inside the quote. |
 | `quote_too_short` | rejected | plain code | A fee that varies is quoted with fewer than two words. |
 | `name_not_in_quote` | rejected | plain code | No word of the fee name is in the quote. |
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
-| `wrong_fee_type` | rejected | model | The line names a different fee, or a fee outside the recorded type. |
+| `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a deposited item returned, a stop payment). |
 | `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit. |
-| `wrong_product` | rejected | model | The fee belongs to another account or tier. |
-| `wrong_audience` | rejected | model | The audience is plainly wrong. |
+| `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
+| `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
 | `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
 | `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 
-A model verdict is used only when it is well formed: `kept` goes only with `confirmed`, a
-rejection needs one of the model's other reasons. A verdict for a fee Darwin was not given is
+A model verdict is used only when it is well formed: `kept` goes with a kept reason, `rejected`
+with a rejection reason. A verdict for a fee Darwin was not given is
 ignored, so Darwin cannot add fees. Fees left without a usable verdict are asked for again while
 calls remain.
 
 `not_checked` is a rejection on purpose: a fee only moves on once it has passed Darwin. The report
 counts these apart from real rejections, so a run that ran out of budget is easy to see.
 
+## An empty field is not a wrong field
+A fee is rejected on its product, audience or type only when the record names something the text
+contradicts. A field left empty is flagged, not rejected: DB1 lost 9.6% of its good fees to
+verification, and Darwin must not repeat that. Plain code holds this rule (`settle` in
+`check.ts`), whatever the model says:
+- `wrong_product` on a fee with no product becomes kept, `incomplete_product`.
+- `wrong_audience` stands only when the record says consumer, business or both and the text
+  supports a different one of those. Otherwise the fee is kept, `incomplete_audience`. The text
+  not saying is not a contradiction.
+- `wrong_fee_type` stands only when no other of the three types is offered. A real fee that fits
+  another known type better is kept, `disputed_type`, with that type as the suggestion.
+A fee printed as free, none or $0 is a fee at no charge, the way the record keeps it, not
+`not_a_fee` (the prompt says so).
+
+Flagged fees count as kept for the score. The report counts each flag, so Deming can see how many
+kept fees still lack a product or have a disputed type.
+
 ## Corrections
-With a rejection, Darwin may suggest the right type, product or audience. A suggestion is kept only
-when the text supports it: a known type, a product printed word for word in the text, an audience
-from the list. It never changes the fee and never turns a rejection into a keep. It is in the
-report for whoever reads the fee next.
+Darwin may suggest the right type, product or audience. A suggestion is kept only when the text
+supports it: a known type, a product printed word for word in the text, an audience from the list.
+It never changes the fee. It is in the verdicts and the report for whoever reads the fee next.
 
 ## The number Darwin owns
 The precision of the fees it keeps, measured by Deming on the practice key against Knox's
