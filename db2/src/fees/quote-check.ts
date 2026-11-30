@@ -33,8 +33,9 @@ const WELL_FORMED = /^(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?$/; // commas only as 
 export function figuresIn(text: string): Figures {
   const out: Figures = { money: [], percents: [] };
   // Leader dots ("Coin counting........5%") are a gap between a fee's name and its price, not part
-  // of the number, so a run of two or more points is read as a space (quote-check-2).
-  for (const m of normalizeText(text).replace(/\.{2,}/g, ' ').matchAll(FIGURE)) {
+  // of the number, so a run of two or more points is read as a space (quote-check-2). A run right
+  // after a digit ("1..5%", "$1..50") may be a mistyped decimal, so it is left alone and fails safe.
+  for (const m of normalizeText(text).replace(/(?<!\d)\.{2,}/g, ' ').matchAll(FIGURE)) {
     const parts = WELL_FORMED.exec(m[2].replace(/[.,]+$/, '')); // drop sentence punctuation
     if (!parts || !/\d/.test(parts[0])) continue;
     const value = Number(`${parts[1].replace(/,/g, '') || '0'}.${parts[2] ?? '0'}`);

@@ -357,4 +357,9 @@ test('leader dots are a gap before a price, not part of the number (quote-check-
   // A single point is still a decimal point, and "1.5%" is still one and a half percent.
   assert.deepEqual(figuresIn('Rate 1.5% per item').percents, [1.5]);
   assert.deepEqual(figuresIn('$.50 per page').money, [0.5]);
+  // A doubled point between digits may be a mistyped decimal: it is never read as a gap, so no
+  // wrong amount passes ("$1..50" is not $1, "1..5%" is not 5%).
+  assert.deepEqual(figuresIn('$1..50 per item'), { money: [], percents: [] });
+  assert.deepEqual(figuresIn('1..5% of the amount'), { money: [], percents: [] });
+  assert.deepEqual(figuresIn('$2..00').money, []);
 });

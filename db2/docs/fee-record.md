@@ -82,7 +82,8 @@ of a longer number.
 
 **Leader dots** (a row of points between a fee's name and its price, as in printed tables) are
 read as a gap, not as part of the number: `Coin counting........5%` holds the percent 5, and
-`Stop payment.....30.00` holds $30. A run of two or more points counts as leader dots
+`Stop payment.....30.00` holds $30. A run of two or more points counts as leader dots, unless it follows a digit: `$1..50` and
+`1..5%` may be mistyped decimals, so they are not read at all and the fee fails safe
 (`quote-check-2`; `quote-check-1` read neither).
 
 **Not a dollar figure**
