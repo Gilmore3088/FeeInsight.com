@@ -59,7 +59,7 @@ export const PRO_PLANS_NAV = { label: "Request access", href: "/for-institutions
  * The Pro demo request: the demo form on /for-institutions, never a booking link (brief 03 §4). One
  * destination site-wide (site audit #1952: demo links went to two places); /contact?source=demo
  * still works for old links.
- * One verb site-wide (growth OS review N3): `label` follows another link ("See Hamilton plans · Or ask
+ * One verb site-wide (growth OS review N3): `label` follows another link ("Request access · Or ask
  * for a demo"); `standaloneLabel` is the same words when the link stands alone.
  */
 export const DEMO_REQUEST_NAV = {
