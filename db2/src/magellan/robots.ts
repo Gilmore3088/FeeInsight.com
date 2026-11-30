@@ -29,7 +29,7 @@ function parseGroups(text: string): { groups: Group[]; sitemaps: string[] } {
   const sitemaps: string[] = [];
   let current: Group | null = null;
   let lastWasAgent = false;
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of text.split(/\r\n|\r|\n/)) {
     const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(raw.replace(/#.*/, '').trim());
     if (!m) continue;
     const key = m[1].toLowerCase(), value = m[2].trim();
@@ -55,7 +55,8 @@ function parseGroups(text: string): { groups: Group[]; sitemaps: string[] } {
 export function parseRobots(text: string, productToken: string): Robots {
   const { groups, sitemaps } = parseGroups(text);
   const token = productToken.toLowerCase();
-  const ours = groups.filter((g) => g.agents.some((a) => a !== '*' && a !== '' && token.includes(a)));
+  // A group is ours when it names our product token exactly (any case; a "/version" is ignored).
+  const ours = groups.filter((g) => g.agents.some((a) => a.split('/')[0].trim() === token));
   const chosen = ours.length ? ours : groups.filter((g) => g.agents.includes('*'));
   const rules = chosen.flatMap((g) => g.rules).map((r) => ({ ...r, re: toRegex(r.pattern) }));
   const delays = chosen.map((g) => g.crawlDelaySec).filter((d): d is number => d != null);

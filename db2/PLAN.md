@@ -141,13 +141,13 @@ same key: Darwin earns its place only if precision rises beyond run-to-run noise
 falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
 
 ## Magellan: the source finder (2026-11-30, branch db2/magellan)
-Built in `src/magellan/` (821 non-test lines; rules in `docs/magellan.md`). A model with one job
+Built in `src/magellan/` (942 non-test lines; rules in `docs/magellan.md`). A model with one job
 (`prompt.ts`): choose which public links are an institution's fee sources and label each one. Its
 tools are plain code: fetch under robots.txt with an honest User-Agent, 2 s or the Crawl-delay
 between requests to one host, read links and site maps, store each file once by SHA-256 with its
 fetch date, address, type and labels. Budget per institution: 6 model calls and 25 fetches, every
 call through the wrapper ($400 cap, run budget as the pause point). A refusal (401, 403, 429, a bot
-check) marks the institution `blocked_for_automation` at once; it is never retried and sits on the
+check) by its own site marks the institution `blocked_for_automation` at once; it is never retried and sits on the
 review list. Sources over 90 days old are re-fetched. Output rows fit `source_documents` and
 `institutions` as they are, so no migration. Tested only with a fake web and a fake model: no real
 site fetched, no money spent, so the find rate is unknown.

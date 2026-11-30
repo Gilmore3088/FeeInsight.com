@@ -27,8 +27,8 @@ point. Every call is in the ledger with agent `magellan`.
 ## How it finds (the tiers in `docs/sources.md`)
 1. Fetch the home page and rank its links (anchors, frames and embedded files) by generic fee
    words. Sign-in, apply, enroll and contact links are never candidates.
-2. Read the site maps named in robots.txt and `/sitemap.xml`; addresses with fee words become
-   candidates too.
+2. Read the site maps named in robots.txt and `/sitemap.xml` (zipped `.xml.gz` ones are opened;
+   one that cannot be opened is noted); addresses with fee words become candidates too.
 3. The model sees the best 40 candidates, and may open up to 3 pages a turn (a disclosures or
    forms page) to see their text and links, store up to 5 sources a turn, or say done.
 
@@ -39,8 +39,8 @@ The institution's status is then set in plain code:
 | The same, reached by opening pages or from the site map | `found` | 2 |
 | Only partial sources (product, FAQ, overdraft, Truth in Savings and so on) | `assembled` | 4 |
 | Nothing found | `not_published` | 5 |
-| The site refused; or robots.txt forbids the home page; or nothing was stored and robots.txt forbade an address the model chose | `blocked_for_automation` | none |
-| The home page could not be fetched (down, gone) | `not_searched` | none |
+| The institution's own site refused; or robots.txt forbids the home page; or nothing was stored and robots.txt forbade an address the model chose | `blocked_for_automation` | none |
+| The home page could not be fetched, or the own site went down or busy before a schedule was stored | `not_searched` (searched again next run) | none |
 
 Tier 3 (a real browser) is not built. A page with almost no text without its scripts is labelled
 `js_page` and its row says it needs a real browser.
@@ -58,38 +58,51 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 - At most one `primary` per institution, and only a consumer or combined fee schedule can be
   primary. A second one is kept as `supporting`, with a note. `out_of_scope` material is kept
   with role `out_of_scope`, so it is not fetched again.
+- The same file reached by two links in one search is stored once. A file stored before and found
+  again takes the role it is given now, so an old `superseded` row only comes back if labelled so.
+- A page or file that asks not to be indexed (`noindex` or `none` in an `X-Robots-Tag` header or a
+  robots meta tag, for every crawler or for ours by name) is not stored; the report says so.
 
 ## Being a polite, honest visitor
 - **User-Agent**: `FeeInsightDB2-Magellan/1.0 (fee schedule research; public pages only; obeys
   robots.txt; contact <contact>)`. The contact is required (`--contact`), so the address is not
   kept in code.
-- **robots.txt** is read once per host before any page of it. The group naming
-  `FeeInsightDB2-Magellan` is used, else the `*` group; longest rule wins, a tie goes to Allow.
-  A missing robots.txt (4xx) means no rules. A robots.txt that cannot be read (no answer or 5xx)
-  means nothing on that host is fetched in the run. A Crawl-delay over 60 seconds is treated as a
-  refusal.
-- **A refusal** is a 401, 403 or 429, a bot challenge header, or a short page asking to prove the
-  visitor is human. It stops all work on that institution at once, the host is not asked again in
-  the run, and the institution is marked `blocked_for_automation`. Later runs skip it: a person
-  clears it by supplying the source by hand (`fetched_via = 'manual'`). Nothing is retried around
-  a refusal.
-- **Spacing**: at least 2 seconds between requests to one host, or the Crawl-delay when longer.
-  Institutions are visited one at a time.
+- **robots.txt** is read once per host before any page of it. The group that names
+  `FeeInsightDB2-Magellan` exactly (any case) is used, else the `*` group; longest rule wins, a tie
+  goes to Allow. Lines may end in CR, LF or both. Redirects of robots.txt are followed (at most 5,
+  each checked for a refusal) and the file they end at is used. A robots.txt that is simply missing
+  (a 4xx on the first request) means no rules. Anything else that does not end in a readable file
+  (no answer, a 5xx, a redirect to nothing) means nothing on that host is fetched in the run. A
+  Crawl-delay over 60 seconds is treated as a refusal.
+- **A refusal** is a 401, 403 or 429, a bot challenge header (`cf-mitigated`,
+  `x-amzn-waf-action`), or a short page asking to prove the visitor is human ("captcha", "verify
+  you are human"). Weaker words ("access denied", "unusual traffic") count only on a page that did
+  not answer 200. The host is not asked again in the run, and the notes name it.
+  - When the institution's own site refuses (its home page host, where the home page landed, or
+    their subdomains; or anything on the way to the home page), all work on it stops and it is
+    marked `blocked_for_automation`. Later runs skip it: a person clears it by supplying the source
+    by hand (`fetched_via = 'manual'`). Nothing is retried around a refusal.
+  - When another site refuses (a document host, say), only that source is skipped, with a note.
+- **Busy or down**: a 5xx or no answer leaves that host alone for the rest of the run. It is not a
+  refusal and blocks nothing; stored rows are left as they are and the next run tries again.
+- **Spacing**: at least 2 seconds between requests to one host, or the Crawl-delay when longer,
+  counted from the robots.txt request too. Institutions are visited one at a time.
 - **Only GET**, no cookies, no forms, no sign-in. An address carrying a user name or password is
   not fetched. Redirects are followed by hand (at most 5), and each new host's robots.txt is obeyed.
-  Files over 25 MB are not stored.
+  Files over 25 MB are not stored; the limit holds while reading, even with no stated length.
 
 ## Freshness
 | State | What a run does |
 |---|---|
 | Never searched | Find |
 | `found` or `assembled`, every source fetched within 90 days | Nothing |
-| A source fetched over 90 days ago | Re-fetch each source. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. A source that is gone is marked `superseded` and the institution is searched again. No model call unless it is searched again. |
+| A source fetched over 90 days ago | Re-fetch each source. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410) is marked `superseded`, and the institution is searched again. A refusal by the own site blocks it. Anything else (busy, forbidden, out of fetch budget, another site refusing) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
 | `blocked_for_automation` | Nothing, ever, until a person clears it |
 
 ## Nothing dropped silently
-Every request is in the run file with its address, status and outcome. Every failed or forbidden
+Every request is in the run file with its address, status and outcome. The state, the review list
+and the run file are written together after every institution. Every failed or forbidden
 fetch is in that institution's `problems`. Blocked and not published institutions are on the review
 list with the reason and what was checked. An institution the run did not finish, or did not reach
 because the spend cap stopped it, is listed with the reason and keeps no status, so the next run
@@ -114,5 +127,4 @@ To read a stored file: `node src/rosetta/convert-cli.ts out/magellan/<storagePat
 - Loading `state.json` into the DB2 database. The rows already fit the existing tables, so no
   migration is needed; the loader waits on access to the DB2 project.
 - Tier 3, a real browser for pages built by scripts.
-- Reading a page's own `<meta name="robots">` tags. Only robots.txt is obeyed today.
 - No real site has been fetched and no model money spent: the find rate is unknown.

@@ -91,9 +91,10 @@ export function upsertDocument(state: MagellanState, row: DocumentRow): Document
     }
   }
   if (!same) { state.documents.push(row); return row; }
+  // The new row's role wins, so a superseded row found again is current only if labelled so now.
   same.fetchedAt = row.fetchedAt;
   same.url = row.url;
-  if (row.role === 'primary') same.role = 'primary';
+  same.role = row.role;
   return same;
 }
 

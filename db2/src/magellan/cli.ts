@@ -8,15 +8,14 @@
 // is dropped silently). ANTHROPIC_API_KEY is read from the environment and used only by the
 // wrapper's transport. Prices come from the provider's price list and are passed in.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { createFetcher, nodeHttpGet, userAgent } from './fetcher.ts';
 import { MAGELLAN_PROMPT_VERSION } from './prompt.ts';
 import { runMagellan } from './run.ts';
-import { loadState, reviewList, saveState, type InstitutionInput } from './store.ts';
+import { loadState, reviewList, type InstitutionInput } from './store.ts';
 
 // James approved these for DB2 on 2026-11-29. Raising either needs his yes (docs/model-wrapper.md).
 const CAP_USD = 400;
@@ -54,11 +53,5 @@ const fetcher = createFetcher({
 });
 const state = loadState(values.out);
 const report = await runMagellan({ fetcher, client, model: values.model, runId, outDir: values.out, state, now: () => new Date() },
-  list, (line) => console.error(line));
-
-saveState(values.out, state);
-writeFileSync(join(values.out, 'review-list.json'), JSON.stringify(reviewList(state), null, 1));
-mkdirSync(join(values.out, 'runs'), { recursive: true });
-writeFileSync(join(values.out, 'runs', `${runId.replace(/[:.]/g, '-')}.json`),
-  JSON.stringify({ ...report, prompt: MAGELLAN_PROMPT_VERSION, model: values.model, spentUsd: ledger.total(), fetches: fetcher.log }, null, 1));
+  list, (line) => console.error(line), () => ({ prompt: MAGELLAN_PROMPT_VERSION, model: values.model, spentUsd: ledger.total() }));
 console.error(`${report.institutions.length} institutions; review list ${reviewList(state).length}; ledger total $${ledger.total().toFixed(4)}`);

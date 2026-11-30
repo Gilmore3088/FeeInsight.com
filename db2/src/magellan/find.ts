@@ -4,9 +4,10 @@
 // hash, address, type and labels. A turn budget and a fetch budget bound each institution, and
 // every model call goes through the one capped wrapper.
 
+import { gunzipSync } from 'node:zlib';
 import type { Message, ModelClient } from '../model/wrapper.ts';
-import type { Fetcher, FetchResult } from './fetcher.ts';
-import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, pageGlimpse, sitemapUrls } from './links.ts';
+import { MAX_BYTES, PRODUCT_TOKEN, type Fetcher, type FetchResult } from './fetcher.ts';
+import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, sitemapUrls } from './links.ts';
 import { candidateLines, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
 import { CONTENT_KINDS, currentDocuments, saveFile, sha256, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
@@ -61,8 +62,10 @@ class Session {
   stored: DocumentRow[] = [];
   depthOf = new Map<DocumentRow, number>();
   report: InstitutionReport;
-  refusal: string | null = null;
-  disallowed = 0;          // addresses the model chose that robots.txt forbids
+  refusal: string | null = null;   // the institution's own site refused: blocked for automation
+  ownBusy: string | null = null;   // the institution's own site is down or busy: try next run
+  disallowed = 0;                  // addresses the model chose that robots.txt forbids
+  ownHosts: Set<string>;
 
   ctx: MagellanContext;
   inst: InstitutionInput;
@@ -71,19 +74,40 @@ class Session {
   constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string) {
     this.ctx = ctx;
     this.inst = inst;
+    this.ownHosts = new Set([siteOf(inst.homeUrl)]);
     this.report = { id: inst.id, visit, status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
   }
 
-  /** Every request goes through here, so the budget and refusals are counted in one place. */
-  async get(url: string): Promise<FetchResult> {
-    if (this.refusal) return { kind: 'refused', url, reason: this.refusal };
-    if (this.report.fetches >= MAX_FETCHES) return { kind: 'failed', url, reason: `fetch budget of ${MAX_FETCHES} used` };
+  /** The institution's own site: the home page's host and where the home page landed, without "www.". */
+  isOwn(host: string): boolean {
+    const h = siteOf(`https://${host}`);
+    return [...this.ownHosts].some((o) => h === o || h.endsWith(`.${o}`) || o.endsWith(`.${h}`));
+  }
+
+  /** Every request goes through here, so the budget and refusals are counted in one place. A
+   * refusal or outage of the institution's own site stops the work on it; one of another host
+   * (a document host, say) only skips that source. Any refusal on the way to the home page is
+   * the institution's own. */
+  async get(url: string, home = false): Promise<FetchResult> {
+    if (this.refusal) return { kind: 'refused', url, host: '', reason: this.refusal };
+    if (this.report.fetches >= MAX_FETCHES) {
+      this.report.problems.push(`not fetched: ${url}: fetch budget of ${MAX_FETCHES} used`);
+      return { kind: 'failed', url, reason: `fetch budget of ${MAX_FETCHES} used` };
+    }
     this.report.fetches++;
     const r = await this.ctx.fetcher.get(url);
-    if (r.kind === 'refused') this.refusal = r.reason;
-    if (r.kind !== 'ok') this.report.problems.push(`${r.kind}: ${r.url}: ${r.reason}`);
+    if (r.kind === 'ok' && home) this.ownHosts.add(siteOf(r.url));
+    const own = (r.kind === 'refused' || r.kind === 'busy') && (home || this.isOwn(r.host));
+    if (r.kind === 'refused' && own) this.refusal = `host ${r.host}: ${r.reason}`;
+    if (r.kind === 'busy' && own) this.ownBusy = `host ${r.host}: ${r.reason}`;
+    if (r.kind !== 'ok') {
+      const other = (r.kind === 'refused' || r.kind === 'busy') && !own ? ' (another site; this source skipped)' : '';
+      this.report.problems.push(`${r.kind}: ${r.url}: ${r.reason}${other}`);
+    }
     return r;
   }
+
+  stopped(): boolean { return Boolean(this.refusal || this.ownBusy); }
 
   addCandidate(url: string, text: string, foundOn: string, path: string[], depth: number) {
     const score = feeScore({ url, text });
@@ -103,10 +127,18 @@ class Session {
 
   async readSitemaps(origin: string) {
     const queue = [...new Set([...(await this.ctx.fetcher.sitemapsOf(origin)), `${origin}/sitemap.xml`])];
-    for (let i = 0; i < queue.length && i < MAX_SITEMAPS && !this.refusal; i++) {
+    for (let i = 0; i < queue.length && i < MAX_SITEMAPS && !this.stopped(); i++) {
       const r = await this.get(queue[i]);
       if (r.kind !== 'ok') continue;
-      const urls = sitemapUrls(r.body.toString('utf8'));
+      let xml: string;
+      try {
+        const zipped = r.body[0] === 0x1f && r.body[1] === 0x8b;
+        xml = (zipped ? gunzipSync(r.body, { maxOutputLength: MAX_BYTES }) : r.body).toString('utf8');
+      } catch (err) {
+        this.report.problems.push(`failed: ${r.url}: a zipped site map that could not be opened (${(err as Error).message})`);
+        continue;
+      }
+      const urls = sitemapUrls(xml);
       if (isSitemapIndex(urls)) {
         queue.push(...urls.sort((a, b) => feeScore({ url: b, text: '' }) - feeScore({ url: a, text: '' })));
         continue;
@@ -142,6 +174,14 @@ class Session {
       const r = await this.get(c.url);
       if (r.kind === 'disallowed') this.disallowed++;
       if (r.kind !== 'ok') { out.push(`[${c.n}] not stored: ${r.reason}`); continue; }
+      const noindex = noindexReason(r.headers, r.body, PRODUCT_TOKEN, /html/.test(r.contentType));
+      if (noindex) {
+        this.report.problems.push(`noindex: ${r.url}: ${noindex}; not stored`);
+        out.push(`[${c.n}] not stored: ${noindex}`);
+        continue;
+      }
+      const twin = this.stored.find((x) => x.contentSha256 === sha256(r.body));
+      if (twin) { out.push(`[${c.n}] not stored again: the same file as ${twin.url}`); continue; }
       const row = this.saveRow(c, r, d);
       out.push(`[${c.n}] stored as ${row.format}, ${row.contentKind}, ${row.role}, ${r.body.length} bytes` +
         (/html/.test(row.mimeType) ? `\n${pageGlimpse(r.body.toString('utf8'), 600)}` : ''));
@@ -186,12 +226,12 @@ class Session {
 /** Find, fetch and store one institution's fee sources. Updates `ctx.state` and returns a report. */
 export async function findSources(ctx: MagellanContext, inst: InstitutionInput, visit = 'find'): Promise<InstitutionReport> {
   const s = new Session(ctx, inst, visit);
-  const home = await s.get(inst.homeUrl);
+  const home = await s.get(inst.homeUrl, true);
   if (home.kind === 'ok') {
     const html = /html/.test(home.contentType) ? home.body.toString('utf8') : '';
     for (const l of extractLinks(html, home.url)) s.addCandidate(l.url, l.text, 'home page', ['home page'], 1);
     await s.readSitemaps(new URL(home.url).origin);
-    if (!s.refusal) await converse(s, html);
+    if (!s.stopped()) await converse(s, html);
   }
   return finish(s, home);
 }
@@ -206,6 +246,7 @@ async function converse(s: Session, homeHtml: string) {
     let answer = !reply ? 'That was not one JSON object with "action" set to "open", "store" or "done". Reply with one JSON object only.'
       : reply.action === 'open' ? await s.open(reply.n) : await s.store(reply.docs);
     if (s.refusal) { s.report.note = `stopped on turn ${turn}: the site refused automated visitors`; return; }
+    if (s.ownBusy) { s.report.note = `stopped on turn ${turn}: the site is down or busy`; return; }
     const more = s.nextCandidates();
     if (more.length) answer += `\n\nMore links (${more.length}):\n${candidateLines(more)}`;
     answer += `\n\nFetches left: ${MAX_FETCHES - s.report.fetches}. Turns left: ${MAX_TURNS - turn}.`;
@@ -230,6 +271,9 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
     report.status = home.kind === 'disallowed' ? 'blocked_for_automation' : 'not_searched';
     why = home.kind === 'disallowed' ? 'robots.txt disallows the home page; a person can supply the source'
       : `the home page could not be fetched (${home.reason}); tried again next run`;
+  } else if (s.ownBusy && !primary) {
+    report.status = 'not_searched';
+    why = `the site went down or busy during the search (${s.ownBusy}); searched again next run`;
   } else if (primary) {
     report.status = 'found';
     tier = s.depthOf.get(primary) === 1 ? 1 : 2;
@@ -254,19 +298,24 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
 }
 
 /** Re-fetch each stored source older than 90 days. Same bytes: the fetch date moves on. New bytes:
- * a new row with the labels carried over, the old one superseded. A source that is gone sends
- * the institution back to a full find. No model call unless that happens. */
+ * a new row with the labels carried over, the old one superseded. Only a source the site says is
+ * gone (404, 410) is superseded and sends the institution back to a full find. A refusal by the
+ * institution's own site blocks it; anything else (busy, forbidden, out of budget, another site's
+ * refusal) leaves the row as it is, with a note, to be tried next run. No model call unless a
+ * full find follows. */
 export async function refreshSources(ctx: MagellanContext, inst: InstitutionInput): Promise<InstitutionReport> {
   const s = new Session(ctx, inst, 'refresh');
   const docs = currentDocuments(ctx.state, inst.id).filter((d) => d.fetchedVia === 'plain');
+  let refreshed = 0;
   for (const d of docs) {
     const r = await s.get(d.url);
-    if (r.kind === 'refused') return finish(s, r);
-    if (r.kind !== 'ok') {
+    if (s.refusal) return finish(s, r);
+    if (r.kind === 'gone') {
       d.role = 'superseded';
-      d.notes = [d.notes, `could not be fetched again at ${ctx.now().toISOString()}: ${r.reason}`].filter(Boolean).join('; ');
+      d.notes = [d.notes, `gone at ${ctx.now().toISOString()}: ${r.reason}`].filter(Boolean).join('; ');
       return findSources(ctx, inst, `refresh, then find (${d.url}: ${r.reason})`);
     }
+    if (r.kind !== 'ok') continue; // listed in report.problems; the row is left unchanged
     const hash = sha256(r.body), now = ctx.now().toISOString();
     const changed = hash !== d.contentSha256;
     const format = changed ? formatOf(r.body, r.contentType) : d.format;
@@ -281,11 +330,18 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       labelledBy: changed ? `magellan ${ctx.runId} (labels carried from the version fetched ${d.fetchedAt})` : d.labelledBy,
       notes: changed ? null : d.notes,
     });
+    refreshed++;
     s.report.stored.push({ url: row.url, contentKind: row.contentKind, role: row.role, format: row.format });
   }
   const known = ctx.state.institutions[String(inst.id)];
   known.sourceCheckedAt = ctx.now().toISOString();
   s.report.status = known.sourceStatus;
-  s.report.note = `re-fetched ${docs.length} sources`;
+  s.report.note = `re-fetched ${refreshed} of ${docs.length} sources` +
+    (refreshed < docs.length ? '; the rest are left as they were and tried again next run' : '');
   return s.report;
+}
+
+/** A host without a leading "www.", so the home page and its own subdomains count as one site. */
+function siteOf(url: string): string {
+  try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return url; }
 }

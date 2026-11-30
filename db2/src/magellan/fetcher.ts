@@ -1,24 +1,27 @@
 // Magellan's fetcher: plain code, no model. Every request it makes is a GET of a public address,
 // with an honest User-Agent, no cookies, no forms and no sign-in. Before any page of a host it
 // reads that host's robots.txt and obeys it. Requests to one host are spaced out. A site that
-// says no (401, 403, 429 or a bot challenge) is a refusal: the fetcher stops there and the host
-// is never asked again in this run. Every request is logged, so nothing is dropped silently.
+// says no (401, 403, 429 or a bot challenge) is a refusal: the host is never asked again in this
+// run. A host that is down or busy (5xx, no answer) is left alone for the rest of the run.
+// Every request is logged, so nothing is dropped silently.
 
 import { ALLOW_ALL, parseRobots, type Robots } from './robots.ts';
 
-export interface HttpResponse { status: number; headers: Record<string, string>; body: Buffer }
+export interface HttpResponse { status: number; headers: Record<string, string>; body: Buffer; tooLarge?: boolean }
 /** One GET, no redirects followed. Tests pass a fake; the CLI passes `nodeHttpGet`. */
 export type HttpGet = (url: string, headers: Record<string, string>) => Promise<HttpResponse>;
 
 export type FetchResult =
-  | { kind: 'ok'; url: string; status: number; contentType: string; body: Buffer }
-  | { kind: 'refused'; url: string; reason: string }      // the site said no to automated visitors
-  | { kind: 'disallowed'; url: string; reason: string }   // robots.txt says not to fetch this address
-  | { kind: 'failed'; url: string; reason: string };      // gone, broken or unreachable
+  | { kind: 'ok'; url: string; status: number; contentType: string; headers: Record<string, string>; body: Buffer }
+  | { kind: 'refused'; url: string; host: string; reason: string } // the site said no to automated visitors
+  | { kind: 'busy'; url: string; host: string; reason: string }    // down or busy; left alone for this run
+  | { kind: 'disallowed'; url: string; reason: string }            // robots.txt says not to fetch this address
+  | { kind: 'gone'; url: string; reason: string }                  // 404 or 410
+  | { kind: 'failed'; url: string; reason: string };               // anything else
 
 export interface FetchLogEntry { time: string; url: string; status: number | null; outcome: string }
 
-type RobotsAnswer = { robots: Robots } | { refused: string } | { unreachable: true };
+type RobotsAnswer = { robots: Robots } | { refused: string } | { unreachable: string };
 
 export const PRODUCT_TOKEN = 'FeeInsightDB2-Magellan';
 export const MIN_GAP_MS = 2000;          // at least this long between two requests to one host
@@ -26,8 +29,11 @@ export const MAX_CRAWL_DELAY_SEC = 60;   // a longer robots Crawl-delay is a ref
 export const MAX_REDIRECTS = 5;
 export const MAX_BYTES = 25 * 1024 * 1024;
 const REFUSAL_STATUSES = new Set([401, 403, 429]);
-// Generic signs of a bot check or challenge page. Never site-specific.
-const CHALLENGE = /captcha|are you a (human|robot)|verify you are human|access denied|request unsuccessful|enable javascript and cookies to continue|bot detection|unusual traffic/i;
+// Generic signs of a bot check. Never site-specific. Strong ones are a refusal on any short page;
+// weak ones only on a page that did not answer 200, since an ordinary page may use the words.
+const STRONG_CHALLENGE = /captcha|are you a (human|robot)|verify (that )?you are (a )?human|enable javascript and cookies to continue/i;
+const WEAK_CHALLENGE = /access denied|request unsuccessful|bot detection|unusual traffic/i;
+const SHORT_PAGE = 20_000;
 
 export function userAgent(contact: string): string {
   if (!contact.trim()) throw new Error('the User-Agent needs a contact (an email or web address for the operator)');
@@ -38,12 +44,13 @@ export function userAgent(contact: string): string {
 export function refusalReason(res: HttpResponse): string | null {
   if (REFUSAL_STATUSES.has(res.status)) return `the site answered ${res.status}`;
   if (res.headers['cf-mitigated'] || res.headers['x-amzn-waf-action']) return 'the site answered with a bot challenge';
-  const type = res.headers['content-type'] ?? '';
-  if ((res.status === 503 || /html/i.test(type)) && res.body.length < 20_000 && CHALLENGE.test(res.body.toString('latin1'))) {
-    return 'the site answered with a bot check page';
-  }
+  if (!/html/i.test(res.headers['content-type'] ?? '') || res.body.length >= SHORT_PAGE) return null;
+  const text = res.body.toString('latin1');
+  if (STRONG_CHALLENGE.test(text) || (res.status !== 200 && WEAK_CHALLENGE.test(text))) return 'the site answered with a bot check page';
   return null;
 }
+
+const busyStatus = (status: number) => status >= 500;
 
 export interface FetcherOptions {
   http: HttpGet;
@@ -56,49 +63,70 @@ export function createFetcher(opts: FetcherOptions) {
   const robotsByOrigin = new Map<string, Promise<RobotsAnswer>>();
   const nextSlot = new Map<string, number>();
   const refusedHosts = new Map<string, string>();
+  const busyHosts = new Map<string, string>();
   const log: FetchLogEntry[] = [];
   const headers = { 'user-agent': opts.userAgent, accept: '*/*' };
+  const stamp = () => new Date(opts.now()).toISOString();
 
   /** Waits for this host's turn. Turns are handed out in order, so parallel callers queue up. */
-  async function turn(host: string, gapMs: number) {
+  async function turn(host: string, gapMs: number): Promise<number> {
     const at = Math.max(opts.now(), nextSlot.get(host) ?? 0);
     nextSlot.set(host, at + gapMs);
     const wait = at - opts.now();
     if (wait > 0) await opts.sleep(wait);
+    return at;
   }
 
-  async function raw(url: string, gapMs: number): Promise<HttpResponse | null> {
-    await turn(new URL(url).host, gapMs);
+  async function raw(url: string, gapMs: number): Promise<{ res: HttpResponse | null; at: number; error?: string }> {
+    const at = await turn(new URL(url).host, gapMs);
     try {
       const res = await opts.http(url, headers);
-      log.push({ time: new Date(opts.now()).toISOString(), url, status: res.status, outcome: 'answered' });
-      return res;
+      log.push({ time: stamp(), url, status: res.status, outcome: res.tooLarge ? 'answered; too large, not kept' : 'answered' });
+      return { res, at };
     } catch (err) {
-      log.push({ time: new Date(opts.now()).toISOString(), url, status: null, outcome: `no answer: ${(err as Error).message}` });
-      return null;
+      const error = (err as Error).message;
+      log.push({ time: stamp(), url, status: null, outcome: `no answer: ${error}` });
+      return { res: null, at, error };
     }
   }
 
-  /** robots.txt for one origin, read once per run. 4xx means none (allow all), except a refusal;
-   * no answer or 5xx means the host cannot be checked, so nothing on it is fetched. */
+  /** robots.txt for one origin, read once per run. Redirects are followed (each hop checked for a
+   * refusal) and the file they end at is used. A 4xx on the first request means there is none
+   * (allow all); anything else that does not end in a readable file means the host is unreachable
+   * and nothing on it is fetched in this run. */
   function robotsFor(origin: string): Promise<RobotsAnswer> {
     let p = robotsByOrigin.get(origin);
-    if (!p) {
-      p = (async () => {
-        const res = await raw(`${origin}/robots.txt`, MIN_GAP_MS);
-        if (!res || res.status >= 500) return { unreachable: true };
-        const refused = refusalReason(res);
-        if (refused) return { refused: `robots.txt: ${refused}` };
-        if (res.status >= 300) return { robots: ALLOW_ALL }; // none there (4xx), or moved and not followed
-        const robots = parseRobots(res.body.toString('utf8'), PRODUCT_TOKEN);
-        if ((robots.crawlDelaySec ?? 0) > MAX_CRAWL_DELAY_SEC) {
-          return { refused: `robots.txt asks for ${robots.crawlDelaySec} s between requests` };
-        }
-        return { robots };
-      })();
-      robotsByOrigin.set(origin, p);
-    }
+    if (!p) { p = readRobots(origin); robotsByOrigin.set(origin, p); }
     return p;
+  }
+
+  async function readRobots(origin: string): Promise<RobotsAnswer> {
+    let url = `${origin}/robots.txt`;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const host = new URL(url).host;
+      const { res, at, error } = await raw(url, MIN_GAP_MS);
+      if (!res) return { unreachable: `robots.txt: no answer (${error})` };
+      const refused = refusalReason(res);
+      if (refused) return { refused: `robots.txt at ${host}: ${refused}` };
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.location;
+        if (!loc) return { unreachable: `robots.txt: redirect ${res.status} with no address` };
+        try { url = new URL(loc, url).href; } catch { return { unreachable: 'robots.txt: redirect to a bad address' }; }
+        continue;
+      }
+      if (res.status === 200 && !res.tooLarge) {
+        const robots = parseRobots(res.body.toString('utf8'), PRODUCT_TOKEN);
+        const delay = robots.crawlDelaySec ?? 0;
+        if (delay > MAX_CRAWL_DELAY_SEC) return { refused: `robots.txt asks for ${delay} s between requests` };
+        // The Crawl-delay counts from the robots.txt request, so the first page waits for it too.
+        const pageHost = new URL(origin).host;
+        nextSlot.set(pageHost, Math.max(nextSlot.get(pageHost) ?? 0, at + delay * 1000));
+        return { robots };
+      }
+      if (hop === 0 && res.status >= 400 && res.status < 500) return { robots: ALLOW_ALL };
+      return { unreachable: `robots.txt: the site answered ${res.status}${hop ? ' after a redirect' : ''}` };
+    }
+    return { unreachable: `robots.txt: more than ${MAX_REDIRECTS} redirects` };
   }
 
   async function get(start: string): Promise<FetchResult> {
@@ -108,28 +136,32 @@ export function createFetcher(opts: FetcherOptions) {
       try { u = new URL(url); } catch { return { kind: 'failed', url, reason: 'not a web address' }; }
       if (u.protocol !== 'http:' && u.protocol !== 'https:') return { kind: 'failed', url, reason: 'not a web address' };
       if (u.username || u.password) return { kind: 'failed', url, reason: 'the address carries a sign-in; not fetched' };
-      const refusedBefore = refusedHosts.get(u.host);
-      if (refusedBefore) return { kind: 'refused', url, reason: `${refusedBefore} (earlier in this run)` };
+      const host = u.host;
+      const before = refusedHosts.get(host);
+      if (before) return { kind: 'refused', url, host, reason: `${before} (earlier in this run)` };
+      const busy = busyHosts.get(host);
+      if (busy) return { kind: 'busy', url, host, reason: `${busy} (earlier in this run)` };
       const answer = await robotsFor(u.origin);
-      if ('refused' in answer) { refusedHosts.set(u.host, answer.refused); return { kind: 'refused', url, reason: answer.refused }; }
-      if ('unreachable' in answer) return { kind: 'failed', url, reason: 'robots.txt could not be read; the host is not fetched' };
-      const { robots } = answer;
-      if (!robots.allows(u.pathname + u.search)) return { kind: 'disallowed', url, reason: 'robots.txt disallows this address' };
-      const gap = Math.max(MIN_GAP_MS, (robots.crawlDelaySec ?? 0) * 1000);
-      const res = await raw(url, gap);
-      if (!res) return { kind: 'failed', url, reason: 'no answer' };
+      if ('refused' in answer) { refusedHosts.set(host, answer.refused); return { kind: 'refused', url, host, reason: answer.refused }; }
+      if ('unreachable' in answer) { busyHosts.set(host, answer.unreachable); return { kind: 'busy', url, host, reason: answer.unreachable }; }
+      if (!answer.robots.allows(u.pathname + u.search)) return { kind: 'disallowed', url, reason: 'robots.txt disallows this address' };
+      const gap = Math.max(MIN_GAP_MS, (answer.robots.crawlDelaySec ?? 0) * 1000);
+      const { res, error } = await raw(url, gap);
+      if (!res) { busyHosts.set(host, `no answer (${error})`); return { kind: 'busy', url, host, reason: `no answer (${error})` }; }
       const refused = refusalReason(res);
-      if (refused) { refusedHosts.set(u.host, refused); return { kind: 'refused', url, reason: refused }; }
+      if (refused) { refusedHosts.set(host, refused); return { kind: 'refused', url, host, reason: refused }; }
+      if (busyStatus(res.status)) { busyHosts.set(host, `the site answered ${res.status}`); return { kind: 'busy', url, host, reason: `the site answered ${res.status}` }; }
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.location;
         if (!loc) return { kind: 'failed', url, reason: `redirect ${res.status} with no address` };
         url = new URL(loc, url).href;
         continue;
       }
+      if (res.status === 404 || res.status === 410) return { kind: 'gone', url, reason: `the site answered ${res.status}` };
       if (res.status !== 200) return { kind: 'failed', url, reason: `the site answered ${res.status}` };
-      if (res.body.length > MAX_BYTES) return { kind: 'failed', url, reason: `larger than ${MAX_BYTES} bytes` };
+      if (res.tooLarge || res.body.length > MAX_BYTES) return { kind: 'failed', url, reason: `larger than ${MAX_BYTES} bytes` };
       const contentType = (res.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
-      return { kind: 'ok', url, status: res.status, contentType, body: res.body };
+      return { kind: 'ok', url, status: res.status, contentType, headers: res.headers, body: res.body };
     }
     return { kind: 'failed', url, reason: `more than ${MAX_REDIRECTS} redirects` };
   }
@@ -140,20 +172,27 @@ export function createFetcher(opts: FetcherOptions) {
     return 'robots' in r ? r.robots.sitemaps : [];
   }
 
-  return { get, sitemapsOf, log, refusedHosts };
+  return { get, sitemapsOf, log, refusedHosts, busyHosts };
 }
 
 export type Fetcher = ReturnType<typeof createFetcher>;
 
-/** The real HTTP layer: Node's fetch, no redirects followed, no cookies, a time limit. */
+/** The real HTTP layer: Node's fetch, no redirects followed, no cookies, a time limit, and the
+ * size limit enforced while reading, so a file with no length cannot fill memory. */
 export function nodeHttpGet(timeoutMs = 30_000): HttpGet {
   return async (url, headers) => {
     const res = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
-    const length = Number(res.headers.get('content-length'));
-    if (Number.isFinite(length) && length > MAX_BYTES) {
-      await res.body?.cancel();
-      return { status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.alloc(MAX_BYTES + 1) };
+    const out = { status: res.status, headers: Object.fromEntries(res.headers) };
+    const chunks: Buffer[] = [];
+    let size = 0;
+    if (res.body) {
+      for await (const chunk of res.body) {
+        size += chunk.length;
+        // Leaving the loop cancels the stream, so the rest is never downloaded.
+        if (size > MAX_BYTES) return { ...out, body: Buffer.alloc(0), tooLarge: true };
+        chunks.push(Buffer.from(chunk));
+      }
     }
-    return { status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) };
+    return { ...out, body: Buffer.concat(chunks) };
   };
 }

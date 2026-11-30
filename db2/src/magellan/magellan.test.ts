@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { createFetcher, userAgent } from './fetcher.ts';
-import { findSources, MAX_TURNS, parseReply, refreshSources, type MagellanContext } from './find.ts';
-import { runMagellan } from './run.ts';
-import { loadState, reviewList, sha256, visitFor, type MagellanState } from './store.ts';
+import { findSources, MAX_FETCHES, MAX_TURNS, parseReply, refreshSources, type MagellanContext } from './find.ts';
+import { runFileOf, runMagellan } from './run.ts';
+import { loadState, reviewList, sha256, upsertDocument, visitFor, type MagellanState } from './store.ts';
 import { fakeModel, fakeWeb, PDF_WITH_TEXT, type Page } from './fakes.test.ts';
 
 const SITE = 'https://bank.test';
@@ -233,4 +234,121 @@ test('the spend cap stops the run; institutions not reached are listed, not drop
   assert.match((r.institutions[0] as { note: string }).note, /not finished: SpendCapError/);
   assert.match((r.institutions[1] as { note: string }).note, /not reached/);
   assert.equal(ctx.state.institutions['11'], undefined, 'an unfinished institution keeps no status, so the next run finds it');
+});
+
+// ---------- refusals, outages and budgets (review of #3046) ----------
+
+test('a model-chosen address robots.txt forbids, with nothing else stored: blocked, on the review list', async () => {
+  const { ctx } = setup({ [`${SITE}/robots.txt`]: 'User-agent: *\nDisallow: /docs/', [`${SITE}/`]: HOME },
+    [store({ n: 3, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: 'blocked' }]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.match(ctx.state.institutions['11'].sourceNotes!, /robots\.txt disallows 1/);
+});
+
+test('another site refusing mid-redirect skips that source only; the institution is not blocked', async () => {
+  const home = '<a href="/fee-schedule">Fee Schedule</a><a href="/checking">Checking accounts</a>';
+  const { ctx } = setup({
+    [`${SITE}/`]: home, [`${SITE}/fee-schedule`]: { status: 302, headers: { location: 'https://docs-host.test/f.pdf' } },
+    'https://docs-host.test/f.pdf': { status: 403 }, [`${SITE}/checking`]: '<p>Monthly fee $10</p>',
+  }, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'product_page', role: 'supporting' }),
+    { action: 'done', note: 'partial' }]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'assembled');
+  assert.ok(r.problems.some((p) => /refused: .*docs-host\.test.*another site/.test(p)));
+});
+
+test('the own site refusing names the host in the notes', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: { status: 403 } }, []);
+  await findSources(ctx, INST);
+  assert.match(ctx.state.institutions['11'].sourceNotes!, /host bank\.test: the site answered 403/);
+});
+
+test('a host refused for one institution is not asked again for another in the same run', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 429 } }, [{ action: 'done' }]);
+  await runMagellan(ctx, [INST, { id: 12, name: 'Same Host Branch', homeUrl: `${SITE}/branch` }]);
+  assert.equal(web.paths().filter((p) => p.startsWith(`${SITE}/branch`)).length, 0);
+  assert.equal(ctx.state.institutions['12'].sourceStatus, 'blocked_for_automation');
+});
+
+test('the own site going down mid-search: not_searched, tried next run, and the search stops', async () => {
+  const { ctx, model } = setup({ [`${SITE}/`]: HOME, [`${SITE}/disclosures`]: { status: 503 } },
+    [{ action: 'open', n: [2] }, { action: 'done', note: 'x' }]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'not_searched');
+  assert.equal(model.requests.length, 1);
+  assert.equal(visitFor(ctx.state, 11, T0), 'find');
+});
+
+test('refresh: a refusal by the own site blocks the institution', async () => {
+  const { ctx } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: { status: 403 } }, [], storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE));
+  const r = await refreshSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.equal(ctx.state.documents[0].role, 'primary', 'the stored row is kept as it was');
+});
+
+test('refresh: a busy site leaves the rows unchanged and starts no find', async () => {
+  const before = storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE);
+  const { ctx, model } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: { status: 500 } }, [{ action: 'done' }], before);
+  const r = await refreshSources(ctx, INST);
+  assert.equal(r.visit, 'refresh');
+  assert.equal(ctx.state.documents.length, 1);
+  assert.equal(ctx.state.documents[0].role, 'primary');
+  assert.equal(ctx.state.documents[0].fetchedAt, new Date(T0.getTime() - 100 * DAY).toISOString());
+  assert.equal(model.requests.length, 0);
+  assert.equal(visitFor(ctx.state, 11, T0), 'refresh', 'still stale, so tried next run');
+});
+
+test('refresh: running out of fetch budget supersedes nothing and starts no find', async () => {
+  const state = storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE);
+  const pages: Record<string, Page> = { [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE };
+  for (let i = 0; i < MAX_FETCHES + 2; i++) {
+    const url = `${SITE}/p${i}`;
+    pages[url] = `<p>page ${i}</p>`;
+    state.documents.push({ ...state.documents[0], url, role: 'supporting', contentKind: 'product_page', contentSha256: sha256(Buffer.from(pages[url] as string)) });
+  }
+  const { ctx, model } = setup(pages, [{ action: 'done' }], state);
+  const r = await refreshSources(ctx, INST);
+  assert.equal(r.visit, 'refresh');
+  assert.equal(model.requests.length, 0);
+  assert.ok(r.problems.some((p) => /fetch budget/.test(p)));
+  assert.ok(ctx.state.documents.every((d) => d.role !== 'superseded'));
+  assert.ok(ctx.state.documents.some((d) => d.fetchedAt !== T0.toISOString()), 'the sources past the budget keep their old date');
+});
+
+test('a superseded file found again takes the role it is given now', () => {
+  const state = storedState(T0, SCHEDULE);
+  state.documents[0].role = 'superseded';
+  upsertDocument(state, { ...state.documents[0], role: 'supporting', fetchedAt: T0.toISOString() });
+  assert.equal(state.documents.length, 1);
+  assert.equal(state.documents[0].role, 'supporting');
+});
+
+test('a page that says noindex is not stored, and the same file is not stored twice', async () => {
+  const home = '<a href="/fees">Fees</a><a href="/fee-schedule.pdf">Fee Schedule</a><a href="/fees.pdf">Fees PDF</a>';
+  const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/fees`]: '<meta name="robots" content="noindex"><p>Fees $5</p>',
+    [`${SITE}/fee-schedule.pdf`]: SCHEDULE, [`${SITE}/fees.pdf`]: SCHEDULE }, [
+    store({ n: 1, contentKind: 'faq_page', role: 'supporting' }, { n: 2, contentKind: 'consumer_fee_schedule', role: 'primary' },
+      { n: 3, contentKind: 'consumer_fee_schedule', role: 'supporting' }), { action: 'done', note: '' }]);
+  const r = await findSources(ctx, INST);
+  assert.equal(ctx.state.documents.length, 1);
+  assert.equal(ctx.state.documents[0].role, 'primary');
+  assert.ok(r.problems.some((p) => /noindex/.test(p)));
+});
+
+test('a zipped site map is opened', async () => {
+  const xml = `<urlset><url><loc>${SITE}/forms/fee-schedule.pdf</loc></url></urlset>`;
+  const { ctx, model } = setup({ [`${SITE}/robots.txt`]: `Sitemap: ${SITE}/sm.xml.gz`, [`${SITE}/sm.xml.gz`]: { body: gzipSync(xml), type: 'application/gzip' },
+    [`${SITE}/`]: '<p>hi</p>' }, [{ action: 'done', note: '' }]);
+  await findSources(ctx, INST);
+  assert.match(model.requests[0].messages[0].content, /forms\/fee-schedule\.pdf \| found on site map/);
+});
+
+test('the run file and review list are written after each institution, with the state', async () => {
+  const { ctx, outDir } = setup({ [`${SITE}/`]: { status: 403 } }, []);
+  await runMagellan(ctx, [INST]);
+  const run = JSON.parse(readFileSync(runFileOf(outDir, ctx.runId), 'utf8'));
+  assert.equal(run.institutions[0].status, 'blocked_for_automation');
+  assert.ok(run.fetches.length >= 2);
+  assert.equal(JSON.parse(readFileSync(join(outDir, 'review-list.json'), 'utf8'))[0].id, 11);
 });

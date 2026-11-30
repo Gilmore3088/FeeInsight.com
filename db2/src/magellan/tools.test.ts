@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRobots } from './robots.ts';
-import { createFetcher, MIN_GAP_MS, PRODUCT_TOKEN, refusalReason, userAgent } from './fetcher.ts';
-import { extractLinks, feeScore, formatOf, isSitemapIndex, sitemapUrls } from './links.ts';
-import { fakeWeb, PDF_WITH_TEXT } from './fakes.test.ts';
+import { createFetcher, MIN_GAP_MS, nodeHttpGet, PRODUCT_TOKEN, refusalReason, userAgent } from './fetcher.ts';
+import { extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, sitemapUrls } from './links.ts';
+import { fakeWeb, PDF_WITH_TEXT, type Page } from './fakes.test.ts';
 
 const SITE = 'https://example.test';
 const UA = userAgent('ops@example.test');
@@ -75,10 +75,107 @@ test('a bot check page or a refusing robots.txt is a refusal too', async () => {
 
 test('robots.txt that cannot be read (5xx) means nothing on the host is fetched; a 404 means no rules', async () => {
   const down = fakeWeb({ [`${SITE}/robots.txt`]: { status: 500 }, [`${SITE}/`]: 'home' });
-  assert.equal((await fetcherFor(down).get(`${SITE}/`)).kind, 'failed');
+  assert.equal((await fetcherFor(down).get(`${SITE}/`)).kind, 'busy');
   assert.deepEqual(down.paths(), [`${SITE}/robots.txt`]);
   const none = fakeWeb({ [`${SITE}/`]: 'home' });
   assert.equal((await fetcherFor(none).get(`${SITE}/`)).kind, 'ok');
+});
+
+test('robots: lines split on CR alone too, and a group must name our token exactly', () => {
+  assert.equal(parseRobots('User-agent: *\rDisallow: /x', PRODUCT_TOKEN).allows('/x'), false);
+  assert.equal(parseRobots('User-agent: a\nDisallow: /', PRODUCT_TOKEN).allows('/fees'), true, '"a" is not our token');
+  assert.equal(parseRobots('User-agent: magellan\nDisallow: /', PRODUCT_TOKEN).allows('/fees'), true, 'part of the token is not the token');
+  assert.equal(parseRobots('User-agent: FEEINSIGHTDB2-MAGELLAN/2\nDisallow: /', PRODUCT_TOKEN).allows('/fees'), false);
+});
+
+test('robots.txt redirects are followed: same host, and to another host whose file says Disallow: /', async () => {
+  const same = fakeWeb({
+    [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/real-robots.txt' } },
+    [`${SITE}/real-robots.txt`]: 'User-agent: *\nDisallow: /fees', [`${SITE}/fees`]: 'fees', [`${SITE}/ok`]: 'ok',
+  });
+  const f = fetcherFor(same);
+  assert.equal((await f.get(`${SITE}/fees`)).kind, 'disallowed');
+  assert.equal((await f.get(`${SITE}/ok`)).kind, 'ok');
+  const cross = fakeWeb({
+    [`${SITE}/robots.txt`]: { status: 302, headers: { location: 'https://cdn.test/robots.txt' } },
+    'https://cdn.test/robots.txt': 'User-agent: *\nDisallow: /', [`${SITE}/`]: 'home',
+  });
+  assert.equal((await fetcherFor(cross).get(`${SITE}/`)).kind, 'disallowed');
+  assert.ok(!cross.paths().includes(`${SITE}/`));
+});
+
+test('a robots.txt redirect that does not end in a readable file means nothing on the host is fetched', async () => {
+  const web = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/gone.txt' } }, [`${SITE}/`]: 'home' });
+  const r = await fetcherFor(web).get(`${SITE}/`);
+  assert.equal(r.kind, 'busy');
+  assert.ok(!web.paths().includes(`${SITE}/`));
+  const loop = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/robots.txt' } }, [`${SITE}/`]: 'home' });
+  assert.equal((await fetcherFor(loop).get(`${SITE}/`)).kind, 'busy');
+  const refused = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: 'https://waf.test/r' } }, 'https://waf.test/r': { status: 403 } });
+  assert.equal((await fetcherFor(refused).get(`${SITE}/`)).kind, 'refused');
+});
+
+test('401, 429 and bot challenge headers are refusals', async () => {
+  const pages: Page[] = [{ status: 401 }, { status: 429 }, { headers: { 'cf-mitigated': 'challenge' } }, { status: 405, headers: { 'x-amzn-waf-action': 'captcha' } }];
+  for (const page of pages) {
+    const web = fakeWeb({ [`${SITE}/a`]: page });
+    assert.equal((await fetcherFor(web).get(`${SITE}/a`)).kind, 'refused', JSON.stringify(page));
+  }
+});
+
+test('weak block words refuse only on a page that did not answer 200', () => {
+  const page = (status: number) => ({ status, headers: { 'content-type': 'text/html' }, body: Buffer.from('<p>Access denied</p>') });
+  assert.equal(refusalReason(page(200)), null);
+  assert.match(refusalReason(page(406))!, /bot check/);
+});
+
+test('a 5xx or no answer is busy: the host is left alone for the run; a 404 or 410 is gone', async () => {
+  const web = fakeWeb({ [`${SITE}/a`]: { status: 502 }, [`${SITE}/b`]: 'b', 'https://x.test/old': { status: 410 } });
+  const f = fetcherFor(web);
+  assert.equal((await f.get(`${SITE}/a`)).kind, 'busy');
+  assert.equal((await f.get(`${SITE}/b`)).kind, 'busy');
+  assert.ok(!web.paths().includes(`${SITE}/b`));
+  assert.equal((await f.get('https://x.test/old')).kind, 'gone');
+  const silent = createFetcher({ http: async () => { throw new Error('timeout'); }, userAgent: UA, now: () => 0, sleep: async () => {} });
+  assert.equal((await silent.get(`${SITE}/`)).kind, 'busy');
+});
+
+test('the Crawl-delay holds for the first page after robots.txt too', async () => {
+  const web = fakeWeb({ [`${SITE}/robots.txt`]: 'User-agent: *\nCrawl-delay: 9', [`${SITE}/a`]: 'a' });
+  await fetcherFor(web).get(`${SITE}/a`);
+  assert.ok(web.requests[1].at - web.requests[0].at >= 9000);
+});
+
+test('a refusal on another host in the middle of a redirect names that host', async () => {
+  const web = fakeWeb({ [`${SITE}/doc`]: { status: 302, headers: { location: 'https://docs.test/f.pdf' } }, 'https://docs.test/f.pdf': { status: 403 } });
+  const r = await fetcherFor(web).get(`${SITE}/doc`);
+  assert.equal(r.kind, 'refused');
+  assert.equal(r.kind === 'refused' && r.host, 'docs.test');
+});
+
+test('the real HTTP layer stops reading at the size limit when no length is given', async () => {
+  const realFetch = globalThis.fetch;
+  let pulled = 0;
+  const big = new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(1024 * 1024)); } });
+  globalThis.fetch = (async () => new Response(big, { status: 200 })) as typeof fetch;
+  try {
+    const res = await nodeHttpGet()(`${SITE}/huge.pdf`, {});
+    assert.equal(res.tooLarge, true);
+    assert.equal(res.body.length, 0);
+    assert.ok(pulled < 40, `read ${pulled} MB`);
+  } finally { globalThis.fetch = realFetch; }
+  const web = fakeWeb({});
+  const f = createFetcher({ http: async (u) => (u.endsWith('.pdf') ? { status: 200, headers: {}, body: Buffer.alloc(0), tooLarge: true } : { status: 404, headers: {}, body: Buffer.alloc(0) }), userAgent: UA, now: web.now, sleep: web.sleep });
+  assert.equal((await f.get(`${SITE}/huge.pdf`)).kind, 'failed');
+});
+
+test('noindex in a header or a robots meta tag, for all crawlers or ours, says do not keep', () => {
+  const html = (meta: string) => Buffer.from(`<html><head>${meta}</head></html>`);
+  assert.match(noindexReason({ 'x-robots-tag': 'noindex' }, Buffer.from(''), PRODUCT_TOKEN, false)!, /X-Robots-Tag/);
+  assert.equal(noindexReason({ 'x-robots-tag': 'otherbot: noindex' }, Buffer.from(''), PRODUCT_TOKEN, false), null);
+  assert.ok(noindexReason({}, html('<meta name="robots" content="none">'), PRODUCT_TOKEN, true));
+  assert.ok(noindexReason({}, html('<meta name="FeeInsightDB2-Magellan" content="noindex, nofollow">'), PRODUCT_TOKEN, true));
+  assert.equal(noindexReason({}, html('<meta name="robots" content="nofollow">'), PRODUCT_TOKEN, true), null);
 });
 
 test('a very long Crawl-delay is treated as a refusal', async () => {

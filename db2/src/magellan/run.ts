@@ -1,11 +1,14 @@
 // One Magellan run over a list of institutions, one at a time. For each: skip it when it is
 // blocked for automation (a person clears that) or fresh; re-fetch it when a source is over 90
-// days old; otherwise find. The state is saved after every institution, so a stopped run loses
-// nothing. Plain code around the agent.
+// days old; otherwise find. The state, the review list and the run file are written together
+// after every institution, so a stopped run loses nothing and they never disagree. Plain code
+// around the agent.
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { SpendCapError, SpendPausedError } from '../model/wrapper.ts';
 import { findSources, refreshSources, type InstitutionReport, type MagellanContext } from './find.ts';
-import { saveState, visitFor, type InstitutionInput } from './store.ts';
+import { reviewList, saveState, visitFor, type InstitutionInput } from './store.ts';
 
 export interface RunReport {
   runId: string;
@@ -13,7 +16,18 @@ export interface RunReport {
   stoppedBy: string | null;
 }
 
-export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[], log: (s: string) => void = () => {}): Promise<RunReport> {
+export const runFileOf = (outDir: string, runId: string) => join(outDir, 'runs', `${runId.replace(/[:.]/g, '-')}.json`);
+
+/** Writes state.json, review-list.json and runs/<run id>.json (with every request so far). */
+export function saveRun(ctx: MagellanContext, report: RunReport, meta: object = {}): void {
+  saveState(ctx.outDir, ctx.state);
+  writeFileSync(join(ctx.outDir, 'review-list.json'), JSON.stringify(reviewList(ctx.state), null, 1));
+  mkdirSync(join(ctx.outDir, 'runs'), { recursive: true });
+  writeFileSync(runFileOf(ctx.outDir, ctx.runId), JSON.stringify({ ...report, ...meta, fetches: ctx.fetcher.log }, null, 1));
+}
+
+export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[], log: (s: string) => void = () => {},
+  meta: () => object = () => ({})): Promise<RunReport> {
   const report: RunReport = { runId: ctx.runId, institutions: [], stoppedBy: null };
   for (const inst of list) {
     const visit = visitFor(ctx.state, inst.id, ctx.now());
@@ -31,13 +45,15 @@ export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[]
       const e = err as Error;
       report.institutions.push({ id: inst.id, visit, note: `not finished: ${e.name}: ${e.message}` });
       log(`${inst.id}: not finished (${e.name})`);
-      if (err instanceof SpendCapError || err instanceof SpendPausedError) { report.stoppedBy = e.message; break; }
+      if (err instanceof SpendCapError || err instanceof SpendPausedError) report.stoppedBy = e.message;
     } finally {
-      saveState(ctx.outDir, ctx.state);
+      saveRun(ctx, report, meta());
     }
+    if (report.stoppedBy) break;
   }
   for (const inst of list.slice(report.institutions.length)) {
     report.institutions.push({ id: inst.id, visit: 'none', note: `not reached: the run stopped (${report.stoppedBy})` });
   }
+  saveRun(ctx, report, meta());
   return report;
 }
