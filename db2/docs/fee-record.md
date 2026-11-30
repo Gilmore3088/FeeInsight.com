@@ -78,9 +78,11 @@ names the page the quote was found on. It passes only when **all** of these hold
    page must be one of them. For a web page, the fee must claim no page.
 5. That page's text is trusted. A page marked for image reading fails, because its text layer is
    missing or garbled, unless it was read from its image (`ocr_tesseract`, `docs/converter.md`).
-   On such a scanned page two more rules hold (`quote-check-4`): no price is taken from a page
-   read with confidence under 80, and every money and percent figure in the quote must also be in
-   the page's second reading, so a misread digit is refused, not published.
+   On such a scanned page three more rules hold (`quote-check-4`): no price is taken from a page
+   read with confidence under 80; the whole quote must also be in the page's second reading; and
+   each figure of the quote on the quote's own lines must have been read with every price
+   character at 90 or more (`docs/converter.md`). A fee that passes is still held by Hamilton
+   until a person confirms it (`ocr_unconfirmed`, `docs/hamilton.md`).
 6. The price is inside the quote (next section).
 7. The quote names the fee: at least one word of three or more letters from the fee name is in the
    quote, ignoring case. The words "fee", "charge", "the", "and", "for", "per" and "each" do not

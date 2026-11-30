@@ -80,50 +80,78 @@ it was marked.
 Code: `src/rosetta/ocr.ts`. Plain code, no model, no paid call.
 
 - A PDF page is drawn as a grey picture with `pdftoppm` at 300 dpi and read with `tesseract`
-  (English, automatic page layout). A picture file (`image`) is read as it is.
-- Tesseract's TSV output gives each word, where it sits and how sure tesseract is of it (0 to 100).
-  `text` is rebuilt from where the words sit: lines whose middles are within each other's height
-  are one row, read left to right, and a wide gap is three spaces. So a fee name and its price in
-  separate columns stay on one line, as with `pdftotext -layout`. `altText` is tesseract's own
-  reading order, which keeps two columns of prose apart. The quote check tries both, as for PDFs.
+  (English, automatic page layout). A picture file (`image`) is read as it is. Files are passed to
+  both tools by absolute path.
+- Tesseract writes TSV and hOCR in one pass. The TSV gives each word, where it sits and how sure
+  tesseract is of it (0 to 100). `text` is rebuilt from where the words sit: lines whose middles
+  are within each other's height are one row, read left to right, and a wide gap is three spaces.
+  So a fee name and its price in separate columns stay on one line, as with `pdftotext -layout`.
+  `altText` is tesseract's own reading order, which keeps two columns of prose apart. The quote
+  check tries both, as for PDFs.
+- The hOCR, with character boxes, gives how sure tesseract is of each character. For every word
+  with a digit the page keeps `figures`: the word, its line in `text`, the word's confidence and
+  `charConf`, the lowest confidence of its price characters (digits, `$`, point, comma, `%`).
 - The page's **confidence** is the mean word confidence. A page under 80 is stored, never dropped,
   but flagged `lowConfidence`.
 - Each page is read a **second time** from a picture drawn at 200 dpi (a picture file: a second
   pass that reads it as one block). That reading is stored as `checkText`. It is never searched for
-  quotes; it only confirms figures (below).
+  quotes; it only confirms them (below).
 - The method is `ocr_tesseract`. That text **is** the stored text: the quote check matches Knox's
   quote against it exactly, the same way as any other text.
 - **Cache.** A reading is saved under `~/.cache/feeinsight-db2/rosetta-ocr/`, keyed by the file's
-  SHA-256, the page, both resolutions, the OCR version (`rosetta-ocr-1`) and the tesseract and
-  pdftoppm version lines. A re-run reads the saved file and runs nothing. A new tool version reads
-  again. A failed reading is not saved, so the next run tries again.
-- **Time.** Each tool call on a page is stopped after 120 seconds; the page is then not read.
-- **Failures are recorded, never silent.** A page that cannot be read (tesseract or pdftoppm
-  missing, stopped for time, or failing) keeps what it had, stays untrusted and says why in
-  `imageReadingError`; Atlas lists it as a failure. If no page of a document can be read at all,
-  the record's `notConverted` says `no page could be read: <reason>` and the document goes no
-  further.
+  SHA-256, the page, both resolutions, the OCR version (`rosetta-ocr-2`), tesseract's full version
+  report (its libraries, leptonica among them), the SHA-256 of the English language data it uses
+  (`eng.traineddata`, found with `tesseract --list-langs`) and pdftoppm's version report. A re-run
+  reads the saved file and runs nothing; any change to the tools or the language data reads again.
+  A failed reading is not saved, so the next run tries again.
+- **Time and size budgets.** Each tool call on a page is stopped after 120 seconds. A document gets
+  at most 60 pages read from images and 15 minutes for them; pages past either are not read and
+  say so.
+- **Failures are recorded, never silent.** A page that cannot be read (tesseract, its English data
+  or pdftoppm missing, stopped for time, over the budget, or failing) keeps what it had, stays
+  untrusted and says why in `imageReadingError`; Atlas lists it as a failure. If no page of a
+  document can be read at all, the record's `notConverted` says `no page could be read: <reason>`
+  and the document goes no further. `convert-cli.ts` prints the record and exits 1 when anything
+  was not converted or not read.
 
 ### The risk: a misread digit is a wrong price
-OCR can read `$30.00` as `$38.00`, or `$1.50` as `$1.30`. The quote check cannot catch that by
-itself, because the stored text *is* the OCR text: the wrong figure is in the quote and in the
-text, so they match. Darwin re-reads the same text, so it cannot catch it either. Two plain-code
-rules in the quote check (`quote-check-4`, `scanProblems` in `src/fees/quote-check.ts`) refuse
-such a fee instead of publishing it:
+OCR can read `$30.00` as `$38.00`, or `1.5%` as `15%`. The quote check cannot catch that by itself,
+because the stored text *is* the OCR text: the wrong figure is in the quote and in the text, so
+they match. Darwin re-reads the same text, so it cannot catch it either. Three plain-code rules in
+the quote check (`quote-check-4`, `scanProblems` in `src/fees/quote-check.ts`) refuse such a fee,
+and Hamilton holds whatever passes:
 
-1. No price is taken from a page read with confidence under 80 (or with no words at all).
-2. Every money and percent figure in the quote must also appear in the page's second reading.
-   The second reading comes from different pixels, so a misread there is unlikely to be the same
-   misread. If the two readings disagree on a figure, the fee is refused with the reason.
+1. **Page confidence.** No price is taken from a page read with confidence under 80 (or with no
+   words at all).
+2. **The two readings agree on the quote.** The whole quote, its words and its figures together,
+   must also be in the second reading (spacing aside). A figure found only somewhere else on the
+   page does not count: "Stop payment $38.00" is refused when the second reading has "Stop payment
+   $30.00" on that line, even if "$38.00" is elsewhere on the page.
+3. **Character confidence of the quoted figures.** On the lines the quote sits on, every word that
+   holds one of the quote's figures must have each price character read at 97 or more.
+4. **Hamilton holds every fee from a scanned page** (`ocr_unconfirmed`) until a person checks it
+   against the page image (`docs/hamilton.md`). This catches the case none of the rules above can
+   see: the same misread in both readings, with sure characters.
 
-Why this and not a per-word confidence rule: on the first real scans, tesseract gave correct
-figures such as `$35.00/Item` word confidences of 30 to 75 (the suffix lowers it), while its
-per-letter confidences were 99 for every digit. A word rule would have refused most overdraft and
-NSF fees on those pages; agreement between two readings refuses only figures that change.
+How 97 was chosen (2026-11-30). Word confidence is the wrong signal: tesseract gave correct
+figures such as `$35.00/Item` word scores of 30 to 75 (the suffix drags the word down). Character
+confidence is the right one. On the 53 real pages of the first Magellan cycle, the 343 words with a
+price had character confidence from 90.3 up, 1% under 97 and a median of 99.5. On a synthetic page
+drawn small and blurred until tesseract misread prices, the two misreads (`$6.75` read as `$4.75`,
+`$83.00` as `$23.00`) had character confidence 96.5 and 95.7, while correct prices on the same page
+went as low as 86.9 (that page's confidence was 75.6, so rule 1 refused it all anyway). 97 sits
+above both misreads and below 99% of real correct prices. It is a thin margin, which is why rule 4
+exists.
 
-What is still not caught: a figure misread the same way in both readings, or a misread figure
-that happens to appear elsewhere on the page in the second reading. Knox and Darwin see the page
-labelled `scanned, read by OCR`, so a reader knows the figures came from a scan.
+Measured with rules 1 to 3 on the 53 pages: of 285 priced cells (each read with the cell before it
+as the quote), 266 pass (93%). 16 are refused because the second reading differs, mostly lines
+where OCR also misread the words (a box size read as "s x5 Box"), but also two overdraft lines whose
+prices were right. 4 fail character confidence (3 of them only that rule): three correct
+`$35.00/Item` overdraft prices, one of which the second-reading rule also refused, and a cell split
+over two lines (`75.00`). Every price that passes is still held for a person (rule 4).
+
+Knox and Darwin see the page labelled `scanned, read by OCR`, so a reader knows the figures came
+from a scan.
 
 ## A wrong label is refused, not converted
 Before converting, the first bytes of the file are checked against the label. A file that starts

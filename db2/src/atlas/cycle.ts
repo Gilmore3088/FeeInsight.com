@@ -219,7 +219,10 @@ export async function runCycle(
     for (const d of docs) {
       const origin = caseIds.has(d.textId) ? 'casebook'
         : d.textId >= FILE_ID_BASE ? 'stored_file' : 'stored_text';
-      documents[d.textId] = { institutionId: d.institutionId, fetchedAt: d.fetchedAt, origin };
+      const ocrPages = d.source.pages.filter((p) => p.method === 'ocr_tesseract' && p.page != null).map((p) => p.page!);
+      documents[d.textId] = {
+        institutionId: d.institutionId, fetchedAt: d.fetchedAt, origin, ...(ocrPages.length ? { ocrPages } : {}),
+      };
     }
     s.outputs = { documents: writeJson(stageDir, 'documents.json', documents) };
   });

@@ -7,7 +7,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { MIN_PAGE_CONFIDENCE, readPageImage, type OcrOptions } from './ocr.ts';
+import {
+  DOC_OCR_MS, MAX_OCR_PAGES, MIN_PAGE_CONFIDENCE, readPageImage, type OcrFigure, type OcrOptions,
+} from './ocr.ts';
 
 /** Changes whenever the text this file produces for the same input could change. */
 export const CONVERTER_VERSION = 'rosetta-convert-2';
@@ -27,7 +29,8 @@ export interface StandardPage {
   // Set only on a page marked for image reading:
   confidence?: number | null; // OCR: mean word confidence, 0 to 100 (null: no word found)
   lowConfidence?: boolean;    // OCR: confidence under MIN_PAGE_CONFIDENCE; no price is taken from it
-  checkText?: string;         // OCR: a second reading at another resolution; only confirms figures
+  checkText?: string;         // OCR: a second reading at another resolution; only confirms quotes
+  figures?: OcrFigure[];      // OCR: every word with a digit, its line in `text` and its confidence
   markedText?: string;        // the untrusted text layer OCR replaced, kept so a person can see why
   imageReadingError?: string; // why the page could not be read from its image
 }
@@ -148,7 +151,7 @@ function readImage(pg: StandardPage, img: PageImage): StandardPage {
     const lowConfidence = r.confidence != null && r.confidence < MIN_PAGE_CONFIDENCE;
     return {
       page: pg.page, method: 'ocr_tesseract', text: tidy(r.text), altText: tidy(r.altText), needsImageReading: true,
-      confidence: r.confidence, lowConfidence, checkText: tidy(r.checkText),
+      confidence: r.confidence, lowConfidence, checkText: tidy(r.checkText), figures: r.figures,
       ...(pg.text ? { markedText: pg.text } : {}),
     };
   } catch (err) {
@@ -296,7 +299,16 @@ export function convertSource(input: ConvertInput): StandardSource {
   else if (expected === 'html') pages = [{ page: null, method: 'html_visible', text: htmlToVisibleText(decodeBytes(bytes)), needsImageReading: false }];
   else pages = [{ page: 1, method: 'none', text: '', needsImageReading: true }];
   const img: PageImage = { filePath, kind: expected === 'image' ? 'image' : 'pdf', fileSha256: base.fileSha256, ocr: input.ocr };
-  pages = pages.map((p) => (p.needsImageReading ? readImage(p, img) : p));
+  // A budget per document: at most MAX_OCR_PAGES pages and DOC_OCR_MS of reading. Pages past it
+  // are kept unread and say why.
+  const started = Date.now();
+  let tried = 0;
+  pages = pages.map((p) => {
+    if (!p.needsImageReading) return p;
+    if (++tried > MAX_OCR_PAGES) return { ...p, imageReadingError: `over the document's budget of ${MAX_OCR_PAGES} pages read from images` };
+    if (Date.now() - started > DOC_OCR_MS) return { ...p, imageReadingError: `over the document's budget of ${DOC_OCR_MS / 60_000} minutes of image reading` };
+    return readImage(p, img);
+  });
   // Nothing on any page can be read: the document goes no further, and says why.
   const failed = pages.find((p) => p.imageReadingError);
   const notConverted = pages.some(isReadable) || !failed ? undefined

@@ -8,10 +8,16 @@ import { isFamily, type Family } from '../fees/families.ts';
 import type { Audience, Unit } from '../fees/record.ts';
 import type { Verdict } from '../darwin/check.ts';
 
-/** Darwin's flags that hold a fee back until James decides. Lifting a hold is a one-line change
- * here (and in docs/hamilton.md). `incomplete_product` is not on it: such a fee is published
- * with its product unknown. */
-export const HELD_FLAGS: readonly string[] = ['disputed_type', 'incomplete_audience'];
+/** The holds that wait for a person. Darwin's flags (`disputed_type`, `incomplete_audience`) hold
+ * a fee until James decides; `ocr_unconfirmed` holds a fee quoted from a page read from a scan
+ * until a person confirms it against the page image (ocr-confirmations.json). Lifting a hold is a
+ * one-line change here (and in docs/hamilton.md). `incomplete_product` is not on it: such a fee is
+ * published with its product unknown. */
+export const HELD_FLAGS: readonly string[] = ['disputed_type', 'incomplete_audience', 'ocr_unconfirmed'];
+
+/** How a person's confirmation names one fee from a scanned page: document, page and quote. */
+export const ocrKey = (r: { sourceDocumentId: number; page: number | null; quote: string }) =>
+  `${r.sourceDocumentId}|${r.page}|${r.quote.replace(/\s+/g, ' ').trim()}`;
 
 /** PLAN.md, "The bar": every published fee from a document fetched in the last 90 days. */
 export const FRESH_DAYS = 90;
@@ -41,7 +47,10 @@ export function runBlock(run: RunGate): string | null {
 /** Where a document came from, as Atlas records it. Fees from casebook excerpts are tests and
  * are never published. */
 export type Origin = 'stored_text' | 'stored_file' | 'casebook';
-export interface DocumentInfo { institutionId: number; fetchedAt: string | null; origin: Origin }
+export interface DocumentInfo {
+  institutionId: number; fetchedAt: string | null; origin: Origin;
+  ocrPages?: number[];           // pages whose text was read from the image (Rosetta's OCR)
+}
 
 /** One published dollar fee (flat, range, free or varies). */
 export interface PublishedFee {
@@ -103,12 +112,15 @@ const HOLD_NOTES: Record<string, string> = {
   quote_check_not_current: 'the fee has not passed today\'s version of the quote check',
   not_on_record: 'the document is not in the run\'s list of documents',
   family_not_on_list: 'the fee\'s family is not on the shared list (src/fees/families.ts)',
+  ocr_unconfirmed: 'the quote comes from a page read from a scan (OCR); held until a person checks the price against the page image and adds it to ocr-confirmations.json',
 };
 
 /** The one fee rule. A fee is published only when Darwin kept it, its flag is not held, it passed
  * today's quote check (canGoLive in src/fees/publish.ts), and its document was fetched within
  * FRESH_DAYS. Rate fees and dollar fees come out as different kinds. */
-export function decide(v: Verdict, doc: DocumentInfo | undefined, now: Date): Decision {
+export function decide(
+  v: Verdict, doc: DocumentInfo | undefined, now: Date, ocrConfirmed: ReadonlySet<string> = new Set(),
+): Decision {
   if (doc?.origin === 'casebook') return { kind: 'case' };
   if (v.verdict !== 'kept') return { kind: 'rejected', reason: v.reason };
   const r = v.record;
@@ -119,6 +131,8 @@ export function decide(v: Verdict, doc: DocumentInfo | undefined, now: Date): De
     reasons.push(v.reason);
     notes.push(`Darwin flagged it ${v.reason}${v.note ? ` (${v.note})` : ''}; held until James decides`);
   }
+  const scanned = r.page != null && (doc?.ocrPages ?? []).includes(r.page);
+  if (scanned && HELD_FLAGS.includes('ocr_unconfirmed') && !ocrConfirmed.has(ocrKey(r))) reasons.push('ocr_unconfirmed');
   if (!isFamily(v.family)) reasons.push('family_not_on_list');
   if (!canGoLive(r)) reasons.push('quote_check_not_current');
   if (!doc) reasons.push('not_on_record');
@@ -158,10 +172,11 @@ export interface Sorted {
 /** Every verdict of a run, sorted. Every fee in is counted once out: nothing is dropped silently. */
 export function sortVerdicts(
   verdicts: Verdict[], documents: Record<string, DocumentInfo>, now: Date,
+  ocrConfirmed: ReadonlySet<string> = new Set(),
 ): Sorted {
   const out: Sorted = { fees: [], rates: [], held: [], rejectedByReason: {}, caseTextFees: 0 };
   for (const v of verdicts) {
-    const d = decide(v, documents[String(v.record.sourceDocumentId)], now);
+    const d = decide(v, documents[String(v.record.sourceDocumentId)], now, ocrConfirmed);
     if (d.kind === 'fee') out.fees.push(d.row);
     else if (d.kind === 'rate') out.rates.push(d.row);
     else if (d.kind === 'held') out.held.push(d.row);

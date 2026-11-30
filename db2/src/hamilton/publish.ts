@@ -14,7 +14,7 @@ import {
   FRESH_DAYS, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo, type RunGate, type Sorted,
 } from './rule.ts';
 import { freshAt, loadVersion, readLatest, type Latest } from './read.ts';
-import { approvalOf, approvalsFor, removalsHash } from './approvals.ts';
+import { approvalOf, approvalsFor, ocrConfirmationsFor, removalsHash } from './approvals.ts';
 import { takeLock } from './lock.ts';
 import {
   carryForward, coveredInstitutions, massRemovals, MAX_REMOVED_SHARE, type Carried, type MassRemoval,
@@ -182,11 +182,13 @@ function writeVersion(input: PublishInput, next: Carried, sorted: Sorted, diff: 
 }
 
 function build(input: PublishInput, latest: Latest | null): PublishResult {
-  const sorted = sortVerdicts(input.verdicts, input.documents, input.now);
+  const ocr = ocrConfirmationsFor(input.outDir);
+  const sorted = sortVerdicts(input.verdicts, input.documents, input.now, ocr.confirmed);
   if (sorted.fees.length + sorted.rates.length === 0) {
     const rejected = Object.values(sorted.rejectedByReason).reduce((s, n) => s + n, 0);
     const why = `no fee of run ${input.run.runId} may be published (${sorted.held.length} held, `
-      + `${rejected} rejected by Darwin); an empty version is not written, so the latest version stays`;
+      + `${rejected} rejected by Darwin); an empty version is not written, so the latest version stays`
+      + (ocr.problems.length ? `; ${ocr.problems.join('; ')}` : '');
     return { published: false, why, sorted };
   }
   // The previous version as it may be shown now: rows over the 90 days are expired, not removed.
@@ -198,7 +200,7 @@ function build(input: PublishInput, latest: Latest | null): PublishResult {
 
   const mass = massRemovals(previous, diff, next, covered);
   const { approved, problems } = approvalsFor(input.outDir, input.run.runId);
-  summary.approvalProblems = [...problems];
+  summary.approvalProblems = [...problems, ...ocr.problems];
   const refused: MassRemoval[] = [];
   for (const m of mass) {
     const a = approvalOf(m, approved);

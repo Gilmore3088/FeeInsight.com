@@ -440,19 +440,22 @@ does not publish or diff the two limits yet (follow-up).
 
 ## Rosetta reads scanned pages (2026-11-30, branch db2/rosetta-ocr)
 Pages marked for image reading are now read with tesseract on this machine (`src/rosetta/ocr.ts`,
-method `ocr_tesseract`, converter `rosetta-convert-2`); no model and no paid call. Each page has
-a confidence, is read a second time at another resolution, and is cached by file, page and tool
-versions. The quote check (`quote-check-4`) takes no price from a page under 80 confidence and
-needs every figure in a quote to be in the second reading too. Knox and Darwin now see these pages,
-labelled `scanned, read by OCR`. Columns: `0006_ocr_pages.sql` (apply after merge).
+method `ocr_tesseract`, converter `rosetta-convert-2`); no model and no paid call. Each page has a
+confidence, the confidence of every price character, and a second reading at another resolution,
+and is cached by file, page, tool versions and language data. The quote check (`quote-check-4`)
+takes no price from a page under 80, needs the whole quote in the second reading, and needs each
+quoted figure's characters read at 97 or more. Hamilton holds every fee from a scanned page
+(`ocr_unconfirmed`) until a person confirms it in `out/hamilton/ocr-confirmations.json`. Knox and
+Darwin see these pages labelled `scanned, read by OCR`. Columns: `0006_ocr_pages.sql` (apply after
+merge).
 
 Measured on the 53 pages the first Magellan cycle marked (atlas-2026-11-30T21-21-01-844Z, files
 kept local): all 53 read, none failed; 36 now have text (17 are blank or a page number); mean
-confidence 95.5 on the 36 (88.3 over every page with a word); 4 pages under 80, all with 14
-characters or fewer. 343 money and percent figures on those pages; the second reading confirms
-all of them, so the guard refuses none. Ten price lines checked by eye against the page images: 9
-right on the right line; 1 cell split over two lines lost its dollar sign. No model run yet, so no
-score change is known; practice-key texts have no scanned pages, so its score cannot move.
+confidence 95.5 on the 36; 4 pages under 80, all with 14 characters or fewer. Of 285 priced cells
+(each quoted with the cell before it), 266 pass the quote check's scan rules (93%) and then wait
+for a person. Ten price lines checked by eye against the images: 9 right on the right line, 1 cell
+split over two lines lost its dollar sign. No model run yet, so no score change is known;
+practice-key texts have no scanned pages, so its score cannot move.
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
