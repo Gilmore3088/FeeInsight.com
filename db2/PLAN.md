@@ -153,7 +153,9 @@ a right rejection); 2 `not_a_fee` (both matches, both free entries); 2 `wrong_pr
 rejection: a fee with no product, an unknown audience, or a line that fits another of the three
 types is kept and flagged (`incomplete_product`, `incomplete_audience`, `disputed_type`), with the
 printed product or type as the suggestion. Plain code enforces it. Rejection on product or
-audience needs a named value the text contradicts. The prompt adds that a free fee is a fee and
+audience needs a named value the text contradicts; a named audience is never turned into a flag,
+and a type rejection that names another known type is asked about once before it is kept as
+disputed. The prompt adds that a free fee is a fee and
 that a fee passing every check is kept. Applying only the plain-code rule to the run's own
 verdicts (no new model call) keeps 35 of the 42 (32 key matches, 3 not): precision 85.8%, recall
 67.6%, against Knox's 85.5% and 69.1%, scored the same way. This is an estimate from old verdicts;

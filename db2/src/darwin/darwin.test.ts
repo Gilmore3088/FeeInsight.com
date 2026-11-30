@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createModelClient, InMemoryLedger, type LedgerEntry, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import type { FeeRecord } from '../fees/record.ts';
-import { checkDocument, checkStored, settle, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck } from './check.ts';
+import { checkDocument, checkStored, misfit, reportLists, settle, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck } from './check.ts';
 import type { ReadResult } from '../knox/read.ts';
 import { institutionFeeLines, institutionRecords } from '../knox/read.ts';
 import { toFeeLine } from '../fees/record.ts';
@@ -228,27 +228,68 @@ test('should_still_reject_a_named_product_the_text_contradicts', () => {
   assert.deepEqual([v.verdict, v.reason], ['rejected', 'wrong_product']);
 });
 
-test('should_reject_on_audience_only_when_a_named_audience_is_contradicted', () => {
+test('should_reject_on_audience_only_when_a_named_audience_is_contradicted', async () => {
   const v = (audience: string | undefined) => ({ id: 1, verdict: 'rejected' as const, reason: 'wrong_audience' as const, note: '', correction: audience ? { audience: audience as any } : null });
   const unknown: FeeToCheck = { family: 'nsf', record: rec({ audience: 'unknown' }) };
   assert.deepEqual([settle(v('business'), unknown).verdict, settle(v('business'), unknown).reason], ['kept', 'incomplete_audience']);
-  assert.equal(settle(v('unknown'), nsf).reason, 'incomplete_audience', 'the text not saying is not a contradiction');
-  assert.equal(settle(v(undefined), nsf).reason, 'incomplete_audience');
+  assert.deepEqual([settle(v(undefined), unknown).verdict, settle(v(undefined), unknown).reason], ['kept', 'incomplete_audience']);
   assert.deepEqual([settle(v('business'), nsf).verdict, settle(v('business'), nsf).reason], ['rejected', 'wrong_audience']);
+  assert.equal(misfit(v('business'), nsf), null);
+  for (const a of [undefined, 'unknown', 'consumer']) assert.match(misfit(v(a), nsf) ?? '', /needs "audience"/, String(a));
+  assert.deepEqual([settle(v(undefined), nsf).verdict, settle(v(undefined), nsf).reason], ['rejected', 'wrong_audience'], 'a named audience is never turned into a flag');
+
+  const { c, requests } = client([verdicts([reject(1, 'wrong_audience')]), verdicts([reject(1, 'wrong_audience', { audience: 'business' })])]);
+  const r = await checkDocument(input(c, [nsf]));
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].messages.at(-1)!.content, /id 1: wrong_audience on a fee recorded as consumer needs "audience"/);
+  assert.deepEqual([r.verdicts[0].verdict, r.verdicts[0].reason], ['rejected', 'wrong_audience']);
+
+  const never = client([verdicts([reject(1, 'wrong_audience')])]);
+  const n = await checkDocument(input(never.c, [nsf]));
+  assert.equal(n.verdicts[0].reason, 'not_checked', 'a rejection that never names the other audience is not a verdict');
 });
 
-test('should_keep_a_real_fee_that_fits_another_known_type_as_disputed_type_and_reject_one_outside_every_type', async () => {
-  const { c } = client([verdicts([reject(1, 'wrong_fee_type', { family: 'overdraft' }), reject(2, 'wrong_fee_type', { family: 'wire' }), reject(3, 'wrong_fee_type')])]);
+test('should_ask_again_when_a_kept_flag_does_not_fit_the_record', async () => {
+  const flag = (reason: string) => ({ id: 1, verdict: 'kept' as const, reason: reason as any, note: '', correction: null });
+  assert.match(misfit(flag('incomplete_product'), bizMonthly) ?? '', /names "Regular Checking"/);
+  assert.match(misfit(flag('incomplete_audience'), nsf) ?? '', /this one says consumer/);
+  assert.equal(misfit(flag('incomplete_product'), nsf), null);
+  assert.equal(misfit(flag('incomplete_audience'), { family: 'nsf', record: rec({ audience: 'unknown' }) }), null);
+  const { c, requests } = client([verdicts([{ id: 1, verdict: 'kept', reason: 'incomplete_audience' }]), verdicts([kept(1)])]);
+  const r = await checkDocument(input(c, [nsf]));
+  assert.equal(requests.length, 2);
+  assert.equal(r.verdicts[0].reason, 'confirmed');
+});
+
+test('should_ask_once_about_a_type_named_with_wrong_fee_type_and_keep_it_disputed_if_it_still_pairs_them', async () => {
+  const pair = reject(1, 'wrong_fee_type', { family: 'overdraft' });
+  const { c, requests } = client([verdicts([pair, reject(2, 'wrong_fee_type', { family: 'wire' }), reject(3, 'wrong_fee_type')]), verdicts([pair])]);
   const r = await checkDocument(input(c, [nsf, nsf, nsf]));
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].messages.at(-1)!.content, /id 1: you rejected it as wrong_fee_type but named overdraft/);
   assert.deepEqual(r.verdicts.map((v) => [v.verdict, v.reason]), [['kept', 'disputed_type'], ['rejected', 'wrong_fee_type'], ['rejected', 'wrong_fee_type']]);
   assert.deepEqual(r.verdicts[0].correction, { family: 'overdraft' });
   assert.equal(r.verdicts[0].family, 'nsf');
+
+  const out = client([verdicts([pair]), verdicts([reject(1, 'wrong_fee_type')])]);
+  const o = await checkDocument(input(out.c, [nsf]));
+  assert.deepEqual([o.verdicts[0].verdict, o.verdicts[0].reason], ['rejected', 'wrong_fee_type'], 'asked again, it says outside every type');
   assert.equal(settle({ id: 1, verdict: 'rejected', reason: 'wrong_fee_type', note: '', correction: { family: 'nsf' } }, nsf).reason, 'wrong_fee_type', 'the same type is no dispute');
+});
+
+test('should_list_flagged_kept_fees_beside_the_rejections_in_the_report', async () => {
+  const noProduct: FeeToCheck = { family: 'nsf', record: rec({ product: null }) };
+  const { c } = client([verdicts([reject(1, 'wrong_product', { product: 'Regular Checking' }), kept(2), reject(3, 'wrong_price')])]);
+  const r = await checkDocument(input(c, [noProduct, od, nsf]));
+  const lists = reportLists(r.verdicts);
+  assert.deepEqual(lists.byReason, { incomplete_product: 1, confirmed: 1, wrong_price: 1 });
+  assert.deepEqual(lists.flagged.map((f) => [f.reason, f.correction]), [['incomplete_product', { product: 'Regular Checking' }]]);
+  assert.deepEqual(lists.rejections.map((f) => f.reason), ['wrong_price']);
 });
 
 test('should_accept_the_flag_reasons_straight_from_the_model_and_leave_other_rejections_alone', async () => {
   const { c } = client([verdicts([{ id: 1, verdict: 'kept', reason: 'incomplete_audience', audience: 'consumer' }, reject(2, 'wrong_price'), reject(3, 'not_a_fee')])]);
-  const r = await checkDocument(input(c, [nsf, od, nsf]));
+  const r = await checkDocument(input(c, [{ family: 'nsf', record: rec({ audience: 'unknown' }) }, od, nsf]));
   assert.deepEqual(r.verdicts.map((v) => [v.verdict, v.reason]), [['kept', 'incomplete_audience'], ['rejected', 'wrong_price'], ['rejected', 'not_a_fee']]);
   for (const flag of ['incomplete_product', 'incomplete_audience', 'disputed_type', 'is a fee at no charge', 'A field left empty is not wrong']) assert.ok(SYSTEM_PROMPT.includes(flag), flag);
 });

@@ -64,25 +64,44 @@ export function readVerdict(raw: any, source: StandardSource): ModelVerdict | st
 }
 
 const NAMED_AUDIENCES = ['consumer', 'business', 'both'];
+const named = (a: unknown) => typeof a === 'string' && NAMED_AUDIENCES.includes(a);
+
+/** Why a verdict does not fit the record it is about, so the model is asked again; null when it
+ * fits. A flag is for an empty field, and a rejection on audience needs the audience it should be. */
+export function misfit(v: ModelVerdict, fee: FeeToCheck): string | null {
+  const r = fee.record, at = `id ${v.id}`;
+  if (v.reason === 'incomplete_product' && r.product != null) {
+    return `${at}: incomplete_product is for a fee with no product, and this one names "${r.product}". Keep it as confirmed, or reject it as wrong_product.`;
+  }
+  if (v.reason === 'incomplete_audience' && named(r.audience)) {
+    return `${at}: incomplete_audience is for a fee whose audience is unknown, and this one says ${r.audience}. Keep it as confirmed, or reject it as wrong_audience with the audience the text shows.`;
+  }
+  if (v.reason === 'wrong_audience' && named(r.audience) && !(named(v.correction?.audience) && v.correction!.audience !== r.audience)) {
+    return `${at}: wrong_audience on a fee recorded as ${r.audience} needs "audience": the one the text shows (consumer, business or both, not ${r.audience}). If the text does not contradict ${r.audience}, keep it as confirmed.`;
+  }
+  return null;
+}
+
+/** wrong_fee_type that names another of the known types: the model is asked once whether the
+ * line is a real fee that fits that type (disputed_type) or a fee outside every type. */
+export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
+  const f = v.correction?.family;
+  return v.reason === 'wrong_fee_type' && f != null && f in FAMILY_MEANING && f !== fee.family;
+}
 
 /** The rule that a field left empty is never a rejection, in plain code. A rejection stands only
  * when the record names something the text contradicts:
  *  - wrong_product on a fee with no product is kept, flagged incomplete_product;
- *  - wrong_audience stands only when the record names an audience and the text supports a
- *    different named one; otherwise the fee is kept, flagged incomplete_audience;
- *  - wrong_fee_type stands only when no other known type is offered; a real fee that fits another
- *    known type better is kept, flagged disputed_type, with that type as the suggestion. */
+ *  - wrong_audience on a fee whose audience is unknown is kept, flagged incomplete_audience; on a
+ *    named audience it stands (misfit has made sure it names a different audience);
+ *  - wrong_fee_type that still names another known type after being asked again is kept, flagged
+ *    disputed_type, with that type as the suggestion. */
 export function settle(v: ModelVerdict, fee: FeeToCheck): ModelVerdict {
   if (v.verdict !== 'rejected') return v;
-  const r = fee.record, c = v.correction;
   const keep = (reason: ModelReason): ModelVerdict => ({ ...v, verdict: 'kept', reason });
-  if (v.reason === 'wrong_product' && r.product == null) return keep('incomplete_product');
-  if (v.reason === 'wrong_audience') {
-    const contradicted = NAMED_AUDIENCES.includes(r.audience) && c?.audience != null &&
-      NAMED_AUDIENCES.includes(c.audience) && c.audience !== r.audience;
-    return contradicted ? v : keep('incomplete_audience');
-  }
-  if (v.reason === 'wrong_fee_type' && c?.family && c.family in FAMILY_MEANING && c.family !== fee.family) return keep('disputed_type');
+  if (v.reason === 'wrong_product' && fee.record.product == null) return keep('incomplete_product');
+  if (v.reason === 'wrong_audience' && fee.record.audience === 'unknown') return keep('incomplete_audience');
+  if (pairsKnownType(v, fee)) return keep('disputed_type');
   return v;
 }
 
@@ -102,6 +121,7 @@ async function checkGroup(input: CheckInput, group: FeeToCheck[], out: CheckResu
   const decided = new Map<number, ModelVerdict>();
   const items = group.map((f, i) => ({ view: view(i + 1, f), context: context(input.source, f.record.quote, f.record.page) }));
   const messages: Message[] = [{ role: 'user', content: firstMessage(items) }];
+  const typeAsked = new Set<number>();
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     let text: string;
     try {
@@ -126,7 +146,15 @@ async function checkGroup(input: CheckInput, group: FeeToCheck[], out: CheckResu
         const v = readVerdict(raw, input.source);
         if (typeof v === 'string') problems.push(v);
         else if (v.id < 1 || v.id > group.length) problems.push(`id ${v.id} is not a fee you were given; it is ignored`);
-        else decided.set(v.id, v);
+        else {
+          const fee = group[v.id - 1];
+          const why = misfit(v, fee);
+          if (why) problems.push(why);
+          else if (pairsKnownType(v, fee) && !typeAsked.has(v.id) && turn < MAX_TURNS) {
+            typeAsked.add(v.id);
+            problems.push(`id ${v.id}: you rejected it as wrong_fee_type but named ${v.correction!.family}. If the line is a real fee at this price that fits ${v.correction!.family}, keep it as disputed_type with that "family"; if it is outside every type, reject it as wrong_fee_type with no "family".`);
+          } else decided.set(v.id, v);
+        }
       }
       const missing = group.map((_, i) => i + 1).filter((id) => !decided.has(id));
       if (!missing.length) break;
@@ -206,4 +234,23 @@ export function reasonCounts(verdicts: Verdict[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const v of verdicts) counts[v.reason] = (counts[v.reason] ?? 0) + 1;
   return counts;
+}
+
+/** A fee as the report lists it. */
+function listed(v: Verdict) {
+  const r = v.record;
+  return {
+    institutionId: r.institutionId, sourceDocumentId: r.sourceDocumentId, page: r.page, family: v.family, feeName: r.feeName,
+    quote: r.quote, product: r.product, audience: r.audience, reason: v.reason, note: v.note, correction: v.correction,
+  };
+}
+
+/** What a run's report holds about its verdicts: the count for each reason, every rejected fee,
+ * and, beside them, every kept fee with a flag (an empty product or audience, or a disputed type). */
+export function reportLists(verdicts: Verdict[]) {
+  return {
+    byReason: reasonCounts(verdicts),
+    rejections: verdicts.filter((v) => v.verdict === 'rejected').map(listed),
+    flagged: verdicts.filter((v) => v.verdict === 'kept' && v.reason !== 'confirmed').map(listed),
+  };
 }

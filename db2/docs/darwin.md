@@ -64,16 +64,22 @@ contradicts. A field left empty is flagged, not rejected: DB1 lost 9.6% of its g
 verification, and Darwin must not repeat that. Plain code holds this rule (`settle` in
 `check.ts`), whatever the model says:
 - `wrong_product` on a fee with no product becomes kept, `incomplete_product`.
-- `wrong_audience` stands only when the record says consumer, business or both and the text
-  supports a different one of those. Otherwise the fee is kept, `incomplete_audience`. The text
-  not saying is not a contradiction.
-- `wrong_fee_type` stands only when no other of the three types is offered. A real fee that fits
-  another known type better is kept, `disputed_type`, with that type as the suggestion.
+- `wrong_audience` on a fee whose audience is unknown becomes kept, `incomplete_audience`. On a
+  fee that names an audience (consumer, business or both) it stays a rejection, and must name the
+  different audience the text shows; without one the model is asked again, and a fee that never
+  gets a usable verdict is `not_checked`. A named audience is never turned into a flag.
+- `wrong_fee_type` that names another of the three types is asked about once more: is the line a
+  real fee that fits that type, or a fee outside every type? If the answer still pairs the
+  rejection with another known type (or there is no call left to ask), the fee is kept,
+  `disputed_type`, with that type as the suggestion. Otherwise the rejection stands.
+- A flag that does not fit the record is asked again: `incomplete_product` on a fee that names a
+  product, or `incomplete_audience` on a fee that names an audience.
 A fee printed as free, none or $0 is a fee at no charge, the way the record keeps it, not
 `not_a_fee` (the prompt says so).
 
-Flagged fees count as kept for the score. The report counts each flag, so Deming can see how many
-kept fees still lack a product or have a disputed type.
+Flagged fees count as kept for the score. The report counts each flag and lists every flagged fee
+(`flagged`) beside the rejections, so Deming can see which kept fees still lack a product or have a
+disputed type.
 
 ## Corrections
 Darwin may suggest the right type, product or audience. A suggestion is kept only when the text
@@ -95,4 +101,5 @@ The fees file is the `.records.json` file a Knox run writes next to its fees fil
 - `out/darwin-fees.json`: the kept fees, in the scorer's shape;
 - `out/darwin-fees.json.verdicts.json`: every fee with its verdict, reason, note and any correction;
 - `out/darwin-fees.json.report.json`: the run, the count for each reason, each document's calls and
-  cost, and every rejected fee.
+  cost, every rejected fee and every flagged kept fee. Atlas's `darwin-report.json` holds the same
+  lists.
