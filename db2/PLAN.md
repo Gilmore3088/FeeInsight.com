@@ -13,7 +13,7 @@ no weekly precision drop of more than 1 point.
 | # | Milestone | Done when | State |
 |---|---|---|---|
 | 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | built on branch claude/m1-yardstick; PR waits on James |
-| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | next |
+| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader built on branch db2/m2-knox-reader; practice key 82 to 85% precision across runs (three families), sealed key not run |
 | 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
@@ -26,6 +26,65 @@ no weekly precision drop of more than 1 point.
 
 ## Where DB1 loses accuracy (2026-11-21 review)
 Traced on the practice key: of 2,305 key fees, 64.7% are live at the right price. Losses: 9.6% thrown out by verification, 9.6% shown only at another price for the same fee type (no product or tier identity), 6.2% filed under the wrong fee type, 5% percentage fees kept off the site, 3.0% taken down after going live, 3.4% never read, about 1% not in stored text. Full write-up: the Claude Doc "How the FeeInsight pipeline works and where it loses accuracy". DB2 must carry product and tier identity, keep percentage fees, and never drop a quoted fee silently.
+
+## Milestone 2: Knox's reader (2026-11-29, branch db2/m2-knox-reader)
+Built in `src/knox/` (330 non-test lines): a model with one job (`prompt.ts`), its own plain-code
+tools (`tools.ts`: pick the lines that mention the three families, search the text, run the quote
+check), a budget of 5 model calls per document, and every call through the wrapper with a $400 cap
+and a $200 pause (approved by James 2026-11-29). Text comes from Rosetta (`storedTextSource`).
+Knox hands in fees; the quote check answers; Knox fixes or drops what it rejects. Only fees that
+pass are kept (status `checked`), in the `FeeLine` shape; rejected ones are listed in a report
+file, never dropped silently. Percent fees stay rate fees; product, audience and conditions are
+carried. `src/model/file-ledger.ts` keeps spending in a file so the cap holds across runs.
+
+Run: `node src/knox/cli.ts --texts <texts.json> --out out/knox-fees.json --ledger out/ledger.jsonl
+--model <id> --input-price <n> --output-price <n> --budget-usd <n>`, then
+`npm run score -- --key <practice key> --fees out/knox-fees.json`. `out/` is gitignored.
+`texts.json` maps a stored text id to `{ institutionId, text, pageStarts }`.
+
+**Practice-key score (2026-11-29, prompt `knox-prompt-3`, model `claude-sonnet-5-5`, one run each).**
+The three-family key is the practice key narrowed with `node src/deming/narrow-cli.ts` to DB1's
+overdraft, continuous od, od protection transfer, nsf, monthly maintenance and minimum balance lines
+(349 scored lines; daily caps are left out because they are limits, not fees). All 62 institutions
+stay in it.
+
+| Run | Key | Precision | Recall | Coverage |
+|---|---|---|---|---|
+| prompt 1 | three families | 76.0% (71.1 to 80.4) | 69.9% (64.9 to 74.5) | 95.2% (59 of 62) |
+| prompt 2 | three families | 83.8% (78.9 to 87.8) | 63.9% (58.7 to 68.8) | 93.5% (58 of 62) |
+| prompt 3 | three families | **85.1% (80.5 to 88.8)** | **68.8% (63.7 to 73.4)** | **96.8% (60 of 62)** |
+| prompt 3 | whole key (2,147 lines) | 87.6% (83.3 to 91.0) | 11.6% (10.3 to 13.0) | 96.8% (60 of 62) |
+
+Ranges are 95%. Recall on the whole key is low by design: Knox reads only three families.
+Changes between runs: two fees on one line become two rows; the same fee at the same price is kept
+once; quotes run from the fee's name to its price; interest rates, deposited-item returns and daily
+caps are left out; account tables give one row per account; a last-turn notice so Knox always submits.
+Prompt 3: 283 fees kept; 37 match no key line. Reading those 37 by hand: about 8 are real fees
+whose DB1 key quote runs on into the next table cell, so the scorer's word overlap falls under 60%;
+others are business-only fees, a "$0/$25" cell read as a range, and price disagreements with the key.
+This is far from the 97% gate. Spend for all runs: $6.82 (486 calls, ledger in `out/ledger.jsonl`).
+
+**Prompt 4 (2026-11-29).** Changes: a "$0/$25" cell is two prices, never a range (the prompt says
+so, and `splitSlashPrices` in `read.ts` splits a slash cell handed in as a range); business fees are
+kept with audience "business", because the key records every fee line on the document and the
+practice key holds business lines (dropping them on prompt 3's output gave precision 86.2% but
+recall 61.0%); paper statement, dormant account and service or equipment fees are not monthly
+maintenance; Knox's tools send back a quote that holds under half of the fee name (the tail of a
+row). The shared quote check and the scorer are unchanged.
+
+| Run | Key | Precision | Recall | Coverage |
+|---|---|---|---|---|
+| prompt 4, without the tail rule | three families | 83.7% (79.0 to 87.5) | 69.3% (64.3 to 73.9) | 98.4% |
+| prompt 4, final, run A | three families | 82.3% (77.5 to 86.3) | 66.8% (61.7 to 71.5) | 98.4% |
+| prompt 4, final, run B | three families | 84.2% (79.4 to 88.0) | 67.0% (62.0 to 71.8) | 96.8% |
+
+Two runs of one version differ by about 2 points, inside the 95% ranges, so prompt 3's single
+85.1% and prompt 4 cannot be told apart: these changes did not move precision measurably. Of run
+B's 44 unmatched fees, about 19 are the same fee at the same price as a key line but under the
+scorer's 60% word overlap (the key quote runs into the next table cell, or holds only the price);
+about 10 are a second Knox row whose key line was taken by a twin row; about 6 are prices the key
+has wrong against the text or misses; about 9 are fees outside the families or not in the key.
+Spend: $7.18 for these three runs, $14.00 in all.
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed.
