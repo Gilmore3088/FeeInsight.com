@@ -62,9 +62,30 @@ export function search(source: StandardSource, query: string): string {
   return hits.length ? hits.join('\n') : `No line holds "${query}".`;
 }
 
+const NAME_FILLER = new Set(['fee', 'fees', 'charge', 'charges', 'the', 'and', 'for', 'per', 'each']);
+export const NAME_SHARE = 0.5; // share of the fee name's telling words the quote must hold
+
+/** Knox's own rule on top of the quote check: a quote that holds less than half of the fee
+ * name's telling words is only the tail of a row ("$30.00/Item (each"), so it is sent back to be
+ * quoted from the fee's name. A name with no telling word passes. */
+export function namePart(feeName: string, quote: string): string | null {
+  const q = quote.toLowerCase().replace(/\s+/g, ' ');
+  const wanted = (feeName.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !NAME_FILLER.has(w));
+  if (!wanted.length) return null;
+  const share = wanted.filter((w) => q.includes(w)).length / wanted.length;
+  return share < NAME_SHARE ? 'the quote holds less than half of the fee name; quote the row from the start of the fee\'s name through its price' : null;
+}
+
 /** The quote check, with one help: when the quote is on another page than the one claimed, the
  * page is set from where the quote is, since the page is a fact of the text, not of the reading. */
 export function check(record: FeeRecord, source: StandardSource): { record: FeeRecord; result: CheckResult } {
+  const out = placedCheck(record, source);
+  const tail = namePart(record.feeName, record.quote);
+  if (!tail) return out;
+  return { record: out.record, result: { ...out.result, ok: false, problems: [...out.result.problems, tail] } };
+}
+
+function placedCheck(record: FeeRecord, source: StandardSource): { record: FeeRecord; result: CheckResult } {
   let result = checkFee(record, source);
   if (!result.ok && result.page !== record.page && result.problems.some((p) => p.startsWith('the quote is not on'))) {
     const moved = { ...record, page: result.page };

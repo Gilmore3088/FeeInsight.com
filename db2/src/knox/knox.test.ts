@@ -7,7 +7,7 @@ import { createModelClient, InMemoryLedger, type Transport, type TransportReques
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { dedupe, institutionFeeLines, MAX_TURNS, parseReply, readDocument, splitSlashPrices, toRecord } from './read.ts';
-import { check, excerpt, search } from './tools.ts';
+import { check, excerpt, namePart, search } from './tools.ts';
 
 const PAGE1 = 'Schedule of Fees\nWire transfer $25.00\nStop payment $30.00';
 const PAGE2 = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\nRegular Checking monthly service fee $8.00\nSafe deposit box $40.00';
@@ -164,4 +164,17 @@ test('should_keep_a_business_fee_labelled_business_since_the_key_records_every_l
   assert.equal(r.fees.length, 1);
   assert.equal(r.fees[0].audience, 'business');
   assert.equal(institutionFeeLines([r])[0].audience, 'business');
+});
+
+test('should_send_back_a_quote_that_holds_only_the_tail_of_a_row', async () => {
+  assert.match(namePart('Returned Check Item Fee', '$30.00/Item (each') ?? '', /less than half of the fee name/);
+  assert.equal(namePart('Returned Item', '$30.00/Item (each'), null);
+  assert.equal(namePart('NSF Fee', 'NSF Fee $32.00 per item'), null);
+  assert.equal(namePart('Fee', '$5.00'), null);
+  const tail = fee({ feeName: 'Overdraft Protection Transfer', quote: '$32.00 per item' });
+  const { c, requests } = client([submit([tail]), submit([fee()])]);
+  const r = await readDocument(input(c));
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].messages.at(-1)!.content, /less than half of the fee name/);
+  assert.equal(r.fees.length, 1);
 });
