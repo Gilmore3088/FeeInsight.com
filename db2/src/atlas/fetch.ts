@@ -76,7 +76,7 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
     const docs = input.list.flatMap((inst) => currentDocuments(state, inst.id));
     const files: FileDocument[] = docs.map((d) => ({
       sourceDocumentId: fileIdOf(d.institutionId, d.contentSha256), institutionId: d.institutionId,
-      filePath: join(input.outDir, d.storagePath), format: d.format,
+      filePath: join(input.outDir, d.storagePath), format: d.format, fetchedAt: d.fetchedAt,
     }));
     const visits: Record<string, number> = {};
     for (const r of report.institutions) {

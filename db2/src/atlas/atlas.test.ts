@@ -19,8 +19,8 @@ import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\n'
   + 'Safe deposit box $40.00';
 const TEXTS: Record<string, StoredText> = {
-  7: { institutionId: 100, text: TEXT, pageStarts: null },
-  8: { institutionId: 200, text: TEXT, pageStarts: null },
+  7: { institutionId: 100, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
+  8: { institutionId: 200, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
 };
 const PRICES = { m: { inputPerMillion: 2, outputPerMillion: 10 } }; // $0.003 per fake call
 const CALL_USD = 0.003;
@@ -109,7 +109,7 @@ function setup(o: SetupOptions = {}) {
   const budget = o.budget ?? 5;
   const client = cycleClient({ transport: fake.transport, prices: PRICES, ledger, budgetUsd: budget, now });
   const input: CycleInput = {
-    runId: `atlas-test-${tick++}`, outDir, client, ledger, model: 'm', cycleBudgetUsd: budget,
+    runId: `atlas-test-${tick++}`, outDir, publishDir: join(outDir, 'hamilton'), client, ledger, model: 'm', cycleBudgetUsd: budget,
     texts: o.texts ?? TEXTS, textsPath: 'texts.json', key: o.k ?? key(), keyPath: 'practice-key.json', now,
   };
   return { input, ledger, ledgerPath, outDir, requests: fake.requests };
@@ -125,8 +125,10 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.status, 'complete');
   assert.deepEqual(record.stages.map((s) => [s.name, s.status]), [
     ['magellan', 'skipped'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
-    ['deming', 'ok'], ['casebook', 'skipped'],
+    ['deming', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
   ]);
+  assert.equal(stage(record, 'hamilton').counts.published, 4);
+  assert.ok(existsSync(join(stage(record, 'hamilton').outputs.version, 'catalog.json')));
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
   assert.equal(stage(record, 'darwin').counts.kept, 4);
   assert.equal(record.score.final!.precision, 1);
@@ -158,6 +160,9 @@ test('should_write_a_gate_issue_draft_when_recall_is_under_the_gate', async () =
   const draft = readFileSync(record.issues[0], 'utf8');
   assert.match(draft.split('\n')[0], /^# Atlas: recall under the gate/);
   assert.match(draft, /recall: 66\.7% against a gate of 85\.0%: FAIL/);
+  assert.equal(stage(record, 'hamilton').status, 'skipped');
+  assert.match(stage(record, 'hamilton').note, /did not pass its gates/);
+  assert.equal(existsSync(join(input.publishDir, 'latest.json')), false);
 });
 
 test('should_flag_a_drop_of_more_than_one_point_against_the_previous_run', async () => {

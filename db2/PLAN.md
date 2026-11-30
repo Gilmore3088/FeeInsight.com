@@ -21,7 +21,7 @@ code in `db2/src/<name>/`, one job each (plain-code checks such as the quote che
 | Knox | Reads fees with exact quote, product, tier and audience | built (`src/knox`) |
 | Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | built (`src/darwin`), not yet scored |
 | Deming | Owns the score and the casebook: every confirmed mistake becomes a permanent test | scorer and casebook built (`src/deming`, `casebook/`) |
-| Hamilton | Publishes fees that pass every gate | milestone 5, needs James |
+| Hamilton | Publishes fees that pass every gate | built (`src/hamilton`), plain code; writes versioned files only, the site does not read them; cutover needs James |
 | Hoovie | Loads public regulator and survey data | to build; timing not yet set |
 
 The sealed key is not an agent: only James's confirmation session and a separate Deming scoring
@@ -236,9 +236,27 @@ version differ by about 2 points: James decides when a drop becomes a hard fail.
 Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger out/ledger.jsonl
 --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
 
+## Hamilton: the publisher (2026-11-30, branch db2/hamilton)
+Built in `src/hamilton/` (plain code, no model, no database, no network; rules in
+`docs/hamilton.md`). Atlas's last stage, skipped with a reason unless the run is complete and its
+gates passed; also `npm run hamilton -- --run <run record>`. A fee publishes only when Darwin kept
+it, it passed today's quote check, and its document was fetched within 90 days (unknown fetch
+date: held and listed). `disputed_type` and `incomplete_audience` are held until James decides
+(`HELD_FLAGS`, one line); `incomplete_product` publishes with the product unknown. Dollar fees go
+to `catalog.json`, rate fees to `rate-catalog.json`, with `held.json`, `diff.json` (added,
+removed, price changed against the last version) and `summary.json`, in
+`out/hamilton/<run id>/`; `latest.json` points at the newest. A version is never edited; an
+older run never replaces a newer one; an empty version is not written. `read.ts` reads the latest
+catalog by institution, by family and as a peer median per unit. Atlas now writes
+`documents.json` (fetch date and origin per document); stored texts carry a fetch date only if the
+read-only copy gives one, so today such fees are held as `fetch_date_unknown`. No run has passed
+the gates yet, so nothing has been published.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.
 - Decide the scoring rule and practice-key fixes (#3041) before any sealed-key score.
 - Access to the DB2 Supabase project: the connector here sees only DB1's project.
+- Hamilton: whether `disputed_type` and `incomplete_audience` fees may publish (`HELD_FLAGS`),
+  whether a score drop (`barPassed` false) should block publishing, and the cutover itself.
 - Freeze of DB1 (auto-merge, lanes, feature work): a change to the live system, so his call.
