@@ -7,7 +7,7 @@ import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { validateFee, type FeeRecord } from './record.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-1';
+export const QUOTE_CHECK_VERSION = 'quote-check-2';
 
 export interface CheckResult {
   ok: boolean;
@@ -32,7 +32,10 @@ const WELL_FORMED = /^(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?$/; // commas only as 
  * "%" or "percent" is a percent and never money. A number with misplaced commas is nothing. */
 export function figuresIn(text: string): Figures {
   const out: Figures = { money: [], percents: [] };
-  for (const m of normalizeText(text).matchAll(FIGURE)) {
+  // Leader dots ("Coin counting........5%") are a gap between a fee's name and its price, not part
+  // of the number, so a run of two or more points is read as a space (quote-check-2). A run right
+  // after a digit ("1..5%", "$1..50") may be a mistyped decimal, so it is left alone and fails safe.
+  for (const m of normalizeText(text).replace(/(?<![\d.])\.{2,}/g, ' ').matchAll(FIGURE)) {
     const parts = WELL_FORMED.exec(m[2].replace(/[.,]+$/, '')); // drop sentence punctuation
     if (!parts || !/\d/.test(parts[0])) continue;
     const value = Number(`${parts[1].replace(/,/g, '') || '0'}.${parts[2] ?? '0'}`);

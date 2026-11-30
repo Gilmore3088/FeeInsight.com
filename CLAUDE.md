@@ -4,7 +4,7 @@
 Fee Insight is the company and site (feeinsight.com). Bank Fee Index is its product
 (the dataset/index); Hamilton is the paid workspace; never "Hamilton Pro" ("Pro" only marks who has paid). Never name the site as the product.
 Brand strings live in `src/lib/constants.ts`; `scripts/ci-guards.sh brand-kill` enforces it.
-Contact stays hello@bankfeeindex.com until feeinsight.com mail exists.
+Contact is hello@feeinsight.com (`CONTACT_EMAIL`; feeinsight.com receives mail via ImprovMX). Site email still sends from hello@bankfeeindex.com (`SENDING_EMAIL`).
 
 ## Money thesis
 A bank/CU marketing, product or pricing manager subscribes to Hamilton, paid

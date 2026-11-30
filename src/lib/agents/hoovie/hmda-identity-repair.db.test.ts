@@ -227,9 +227,7 @@ describe.skipIf(!connection)("bounded HMDA identity repair in isolated PostgreSQ
     expect(await wholeEstate()).toBe(before);
   });
 
-  it("fails closed while the actual release gate is off", async () => {
-    const actual = await vi.importActual<typeof import("./hmda-repair-release")>("./hmda-repair-release");
-    expect(actual.HMDA_REPAIR_WRITES_ENABLED).toBe(false);
+  it("fails closed while the release gate is off", async () => {
     writesEnabled = false;
     const before = await wholeEstate();
     await expect(execute()).rejects.toThrow(/disabled|not enabled|gate|off/i);

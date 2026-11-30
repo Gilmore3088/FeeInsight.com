@@ -141,7 +141,7 @@ export function FeeComparison({ name, lines, names, branches, footprint }: FeeCo
             <span>Higher</span>
           </span>
           <span className="text-right">Price</span>
-          <span className="text-right">vs median</span>
+          <span className="text-right">vs. median</span>
           <span className="hidden text-right sm:block print:block">Position</span>
         </div>
         <ul aria-label={`${name}'s fees against local competitors`}>

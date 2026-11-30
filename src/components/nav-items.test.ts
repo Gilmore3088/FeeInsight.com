@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HEADER_CTA_NAV, menuLinks, MOBILE_NAV_SECTIONS, navItemsFor, PRIMARY_CTA_NAV, PRO_PLANS_NAV, PRODUCT_NAV_GROUPS, PUBLIC_NAV_ITEMS, RESOURCES_NAV } from "./nav-items";
+import { HEADER_CTA_NAV, isConsumerPath, menuLinks, MOBILE_NAV_SECTIONS, navItemsFor, PRIMARY_CTA_NAV, PRO_PLANS_NAV, PRODUCT_NAV_GROUPS, PUBLIC_NAV_ITEMS, RESOURCES_NAV } from "./nav-items";
 
 describe("navItemsFor", () => {
   it("gives Pro users the Hamilton workspace menu, not the old tool names", () => {
@@ -73,5 +73,14 @@ describe("navItemsFor", () => {
     const consumerSection = MOBILE_NAV_SECTIONS.find((section) => section.heading === "For consumers");
     expect(consumerSection?.items.map((item) => item.href)).toEqual(["/for-consumers", "/guides", "/institutions"]);
     expect(MOBILE_NAV_SECTIONS.flatMap((section) => section.items).filter((item) => item.href === "/guides")).toHaveLength(1);
+  });
+});
+
+describe("isConsumerPath", () => {
+  it("should_match_the_consumer_home_and_guides_but_not_pro_guides_or_other_pages", () => {
+    for (const path of ["/for-consumers", "/guides", "/guides/overdraft-fees"]) expect(isConsumerPath(path)).toBe(true);
+    for (const path of ["/", "/fees", "/guides/pro", "/guides/pro/x", "/for-consumers-x", null]) {
+      expect(isConsumerPath(path)).toBe(false);
+    }
   });
 });

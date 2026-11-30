@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+// These mocked-db tests cover the sync itself with hold collection off; fdic-universe.db.test.ts
+// covers it on (FDIC_IDENTITY_HOLD_WRITES_ENABLED shipped on 2026-11-29).
+vi.mock("@/lib/agents/hoovie/hmda-repair-release", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  FDIC_IDENTITY_HOLD_WRITES_ENABLED: false,
+}));
+
 import {
   assignFdicRows,
   fdicRefreshHours,

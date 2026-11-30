@@ -335,7 +335,7 @@ describe("Hamilton introduction", () => {
     const html = renderToStaticMarkup(<LandingHamilton />);
     expect(html).toContain("Make fee decisions");
     expect(html).toContain("you can defend.");
-    expect(text(html)).toContain("Hamilton, the Fee Insight Pro workspace, turns a pricing question into an answer your committee can check.");
+    expect(text(html)).toContain("Hamilton, Fee Insight’s pricing workspace, turns a pricing question into an answer your committee can check.");
     expect(HAMILTON_STEPS.map((s) => s.name)).toEqual(["Ask", "Gather", "Weigh", "Brief"]);
     expect(html.match(/data-hamilton-step=/g)).toHaveLength(4);
     // No walkthrough, no carousel and none of the demo bank's figures (James's review, Oct 19).

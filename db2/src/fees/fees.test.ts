@@ -348,3 +348,23 @@ test('0004_fees.sql carries the same lists and rules as the code', () => {
   assert.equal(columns.length, 23);
   for (const c of columns) assert.ok(sql.includes(`comment on column public.fees.${c} is`), `no comment on ${c}`);
 });
+
+test('leader dots are a gap before a price, not part of the number (quote-check-2)', () => {
+  assert.deepEqual(figuresIn('Coin counting, non-members........7%').percents, [7]);
+  assert.deepEqual(figuresIn('Foreign transaction fee . . . . 1%').percents, [1]);
+  assert.deepEqual(figuresIn('Stop payment.....30.00').money, [30]);
+  assert.deepEqual(figuresIn('Cash-back fee.......1% ($1.00 minimum)'), { money: [1], percents: [1] });
+  // A single point is still a decimal point, and "1.5%" is still one and a half percent.
+  assert.deepEqual(figuresIn('Rate 1.5% per item').percents, [1.5]);
+  assert.deepEqual(figuresIn('$.50 per page').money, [0.5]);
+  // A doubled point between digits may be a mistyped decimal: it is never read as a gap, so no
+  // wrong amount passes ("$1..50" is not $1, "1..5%" is not 5%).
+  assert.deepEqual(figuresIn('$1..50 per item'), { money: [], percents: [] });
+  assert.deepEqual(figuresIn('1..5% of the amount'), { money: [], percents: [] });
+  assert.deepEqual(figuresIn('$2..00').money, []);
+  // Three or more points after a digit too: the run may not be split partway.
+  assert.deepEqual(figuresIn('1...5% of the amount'), { money: [], percents: [] });
+  assert.deepEqual(figuresIn('$1...50 per item').money, []);
+  assert.deepEqual(figuresIn('$2...00').money, []);
+  assert.deepEqual(figuresIn('Item 2...30.00').money, []);
+});

@@ -446,7 +446,7 @@ export function MarketReportBody({ report, eyebrow, preparedOn, actions, contact
                 </li>
                 <li>
                   Each dot is {name}&apos;s fee ranked among the competitors that publish it; the shaded band is their middle 50% and the
-                  line their median. &ldquo;vs median&rdquo; is {name}&apos;s compared value less the local median.
+                  line their median. &ldquo;vs. median&rdquo; is {name}&apos;s compared value less the local median.
                 </li>
                 <li>&ldquo;Charging less&rdquo; counts competitors whose published fee is lower than {name}&apos;s.</li>
                 {revenue && (

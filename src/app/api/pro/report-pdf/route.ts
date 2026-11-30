@@ -51,7 +51,6 @@ function pdfResponse(buffer: Buffer | Uint8Array, filename: string): NextRespons
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${filename}"`,
-      "Content-Length": uint8.byteLength.toString(),
       "Cache-Control": "no-store",
     },
   });
@@ -196,7 +195,6 @@ async function handlePOST(req: NextRequest): Promise<NextResponse> {
         headers: {
           "Content-Type": "application/pdf",
           "Content-Disposition": `attachment; filename="${filename}"`,
-          "Content-Length": uint8.byteLength.toString(),
           "Cache-Control": "no-store",
         },
       });
@@ -245,7 +243,6 @@ async function handlePOST(req: NextRequest): Promise<NextResponse> {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}"`,
-        "Content-Length": uint8.byteLength.toString(),
         "Cache-Control": "no-store",
       },
     });

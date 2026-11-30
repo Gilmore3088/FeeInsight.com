@@ -19,6 +19,11 @@ Plan: "FeeInsight DB2: what's wrong and the plan" (https://claude.ai/artifact/MQ
 - `src/fees/`: the fee record, the full quote check and the publish rule (plain code). See
   `docs/fee-record.md`. `supabase/migrations/0004_fees.sql` is the table: one row per price, never deleted.
 
+- `src/knox/`: Knox's reader for overdraft, NSF and monthly maintenance fees. A model with one job,
+  its own tools and a turn budget, run through the wrapper; only fees that pass the quote check are kept.
+- `src/darwin/`: Darwin, the independent checker. It re-reads each fee Knox kept against the stored
+  text and keeps or rejects it with a reason from a fixed list. See `docs/darwin.md`.
+
 ## Order of work
 1. Answer key: draw 30 random institutions, record every fee line, a person confirms 20%.
 2. Fee reader: reads the stored original documents, under 5,000 lines.
