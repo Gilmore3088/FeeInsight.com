@@ -140,6 +140,19 @@ Run (after a Knox run, which now also writes `<out>.records.json`):
 same key: Darwin earns its place only if precision rises beyond run-to-run noise without recall
 falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
 
+## Deming's casebook (2026-11-30, branch db2/deming-casebook)
+Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.
+A case holds its text (an excerpt, until DB2's stored texts are reachable), what the pipeline must
+or must not keep from that text, the agent that caused it, the cause, and who confirmed it and
+when. `casebook/INDEX.json` lists every id ever given, so no case is lost or renumbered. Cases are
+matched to a run by text id. `npm run casebook` checks the files (CI runs it); with `-- --fees <knox records.json> --report <report.json>` it checks a Knox run, and with
+`-- --verdicts <darwin verdicts.json>` a Darwin run; it exits 1 if any case fails. Plain code, no
+model (`docs/casebook.md`). A fee Darwin never checked fails its cases rather than passing.
+Seed cases, from the practice-key review above: C0001 (a "$0/$25" cell read as a range) and C0002
+(a dormant fee filed as monthly maintenance), both on repo fixture text. Paper statement, service
+or equipment fees and tail-only quotes are written down in the doc but wait for the practice
+document's text. Not yet run on a real Knox run of the casebook texts (that costs model calls).
+
 ## Magellan: the source finder (2026-11-30, branch db2/magellan)
 Built in `src/magellan/` (1,015 non-test lines; rules in `docs/magellan.md`). A model with one job
 (`prompt.ts`): choose which public links are an institution's fee sources and label each one. Its
