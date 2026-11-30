@@ -427,11 +427,11 @@
     "amountUsd": 10
    },
    "change": {
-    "quote": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00"
+    "quote": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00"
    },
    "add": null,
-   "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00",
-   "why": "The key quote \"Customer | $10.00 | Internal Transfer | $10.00\" holds no fee name; the row above it names the fee, \"Cashier’s Check\".",
+   "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00",
+   "why": "The key quote \"Customer | $10.00 | Internal Transfer | $10.00\" holds no fee name and runs into the next column (\"Internal Transfer\"). The row above names the fee, \"Cashier’s Check\"; the quote now runs from that name to this price and stops there.",
    "decision": null,
    "decidedBy": null
   },
@@ -450,11 +450,11 @@
     "amountUsd": 35
    },
    "change": {
-    "quote": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00 | Charge Back Check (loan payment) | $25.00"
+    "quote": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00"
    },
    "add": null,
-   "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00 | Charge Back Check (loan payment) | $25.00",
-   "why": "The key quote \"Non-Customer | $35.00 | ...\" holds no fee name; two rows above it the table names the fee, \"Cashier’s Check\".",
+   "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00",
+   "why": "The key quote \"Non-Customer | $35.00 | Charge Back Check ...\" holds no fee name and runs into the next column. Two rows above, the table names the fee, \"Cashier’s Check\"; the quote now runs from that name to this price and stops there.",
    "decision": null,
    "decidedBy": null
   },
@@ -3942,11 +3942,11 @@
     "amountUsd": 5
    },
    "change": {
-    "feeName": "mortgage lien release"
+    "feeName": "other lending fee"
    },
    "add": null,
    "evidence": "Lien Release Replacement Fee | $5.00",
-   "why": "A loan or mortgage fee (\"Lien Release Replacement Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"mortgage lien release\", which is outside the 23 families (loans are out of scope).",
+   "why": "A loan or mortgage fee (\"Lien Release Replacement Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
    "decision": null,
    "decidedBy": null
   },
@@ -3970,6 +3970,86 @@
    "add": null,
    "evidence": "Duplicate Lien Release | $10/each",
    "why": "A loan or mortgage fee (\"Duplicate Lien Release\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"mortgage lien release\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0161",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "check cashing",
+    "quote": "account which falls below the required $25.00 minimum balance. 4Closure | Acceptance of a check with a 5% of dollar",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Acceptance of a check with a non-member payee | 5% of dollar amount"
+   },
+   "add": null,
+   "evidence": "Acceptance of a check with a non-member payee | 5% of dollar amount",
+   "why": "The stored text prints \"Acceptance of a check with a non-member payee | 5% of dollar amount\" (check cashing). The key quote is not in the text and records the price as \"varies\".",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0162",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4875,
+   "textId": 58,
+   "line": {
+    "institutionId": 4875,
+    "feeName": "card foreign txn",
+    "quote": "Rush Fee for Card | 2% of the transaction amount in US dollars | If the average daily balance in a Premium Checking",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Foreign Transaction Fee - Visa® Debit Cards | Premium Checking Low Balance Fee ..................... $5\nRush Fee for Card | 2% of the transaction amount in US dollars"
+   },
+   "add": null,
+   "evidence": "Foreign Transaction Fee - Visa® Debit Cards | Premium Checking Low Balance Fee ..................... $5\nRush Fee for Card | 2% of the transaction amount in US dollars",
+   "why": "The text is laid out in two columns: the heading \"Foreign Transaction Fee - Visa® Debit Cards\" is followed, in the same column, by \"2% of the transaction amount in US dollars\" (the \"Rush Fee for Card\" cell between them belongs to the other column). The key records the price as \"varies\".",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0163",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8299,
+   "textId": 105,
+   "line": {
+    "institutionId": 8299,
+    "feeName": "card foreign txn",
+    "quote": "Foreign Transaction Fee | 1.00% each transaction (U.S. Dollar conversion)",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Foreign Transaction Fee | 1.00% each transaction (U.S. Dollar conversion)",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
    "decision": null,
    "decidedBy": null
   }
