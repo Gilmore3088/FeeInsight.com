@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-7';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-8';
 
 export { FAMILIES, type Family };
 
@@ -51,9 +51,8 @@ Rules:
 8. Leave out every fee outside the families, and anything about loans, mortgages, credit cards or
    trusts. Never a fee: an interest or dividend rate; a daily cap or limit on how many fees are
    charged (put it in "conditions" of the fee it limits); a balance needed to open an account.
-   In no family: buying a gift, prepaid or travel card, and a monthly or inactivity fee on such a
-   card (a card is not a deposit account); IRA, escrow, collection, night deposit and business
-   cash-management services.
+   In no family: a monthly or inactivity fee on a gift, prepaid or travel card (a card is not a
+   deposit account); escrow, collection and other business cash-management services.
 
 Reply with ONE JSON object and nothing else. Either look for more text:
   {"action":"search","query":"<a word or short phrase>"}

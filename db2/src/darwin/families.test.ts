@@ -42,6 +42,9 @@ const v = (verdict: 'kept' | 'rejected', reason: any, correction: any = null) =>
 test('should_give_darwin_the_meaning_of_every_family', () => {
   for (const d of FAMILY_DEFS) assert.ok(SYSTEM_PROMPT.includes(`- ${d.id}: ${d.meaning}.`), d.id);
   assert.doesNotMatch(SYSTEM_PROMPT, /outside every type above \(a deposited item returned, a\s+stop payment/, 'those are families now');
+  assert.doesNotMatch(SYSTEM_PROMPT, /an IRA or night\s+deposit fee/, 'IRA and night deposit are families now');
+  assert.doesNotMatch(SYSTEM_PROMPT, /buying a gift or prepaid card/, 'buying a gift card is gift_card now');
+  for (const f of ['ira', 'ach', 'night_deposit', 'gift_card', 'courier', 'mobile_deposit']) assert.ok(SYSTEM_PROMPT.includes(`   - ${f}: `), f);
 });
 
 test('should_keep_a_suggested_family_only_when_it_is_on_the_list', () => {

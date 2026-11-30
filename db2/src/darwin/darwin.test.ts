@@ -307,7 +307,7 @@ test('should_reject_a_monthly_fee_whose_recorded_product_is_plainly_a_card', () 
     assert.equal(settle(kept, cardFee(p)).verdict, 'kept', p);
   }
   assert.equal(cardProduct({ ...nsf, record: rec({ product: 'Gift Card' }) }), null, 'only fees on the deposit account itself');
-  assert.ok(SYSTEM_PROMPT.includes('a monthly or inactivity fee on a card'));
+  assert.ok(SYSTEM_PROMPT.includes('a monthly or inactivity fee on a gift or prepaid card'));
 });
 
 test('should_never_reject_on_a_card_the_model_only_suggested', () => {

@@ -5,7 +5,7 @@
 
 import { FAMILY_MEANING } from '../fees/families.ts';
 
-export const DARWIN_PROMPT_VERSION = 'darwin-prompt-5';
+export const DARWIN_PROMPT_VERSION = 'darwin-prompt-6';
 
 /** What each fee type covers: the shared family list (src/fees/families.ts), every family. */
 export { FAMILY_MEANING };
@@ -49,8 +49,7 @@ A fee printed as free, none or $0 is a fee at no charge, the way the record keep
 
 Reject a fee only when the text contradicts the record, with the first reason that applies:
 - wrong_fee_type: the line names a fee outside every type above (a loan, mortgage or credit card
-  fee, buying a gift or prepaid card, a monthly or inactivity fee on a card, an IRA or night
-  deposit fee).
+  fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee).
 - wrong_price: the price belongs to another fee, column, tier or account, or is a cap, limit or
   minimum rather than the fee.
 - wrong_product: the record names a product or tier the text does not put this price under.

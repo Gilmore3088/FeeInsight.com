@@ -32,7 +32,9 @@ test('should_map_every_family_to_key_names_with_no_name_in_two_families', () => 
   const all = keyNames(FAMILIES);
   assert.equal(new Set(all).size, all.length, 'a key name is in one family only');
   for (const f of FAMILIES) assert.ok(KEY_NAMES_BY_FAMILY[f].length > 0, f);
-  for (const n of ['od daily cap', 'nsf daily cap', 'other lending fee', 'late payment', 'gift card purchase']) assert.equal(familyOfKeyName(n), null, n);
+  for (const n of ['od daily cap', 'nsf daily cap', 'other lending fee', 'late payment', 'cash advance', 'unmapped', 'zelle fee']) assert.equal(familyOfKeyName(n), null, n);
+  for (const [n, f] of [['ira termination', 'ira'], ['ach return', 'ach'], ['night deposit', 'night_deposit'], ['gift card purchase', 'gift_card'],
+    ['prepaid card reload', 'gift_card'], ['courier delivery', 'courier'], ['mobile deposit', 'mobile_deposit']]) assert.equal(familyOfKeyName(n), f, n);
   assert.equal(familyOfKeyName('Safe Deposit Box'), 'safe_deposit_box');
   assert.equal(familyOfKeyName('returned mail'), 'research_copy', 'printed fee text the key records');
 });

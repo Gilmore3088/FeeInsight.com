@@ -45,8 +45,8 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `quote_too_short` | rejected | plain code | A fee that varies is quoted with fewer than two words. |
 | `name_not_in_quote` | rejected | plain code | No word of the fee name is in the quote. |
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
-| `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a loan or mortgage fee, buying a gift card, a monthly or inactivity fee on a card). |
-| `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit. |
+| `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a loan, mortgage or credit card fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee). |
+| `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit |
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
