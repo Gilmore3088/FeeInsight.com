@@ -71,7 +71,10 @@ export interface RunRecord {
   stoppedAt: Stop | null;
   model: string;
   versions: Record<string, string>;
-  key: { path: string; name: string; kind: string; institutions: number; lines: number } | null;
+  key: {
+    path: string; name: string; kind: string; institutions: number; lines: number;
+    linesByFamily: Record<string, number>; // key lines per fee family, and "outside" every family
+  } | null;
   budget: {
     cycleBudgetUsd: number; capUsd: number; pauseAtUsd: number;
     ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number;

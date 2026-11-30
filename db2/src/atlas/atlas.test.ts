@@ -490,3 +490,23 @@ test('should_score_only_practice_texts_even_when_a_case_text_names_a_key_institu
   assert.equal(record.score.final!.covered, 2, 'its fee is not counted for institution 300');
   assert.equal(record.score.final!.readerFees, 4);
 });
+
+test('should_run_a_whole_key_with_every_family_and_record_its_lines_by_family', async () => {
+  const whole = key([
+    line(100, 7, 'nsf'), line(100, 7, 'safe deposit box', 40), line(200, 8, 'wire domestic outgoing', 25),
+    line(200, 8, 'stop payment', 30), line(200, 8, 'other lending fee', 20),
+  ]);
+  const { input, ledger } = setup({ k: { ...whole, name: 'practice-whole' } });
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'complete');
+  assert.equal(record.key!.lines, 9);
+  assert.deepEqual(record.key!.linesByFamily, { outside: 5, nsf: 1, safe_deposit_box: 1, wire: 1, stop_payment: 1 });
+  assert.equal(record.score.final!.keyLines, 9);
+
+  const three = setup({ k: { ...key([line(100, 7, 'monthly maintenance', 10)]), name: 'practice-three' } });
+  const r3 = await runCycle(three.input);
+  three.ledger.release();
+  assert.equal(r3.record.status, 'complete', 'a three-family key still runs');
+  assert.equal(r3.record.key!.linesByFamily.monthly_maintenance, 1);
+});

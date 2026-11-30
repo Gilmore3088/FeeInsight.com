@@ -73,7 +73,7 @@ read, so that case fails rather than passing on nothing. A case whose text the r
 always fails: it was not tested.
 
 `--fees` takes Knox's records file (`<out>.records.json`). Each record names the text it was read
-from and its family (`overdraft`, `nsf`, `monthly_maintenance`), so a case can catch a fee filed
+from and its family (an id from `src/fees/families.ts`; the validator refuses any other), so a case can catch a fee filed
 under the wrong one. Knox's plain fees file names no text, so it is refused.
 
 ## Darwin

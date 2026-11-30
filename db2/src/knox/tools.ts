@@ -1,12 +1,43 @@
-// Knox's tools, all plain code: pick the parts of a document that mention the three families,
+// Knox's tools, all plain code: pick the parts of a document that mention a fee family,
 // search the document for more, and run the quote check on what Knox hands in.
 
 import type { StandardSource } from '../rosetta/convert.ts';
 import { checkFee, type CheckResult } from '../fees/quote-check.ts';
 import type { FeeRecord } from '../fees/record.ts';
+import type { Family } from '../fees/families.ts';
 
-// Words that point at overdraft, NSF or monthly maintenance lines. Generic, never bank-specific.
-const FAMILY_WORDS = /overdr|overdraw|courtesy|bounce|paid item|insufficient|non-?sufficient|\bnsf\b|returned|return item|unpaid|maintenance|monthly|service charge|service fee|account fee|minimum balance|below minimum|per statement|statement cycle/i;
+// Words that point at each family's lines. Generic, never bank-specific.
+export const FAMILY_WORDS: Record<Family, RegExp> = {
+  overdraft: /overdr|overdraw|courtesy|bounce|paid item|negative balance/i,
+  nsf: /insufficient|non-?sufficient|\bnsf\b|returned|return(ed)? item|unpaid/i,
+  od_transfer: /overdr.*transfer|transfer.*overdr|\bsweep|protection/i,
+  monthly_maintenance: /maintenance|monthly|service charge|service fee|account fee|per statement|statement cycle/i,
+  minimum_balance: /minimum|below min|low balance|balance falls/i,
+  dormant: /dormant|inactiv|abandon/i,
+  early_closure: /clos(e|ed|ing|ure)/i,
+  paper_statement: /statement/i,
+  stop_payment: /stop pay|stop\b/i,
+  atm: /\batm\b|inquir|foreign atm|non-?network|surcharge/i,
+  wire: /\bwires?\b|wire transfer/i,
+  official_check: /cashier|official check|teller check|bank check|money order/i,
+  counter_check: /counter check|temporary check|starter check|check (order|printing)|checks? \(per/i,
+  card_replacement: /card|\bpin\b/i,
+  foreign_transaction: /foreign|international|currency|cross-?border/i,
+  deposited_item_return: /deposit(ed)? item|returned deposit|charge-?back|cashed item/i,
+  research_copy: /research|copy|copies|photocop|image|printout|fax|verification|confirmation|reconcil|returned mail|bad address/i,
+  safe_deposit_box: /safe deposit|\bbox\b|drill|\d+\s*["”'’]?\s*x\s*\d+/i,
+  check_cashing: /check cashing|cash(ing)? (a )?check/i,
+  legal_process: /levy|levies|garnish|subpoena|summons|legal|attachment|lien/i,
+  notary: /notar/i,
+  bill_pay: /bill pay|bill payment|billpay/i,
+  coin_counting: /coin|currency (count|order)/i,
+};
+const ANY_FAMILY = new RegExp(Object.values(FAMILY_WORDS).map((r) => r.source).join('|'), 'i');
+
+/** The families whose words a line holds. */
+export function familiesIn(line: string): Family[] {
+  return (Object.keys(FAMILY_WORDS) as Family[]).filter((f) => FAMILY_WORDS[f].test(line));
+}
 const CONTEXT_LINES = 2;
 export const EXCERPT_LIMIT = 60_000; // characters sent in the first message
 const SEARCH_HITS = 25;
@@ -23,7 +54,7 @@ export function excerpt(source: StandardSource, limit = EXCERPT_LIMIT): { text: 
     const lines = pg.text.split('\n');
     const keep = new Set<number>();
     lines.forEach((l, i) => {
-      if (!FAMILY_WORDS.test(l)) return;
+      if (!ANY_FAMILY.test(l)) return;
       for (let j = Math.max(0, i - CONTEXT_LINES); j <= Math.min(lines.length - 1, i + CONTEXT_LINES); j++) keep.add(j);
     });
     if (!keep.size) continue;

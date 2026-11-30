@@ -14,7 +14,7 @@ A document line that holds two prices (a consumer price and a business price, sa
 | Source document and page | yes | The stored document the fee was read from, and the page. No document, no fee. A web page has no pages, so its page is left empty. |
 | Quote | yes | The bank's exact words that hold the fee's name and its price. |
 | Fee name | yes | As the bank writes it. |
-| Category | no | From one fixed list. Empty means "not yet sorted". It is never a guess. The list itself is a later piece. |
+| Category | no | From one fixed list. Empty means "not yet sorted". It is never a guess. Not set yet: Knox and Darwin carry each fee's family (`docs/families.md`) beside the record; making it the category is a later piece. |
 | Price kind | yes | `flat`, `rate`, `range`, `free` or `varies`. |
 | Amount, highest amount, percent | by kind | As printed. See the rules below. |
 | Unit | yes | `per_item`, `per_day`, `per_month`, `per_quarter`, `per_year`, `per_statement`, `one_time`, `per_hour` or `other`. |
