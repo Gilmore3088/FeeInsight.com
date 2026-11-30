@@ -99,7 +99,7 @@ describe("sendReportRequestNotifications", () => {
 
     const [internal, reply] = sentBodies(fetchMock);
     expect(internal.from).toBe("Fee Insight <invites@example.com>");
-    expect(internal.to).toBe("hello@bankfeeindex.com");
+    expect(internal.to).toBe("hello@feeinsight.com");
     expect(internal.reply_to).toBe("dana@examplecu.org");
     expect(internal.subject).toBe(
       "New report request: Example Credit Union — Dana Lee, dana@examplecu.org, VP Retail",
@@ -110,7 +110,7 @@ describe("sendReportRequestNotifications", () => {
     expect(internal.html).toContain("/admin/leads");
 
     expect(reply.to).toBe("dana@examplecu.org");
-    expect(reply.reply_to).toBe("hello@bankfeeindex.com");
+    expect(reply.reply_to).toBe("hello@feeinsight.com");
     expect(reply.subject).toBe("We received your request for Example Credit Union");
     expect(reply.text).toContain("The institution report is paid");
     expect(reply.text).toContain("2. We reply within one business day with the report's scope and price.");

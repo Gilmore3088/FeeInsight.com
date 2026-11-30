@@ -1,6 +1,6 @@
 import { withApiRoutePolicy } from "@/lib/api-hardening/route-wrapper";
 import { NextResponse } from "next/server";
-import { SITE_NAME, SITE_URL } from "@/lib/constants";
+import { CONTACT_EMAIL, SITE_NAME, SITE_URL } from "@/lib/constants";
 import { API_ERROR_CODES, API_VERSION } from "@/lib/api-v1";
 import { PRO_INSTITUTIONS_PER_MONTH, PRO_RANK_DEPTH } from "@/lib/api-v1-bulk-guard";
 import { API_MONTHLY_CALLS_LABEL, API_PLANS_LABEL, BURST_CALLS_PER_MINUTE } from "@/lib/api-subscriber-access";
@@ -31,7 +31,7 @@ const spec = {
       `Programmatic access to bank and credit union fee benchmarking data across thousands of U.S. financial institutions. Covers a curated catalog of consumer and commercial fee categories, sourced from published fee schedules, FDIC, and NCUA registries. Every request needs an API key. Hamilton subscribers on the ${API_PLANS_LABEL} make theirs on their account page; partner keys are issued by hand.`,
     contact: {
       name: SITE_NAME,
-      email: "hello@bankfeeindex.com",
+      email: CONTACT_EMAIL,
       url: "https://feeinsight.com/api-docs",
     },
     termsOfService: "https://feeinsight.com/terms",

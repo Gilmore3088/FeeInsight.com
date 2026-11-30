@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { validateApiKey } from "@/lib/api-auth";
-import { PRODUCT_NAME, SITE_URL } from "@/lib/constants";
+import { CONTACT_EMAIL, PRODUCT_NAME, SITE_URL } from "@/lib/constants";
 import { MIN_INSTITUTIONS_FOR_MEDIAN } from "@/lib/data-store/maturity";
 import { MAX_CHOSEN_PEERS, PEER_GROUP_PARAMS } from "@/lib/peer-set-dimensions";
 import { API_VERSION } from "@/lib/api-v1";
@@ -558,7 +558,7 @@ export async function handleMcpPost(request: NextRequest, handlers: McpV1Handler
   if (!auth.valid) {
     return Response.json(
       {
-        error: auth.error ?? "An API key is required. Ask hello@bankfeeindex.com for access.",
+        error: auth.error ?? `An API key is required. Ask ${CONTACT_EMAIL} for access.`,
         code: auth.error ? (auth.code ?? "invalid_api_key") : "api_key_required",
       },
       { status: 401, headers: { "WWW-Authenticate": "Bearer" } },

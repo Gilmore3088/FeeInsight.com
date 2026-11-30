@@ -41,9 +41,9 @@ describe("CustomerFooter", () => {
     expect(within(nav).getByRole("link", { name: "For consumers" })).toHaveAttribute("href", "/for-consumers");
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
-    expect(screen.getByRole("link", { name: "hello@bankfeeindex.com" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "hello@feeinsight.com" })).toHaveAttribute(
       "href",
-      "mailto:hello@bankfeeindex.com",
+      "mailto:hello@feeinsight.com",
     );
   });
 

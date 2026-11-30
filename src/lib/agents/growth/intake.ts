@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL, SITE_DOMAIN } from "@/lib/constants";
+import { CONTACT_EMAIL, SENDING_EMAIL, SITE_DOMAIN } from "@/lib/constants";
 import type { sql } from "@/lib/data-store/connection";
 import { findRecentQueueItem, insertContentDraft, queueSchemaReady } from "@/lib/data-store/content-drafts";
 import { channelForKind, GROWTH_AGENTS, isGrowthAgent, isQueueKind, QUEUE_KINDS, type GrowthAgent, type QueueKind } from "./roster";
@@ -24,7 +24,7 @@ export const INTAKE_SUBJECT_MAX = 200;
 /** A filing with the same agent, kind and subject inside this window is not queued again. */
 export const INTAKE_REPEAT_DAYS = 30;
 /** Addresses that may appear in a draft: our own (the contact address's domain and the site's). */
-const OWN_EMAIL_DOMAINS = [CONTACT_EMAIL.split("@")[1].toLowerCase(), SITE_DOMAIN.toLowerCase()];
+const OWN_EMAIL_DOMAINS = [CONTACT_EMAIL, SENDING_EMAIL].map((email) => email.split("@")[1].toLowerCase()).concat(SITE_DOMAIN.toLowerCase());
 const PR_URL = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
 const SUBJECT_KEY = /^[a-z0-9][a-z0-9:._/-]*$/;
 const EMAIL = /[A-Z0-9._%+-]+@([A-Z0-9-]+(?:\.[A-Z0-9-]+)+)/gi;

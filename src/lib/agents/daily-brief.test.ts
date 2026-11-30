@@ -244,8 +244,8 @@ describe("morning brief", () => {
   });
 
   it("copies the owner's Gmail unless told otherwise", () => {
-    expect(briefRecipients({})).toEqual({ to: "hello@bankfeeindex.com", cc: ["jlgilmore2@gmail.com"] });
-    expect(briefRecipients({ ATLAS_BRIEF_CC: "" })).toEqual({ to: "hello@bankfeeindex.com", cc: [] });
+    expect(briefRecipients({})).toEqual({ to: "hello@feeinsight.com", cc: ["jlgilmore2@gmail.com"] });
+    expect(briefRecipients({ ATLAS_BRIEF_CC: "" })).toEqual({ to: "hello@feeinsight.com", cc: [] });
     expect(briefRecipients({ ATLAS_BRIEF_TO: "jlgilmore2@gmail.com" }).cc).toEqual([]);
   });
 });
