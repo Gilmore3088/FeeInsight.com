@@ -23,7 +23,7 @@ type SqlTag = typeof sql;
  *    emails (`daily-brief.ts`). These are measured from the database, not by listing the bucket;
  *    objects stored with no recorded size are counted and named.
  *
- * 2. Retention for rejected documents (off). A vault object is eligible when every
+ * 2. Retention for rejected documents (on since 2026-11-29, James's yes). A vault object is eligible when every
  *    `source_documents` row holding it (by key or by content hash) was rejected by Rosetta as not a
  *    fee schedule (`agent_source_texts.status = 'wrong_document'`, on the row or the row it
  *    duplicates) more than `VAULT_REJECTED_DAYS` days ago, has no other text, extracted no fees,
@@ -41,8 +41,11 @@ type SqlTag = typeof sql;
  * Out of scope (#1041's third idea): storing cleaned text and a hash instead of large raw HTML.
  */
 
-/** Turns on by PR, only after James's yes. While false, nothing is deleted from R2 or the database. */
-export const VAULT_RETENTION_LIVE = false;
+/**
+ * On by PR after James's yes (2026-11-29). Set it back to false to stop deletion: while false,
+ * nothing is deleted from R2 or the database. Deletions already made are not undone.
+ */
+export const VAULT_RETENTION_LIVE = true;
 
 /** A rejected document's bytes are kept at least this long after it was last fetched and judged. */
 export const VAULT_REJECTED_DAYS = 30;

@@ -158,5 +158,5 @@ export const SWITCH_FACTS: Readonly<Record<string, SwitchFacts>> = {
   TEXAS_CAPITAL_TAKEDOWN_LIVE: { firstSeen: "2026-10-18 4b0472777" },
   TRANSLATED_COPY_RESTORE_LIVE: { firstSeen: "2026-10-26 887ec16fd" },
   TRANSLATED_COPY_TAKEDOWN_LIVE: { firstSeen: "2026-10-18 a8227ac41" },
-  VAULT_RETENTION_LIVE: { firstSeen: "2026-10-20 ea2d65079" },
+  VAULT_RETENTION_LIVE: { firstSeen: "2026-10-20 ea2d65079", note: "turned on by PR after James's yes (2026-11-29); deletes at most 500 rejected vault objects a storage step" },
 };

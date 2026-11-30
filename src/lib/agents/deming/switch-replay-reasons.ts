@@ -115,5 +115,5 @@ export const NOT_REPLAYABLE_REASONS: Readonly<Record<string, string>> = {
   TEXAS_CAPITAL_TAKEDOWN_LIVE: "a hand list of named production fee ids (#1880); no golden fee is one of them, so a replay could only pass vacuously",
   TRANSLATED_COPY_RESTORE_LIVE: `restores a fee taken down as a translated copy once its English twin is gone; ${ONE_DOCUMENT}`,
   TRANSLATED_COPY_TAKEDOWN_LIVE: `takes down a Spanish copy's fee beside its live English twin; ${ONE_DOCUMENT}`,
-  VAULT_RETENTION_LIVE: `Atlas's document vault retention; ${SYSTEM}`,
+  VAULT_RETENTION_LIVE: `Atlas's document vault retention, on after James's yes (2026-11-29): it deletes rejected documents' stored bytes; ${SYSTEM}`,
 };
