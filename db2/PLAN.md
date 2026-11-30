@@ -246,7 +246,10 @@ date: held and listed). `disputed_type` and `incomplete_audience` are held until
 to `catalog.json`, rate fees to `rate-catalog.json`, with `held.json`, `diff.json` (added,
 removed, price changed against the last version) and `summary.json`, in
 `out/hamilton/<run id>/`; `latest.json` points at the newest. A version is never edited; an
-older run never replaces a newer one; an empty version is not written. `read.ts` reads the latest
+older run never replaces a newer one; an empty version is not written. Institutions a run did not
+cover keep their previous rows (carried forward); a version that would remove more than 10% of a
+covered institution's fees, or all of them, is refused and listed for James
+(`out/hamilton/refused/`). The read layer drops rows over 90 days old at read time. `read.ts` reads the latest
 catalog by institution, by family and as a peer median per unit. Atlas now writes
 `documents.json` (fetch date and origin per document); stored texts carry a fetch date only if the
 read-only copy gives one, so today such fees are held as `fetch_date_unknown`. No run has passed

@@ -40,6 +40,16 @@ export function priceText(r: Row): string {
   return money(f.amountUsd);
 }
 
+/** Price order by number ($9 before $10): the percent for a rate, else the amount, then the
+ * highest amount; a fee with no amount (varies) comes first. */
+function comparePrice(a: Row, b: Row): number {
+  const nums = (r: Row) => (r.priceKind === 'rate'
+    ? [(r as PublishedRate).ratePct, 0]
+    : [(r as PublishedFee).amountUsd ?? -1, (r as PublishedFee).amountMaxUsd ?? -1]);
+  const [a1, a2] = nums(a), [b1, b2] = nums(b);
+  return a1 - b1 || a2 - b2;
+}
+
 function identity(kind: string, r: Row): string {
   return [kind, r.institutionId, r.family, plain(r.feeName), plain(r.product), plain(r.conditions),
     r.audience, r.unit].join('|');
@@ -57,7 +67,7 @@ function keyed(fees: PublishedFee[], rates: PublishedRate[]): Map<string, { kind
   rates.forEach((r) => add('rate', r));
   const out = new Map<string, { kind: 'fee' | 'rate'; row: Row }>();
   for (const [id, list] of groups) {
-    list.sort((a, b) => priceText(a.row).localeCompare(priceText(b.row)));
+    list.sort((a, b) => comparePrice(a.row, b.row));
     list.forEach((x, i) => out.set(`${id}#${i}`, x));
   }
   return out;

@@ -29,12 +29,15 @@ const result = publishRun({ run: record, verdicts, documents, outDir: values.out
 if (!result.published) {
   console.error(`nothing published: ${result.why}`);
   if (result.sorted) console.error(`held: ${result.sorted.held.length}`);
+  if (result.refusedFile) console.error(`for James: ${result.refusedFile}`);
   process.exit(1);
 }
 const { counts, diff, heldByReason } = result.summary;
 console.log(result.dir);
 console.log(`published ${counts.publishedDollar} dollar and ${counts.publishedRate} rate fees `
-  + `for ${counts.institutions} institutions; held ${counts.held} ${JSON.stringify(heldByReason)}`);
+  + `for ${counts.coveredInstitutions} institutions; held ${counts.held} ${JSON.stringify(heldByReason)}`);
+console.log(`carried forward ${counts.carriedForward} rows of institutions this run did not cover `
+  + `(${counts.expiredNotCarried} too old to carry); the catalog holds ${counts.catalogRows} rows`);
 console.log(`against ${diff.previousVersion ?? 'nothing published before'}: ${diff.added} added, `
   + `${diff.removed} removed, ${diff.priceChanged} price changed`);
 console.log(result.summary.note);

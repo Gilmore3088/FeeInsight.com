@@ -2,9 +2,12 @@
 // new, versioned publish out, in out/hamilton/<run id>/: catalog.json (dollar fees),
 // rate-catalog.json (rate fees), held.json, diff.json (against the version published before) and
 // summary.json, then latest.json points at it. An earlier version is never edited: a version is
-// written once, whole, and a run that already has one is refused. Rules: docs/hamilton.md.
+// written once, whole, and a run that already has one is refused. Institutions the run did not
+// cover keep their previous rows (carry.ts). Rules: docs/hamilton.md.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
@@ -13,6 +16,9 @@ import {
   FRESH_DAYS, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo, type RunGate, type Sorted,
 } from './rule.ts';
 import { loadVersion, readLatest, type Latest } from './read.ts';
+import {
+  carryForward, coveredInstitutions, massRemovals, MAX_REMOVED_SHARE, type Carried,
+} from './carry.ts';
 
 export const CATALOG = 'catalog.json';
 export const RATE_CATALOG = 'rate-catalog.json';
@@ -20,6 +26,7 @@ export const HELD = 'held.json';
 export const DIFF = 'diff.json';
 export const SUMMARY = 'summary.json';
 export const LATEST = 'latest.json';
+export const LOCK = '.publish.lock';
 
 export const CUTOVER_NOTE = 'The live site does not read these files. Switching the site to them '
   + '(cutover) is James\'s decision.';
@@ -37,11 +44,12 @@ export interface Summary {
   publishedAt: string;
   key: string | null;
   run: { status: string; gatesPassed: boolean; barPassed: boolean | null; startedAt: string | null };
-  rules: { heldFlags: readonly string[]; freshDays: number; quoteCheck: string };
+  rules: { heldFlags: readonly string[]; freshDays: number; quoteCheck: string; maxRemovedShare: number };
   counts: {
     verdicts: number; keptByDarwin: number; rejectedByDarwin: number; caseTextFees: number;
-    published: number; publishedDollar: number; publishedRate: number; institutions: number;
-    held: number;
+    published: number; publishedDollar: number; publishedRate: number; held: number;
+    coveredInstitutions: number; carriedForward: number; expiredNotCarried: number;
+    catalogRows: number; catalogInstitutions: number;
   };
   heldByReason: Record<string, number>;
   rejectedByReason: Record<string, number>;
@@ -51,7 +59,7 @@ export interface Summary {
 
 export type PublishResult =
   | { published: true; version: string; dir: string; summary: Summary; diff: Diff }
-  | { published: false; why: string; sorted: Sorted | null };
+  | { published: false; why: string; sorted: Sorted | null; refusedFile?: string };
 
 function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 1)}\n`);
@@ -63,23 +71,30 @@ function countBy(list: string[]): Record<string, number> {
   return out;
 }
 
-export function summarize(input: PublishInput, sorted: Sorted, diff: Diff): Summary {
+export function summarize(
+  input: PublishInput, sorted: Sorted, next: Carried, covered: Set<number>, diff: Diff,
+): Summary {
   const { run } = input;
   const rejected = Object.values(sorted.rejectedByReason).reduce((s, n) => s + n, 0);
-  const published = sorted.fees.length + sorted.rates.length;
-  const institutions = new Set([...sorted.fees, ...sorted.rates].map((r) => r.institutionId)).size;
+  const rows = [...next.fees, ...next.rates];
   return {
     runId: run.runId, publishedAt: input.now.toISOString(), key: run.key?.name ?? null,
     run: {
       status: run.status, gatesPassed: run.gatesPassed, barPassed: run.barPassed ?? null,
       startedAt: run.startedAt ?? null,
     },
-    rules: { heldFlags: HELD_FLAGS, freshDays: FRESH_DAYS, quoteCheck: QUOTE_CHECK_VERSION },
+    rules: {
+      heldFlags: HELD_FLAGS, freshDays: FRESH_DAYS, quoteCheck: QUOTE_CHECK_VERSION,
+      maxRemovedShare: MAX_REMOVED_SHARE,
+    },
     counts: {
-      verdicts: input.verdicts.length, keptByDarwin: input.verdicts.length - rejected - sorted.caseTextFees,
-      rejectedByDarwin: rejected, caseTextFees: sorted.caseTextFees, published,
-      publishedDollar: sorted.fees.length, publishedRate: sorted.rates.length, institutions,
-      held: sorted.held.length,
+      verdicts: input.verdicts.length,
+      keptByDarwin: input.verdicts.length - rejected - sorted.caseTextFees,
+      rejectedByDarwin: rejected, caseTextFees: sorted.caseTextFees,
+      published: sorted.fees.length + sorted.rates.length,
+      publishedDollar: sorted.fees.length, publishedRate: sorted.rates.length, held: sorted.held.length,
+      coveredInstitutions: covered.size, carriedForward: next.carried, expiredNotCarried: next.expired,
+      catalogRows: rows.length, catalogInstitutions: new Set(rows.map((r) => r.institutionId)).size,
     },
     heldByReason: countBy(sorted.held.flatMap((h) => h.reasons)),
     rejectedByReason: sorted.rejectedByReason,
@@ -91,59 +106,123 @@ export function summarize(input: PublishInput, sorted: Sorted, diff: Diff): Summ
   };
 }
 
-/** Why this run cannot become a new version (before any fee is looked at), or null. */
+const isTime = (s: string | null | undefined) => typeof s === 'string' && !Number.isNaN(Date.parse(s));
+
+/** Why this run cannot become a new version (before any fee is looked at), or null. Versions are
+ * ordered by when their run started, so the run and the latest pointer must both say when. */
 function versionBlock(input: PublishInput, latest: Latest | null): string | null {
   const id = input.run.runId;
   if (!/^[A-Za-z0-9._-]+$/.test(id)) return `the run id "${id}" cannot name a folder`;
-  if (existsSync(join(input.outDir, id))) {
-    return `run ${id} is already published; a version is never edited`;
+  if (existsSync(join(input.outDir, id))) return `run ${id} is already published; a version is never edited`;
+  if (!isTime(input.run.startedAt)) {
+    return `run ${id} does not say when it started, so it cannot be ordered against other versions`;
   }
-  const started = input.run.startedAt;
-  if (latest && started && latest.runStartedAt && started < latest.runStartedAt) {
+  if (!latest) return null;
+  if (!isTime(latest.runStartedAt)) {
+    return `the latest version ${latest.version} does not say when its run started; a person must look`;
+  }
+  if (Date.parse(input.run.startedAt!) < Date.parse(latest.runStartedAt!)) {
     return `run ${id} started before the latest published run ${latest.version}; `
       + 'only a newer run makes a new version';
   }
   return null;
 }
 
-/** Publish one run, or say why not. Nothing is written unless a whole new version is. */
-export function publishRun(input: PublishInput): PublishResult {
-  const blocked = runBlock(input.run);
-  if (blocked) return { published: false, why: blocked, sorted: null };
-  const latest = readLatest(input.outDir);
-  const versionProblem = versionBlock(input, latest);
-  if (versionProblem) return { published: false, why: versionProblem, sorted: null };
-
-  const sorted = sortVerdicts(input.verdicts, input.documents, input.now);
-  if (sorted.fees.length + sorted.rates.length === 0) {
-    const why = `no fee of run ${input.run.runId} may be published (${sorted.held.length} held, `
-      + `${Object.values(sorted.rejectedByReason).reduce((s, n) => s + n, 0)} rejected by Darwin); `
-      + 'an empty version is not written, so the latest version stays';
-    return { published: false, why, sorted };
+/** One publish at a time: a lock file, made only if none is there. Returns its release. */
+function takeLock(outDir: string): (() => void) | null {
+  mkdirSync(outDir, { recursive: true });
+  const path = join(outDir, LOCK);
+  try {
+    closeSync(openSync(path, 'wx'));
+  } catch {
+    return null;
   }
-  const previous = latest ? loadVersion(input.outDir, latest.version) : null;
-  const diff = diffCatalogs(previous, sorted);
-  const summary = summarize(input, sorted, diff);
+  return () => rmSync(path, { force: true });
+}
 
-  // Written whole into a temporary folder, then renamed: a version is there complete or not at all.
+/** A refused version is not written; why, and every removal, go to refused/<run id>.json. */
+function writeRefusal(input: PublishInput, why: string, body: Record<string, unknown>): string {
+  const dir = join(input.outDir, 'refused');
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `${input.run.runId}.json`);
+  writeJson(path, { runId: input.run.runId, refusedAt: input.now.toISOString(), why, ...body });
+  return path;
+}
+
+/** Write the version whole (temporary folder, then rename), then move latest.json to it. If the
+ * pointer cannot be written, the new folder is removed, so no version exists that latest skips. */
+function writeVersion(input: PublishInput, next: Carried, sorted: Sorted, diff: Diff, summary: Summary): string {
   const id = input.run.runId;
   const dir = join(input.outDir, id);
   const tmp = join(input.outDir, `.${id}.writing-${process.pid}`);
-  mkdirSync(tmp, { recursive: true });
-  writeJson(join(tmp, CATALOG), { version: id, publishedAt: summary.publishedAt, fees: sorted.fees });
-  writeJson(join(tmp, RATE_CATALOG), { version: id, publishedAt: summary.publishedAt, rates: sorted.rates });
-  writeJson(join(tmp, HELD), { version: id, heldFlags: HELD_FLAGS, held: sorted.held });
-  writeJson(join(tmp, DIFF), diff);
-  writeJson(join(tmp, SUMMARY), summary);
-  renameSync(tmp, dir);
-
-  const pointer: Latest = {
-    version: id, path: id, publishedAt: summary.publishedAt, runStartedAt: input.run.startedAt ?? null,
-  };
+  const at = summary.publishedAt;
+  try {
+    mkdirSync(tmp, { recursive: true });
+    writeJson(join(tmp, CATALOG), { version: id, publishedAt: at, fees: next.fees });
+    writeJson(join(tmp, RATE_CATALOG), { version: id, publishedAt: at, rates: next.rates });
+    writeJson(join(tmp, HELD), { version: id, heldFlags: HELD_FLAGS, held: sorted.held });
+    writeJson(join(tmp, DIFF), diff);
+    writeJson(join(tmp, SUMMARY), summary);
+    renameSync(tmp, dir);
+  } catch (err) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw err;
+  }
+  const pointer: Latest = { version: id, path: id, publishedAt: at, runStartedAt: input.run.startedAt! };
   const latestTmp = join(input.outDir, `.${LATEST}.writing-${process.pid}`);
-  writeJson(latestTmp, pointer);
-  renameSync(latestTmp, join(input.outDir, LATEST));
-  return { published: true, version: id, dir, summary, diff };
+  try {
+    writeJson(latestTmp, pointer);
+    renameSync(latestTmp, join(input.outDir, LATEST));
+  } catch (err) {
+    rmSync(latestTmp, { force: true });
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
+  return dir;
+}
+
+function build(input: PublishInput, latest: Latest | null): PublishResult {
+  const sorted = sortVerdicts(input.verdicts, input.documents, input.now);
+  if (sorted.fees.length + sorted.rates.length === 0) {
+    const rejected = Object.values(sorted.rejectedByReason).reduce((s, n) => s + n, 0);
+    const why = `no fee of run ${input.run.runId} may be published (${sorted.held.length} held, `
+      + `${rejected} rejected by Darwin); an empty version is not written, so the latest version stays`;
+    return { published: false, why, sorted };
+  }
+  const previous = latest ? loadVersion(input.outDir, latest.path) : null;
+  const covered = coveredInstitutions(input.documents);
+  const next = carryForward(previous, sorted, covered, input.now);
+  const diff = diffCatalogs(previous, next);
+  const summary = summarize(input, sorted, next, covered, diff);
+
+  const mass = massRemovals(previous, diff, next, covered);
+  if (mass.length) {
+    const list = mass.map((m) => `${m.institutionId} (${m.removed.length} of ${m.before} removed, `
+      + `${m.after} left)`).join(', ');
+    const why = `run ${input.run.runId} would remove more than ${100 * MAX_REMOVED_SHARE}% of the fees, `
+      + `or every fee, of ${mass.length} institution(s) it covered: ${list}; `
+      + 'the version is not written and James decides';
+    const refusedFile = writeRefusal(input, why, { institutions: mass, diff, summary, held: sorted.held });
+    return { published: false, why, sorted, refusedFile };
+  }
+  const dir = writeVersion(input, next, sorted, diff, summary);
+  return { published: true, version: input.run.runId, dir, summary, diff };
+}
+
+/** Publish one run, or say why not. Nothing is written unless a whole new version is (a version
+ * refused for mass removal writes only its refusal file, for James). */
+export function publishRun(input: PublishInput): PublishResult {
+  const blocked = runBlock(input.run);
+  if (blocked) return { published: false, why: blocked, sorted: null };
+  const release = takeLock(input.outDir);
+  if (!release) return { published: false, why: `another publish holds ${join(input.outDir, LOCK)}`, sorted: null };
+  try {
+    const latest = readLatest(input.outDir);
+    const problem = versionBlock(input, latest);
+    return problem ? { published: false, why: problem, sorted: null } : build(input, latest);
+  } finally {
+    release();
+  }
 }
 
 /** Darwin's verdicts and Atlas's document list for a run, from the files the run record names. */

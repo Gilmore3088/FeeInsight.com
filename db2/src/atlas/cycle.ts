@@ -313,14 +313,12 @@ export async function runCycle(
   const gates = checkGates(score.final);
   const gatesPassed = gates.every((g) => g.pass);
   const dropped = drops(prev?.score.final ?? null, score.final);
-  const runStatus = () => {
-    const failed = [...stages.values()].some((s) => s.status === 'failed');
-    return stop ? 'stopped' : failed ? 'failed' : 'complete';
-  };
+  const failedBefore = [...stages.values()].some((s) => s.status === 'failed');
+  const decided = stop ? 'stopped' : failedBefore ? 'failed' : 'complete';
 
   // Hamilton, last: publishes only a complete run whose gates all passed, and says why not.
   const gate = {
-    runId, status: runStatus(), gatesPassed, barPassed: gatesPassed && dropped.length === 0, startedAt,
+    runId, status: decided as RunRecord['status'], gatesPassed, barPassed: gatesPassed && dropped.length === 0, startedAt,
   };
   await stage('hamilton', { publishDir: input.publishDir }, (s) => {
     const blocked = runBlock(gate);
@@ -334,8 +332,10 @@ export async function runCycle(
       verdicts: darwinOut.verdicts, documents, outDir: input.publishDir, now: now(),
     });
     if (!r.published) {
+      s.status = 'skipped';
       s.note = `nothing published: ${r.why}`;
       if (r.sorted) s.counts = { held: r.sorted.held.length, published: 0 };
+      if (r.refusedFile) s.outputs = { refused: r.refusedFile };
       return;
     }
     const c = r.summary.counts;
@@ -348,9 +348,12 @@ export async function runCycle(
     s.note = r.summary.note;
   });
 
+  // The status was decided before Hamilton ran. Only a throw in Hamilton changes it, and a throw
+  // leaves no version (publishRun removes a version whose latest pointer was not written), so a
+  // run that published always says complete.
   const finalStop = stop as Stop | null;
   const ordered = STAGES.map((n) => stages.get(n)!);
-  const status = runStatus();
+  const status = stages.get('hamilton')!.status === 'failed' ? 'failed' : gate.status;
   const record: RunRecord = {
     runId, startedAt, finishedAt: now().toISOString(), status, stoppedAt: finalStop,
     model: input.model,

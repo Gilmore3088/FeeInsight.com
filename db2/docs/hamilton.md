@@ -1,6 +1,6 @@
 # Hamilton, the publisher
 
-Code: `src/hamilton/` (`rule.ts`, `publish.ts`, `diff.ts`, `read.ts`, `cli.ts`).
+Code: `src/hamilton/` (`rule.ts`, `publish.ts`, `carry.ts`, `diff.ts`, `read.ts`, `cli.ts`).
 Tests: `src/hamilton/hamilton.test.ts`, with fixtures in `src/hamilton/fixtures/` (run with `npm test`).
 
 ## The job
@@ -64,22 +64,54 @@ renamed, so a version is there complete or not at all:
 - `held.json`: every held fee with its reasons, and the hold list in force.
 - `diff.json`: against the version published before it: fees added, fees removed, fees whose
   price changed, and how many are unchanged. One fee is the same fee from version to version when
-  its institution, family, name, product, conditions, audience and unit match.
+  its institution, family, name, product, conditions, audience and unit match; rows that share all
+  of those are paired in order of price, by number.
 - `summary.json`: the run, the rules in force, the counts, holds and rejections by reason, the
   diff counts and the cutover note.
 
-`out/hamilton/latest.json` then points at the new version. Hamilton refuses, and writes nothing,
-when the run already has a version (a version is never edited), when the run started before the
-latest published run (only a newer run replaces it), or when no fee would be published (an empty
-version would empty the catalog, so the latest stays).
+`out/hamilton/latest.json` then points at the new version. If the pointer cannot be written, the
+new folder is removed again, so no version exists that the pointer skips. One publish runs at a
+time: Hamilton takes a lock file (`out/hamilton/.publish.lock`) and refuses while another holds it.
+
+Hamilton refuses, and writes no version, when:
+- the run already has a version (a version is never edited);
+- the run, or the latest version's run, does not say when it started (versions are ordered by it);
+- the run started before the latest published run (only a newer run replaces it);
+- no fee of the run would be published (an empty version would empty the catalog);
+- the version would remove too many fees of an institution the run covered (below).
+
+## A run never takes fees down by leaving institutions out
+A version is the whole catalog, so a run that read only some institutions must not drop the rest:
+that would be the later retraction DB1 suffered. The new version therefore carries forward the
+previous version's rows for every institution this run did not cover (did not read a document
+of). A carried row keeps the run id it was published from, so a row whose `runId` differs from the
+version is a carried one. A carried row whose document is now over 90 days old is not carried
+(`expiredNotCarried` in the summary).
+
+For the institutions the run did cover, a fee that is no longer there is listed in `diff.json` as
+removed. If an institution would lose more than `MAX_REMOVED_SHARE` of its published fees (10%,
+one constant in `src/hamilton/carry.ts`), or every fee it had, the whole version is refused: nothing
+is published, the latest stays, and `out/hamilton/refused/<run id>.json` lists each such
+institution, every removal, the summary and the held fees, for James. With few fees per
+institution today, one removed fee is usually over 10%, so most removals will come to James.
+
+In Atlas, a refused publish leaves the `hamilton` stage `skipped` with the reason, and the run
+keeps the status it had before Hamilton ran. A run that published always says `complete`.
 
 ## The read layer (`read.ts`)
-What the site will need at cutover, over the files only: `loadLatest(dir)`, `loadVersion(dir, id)`,
-`byInstitution(catalog, id)`, `byFamily(catalog, family)`, `peerMedian(catalog, family, filter)`
-and `peerRateMedian(...)`. A peer median is given per unit (a monthly fee is never pooled with a
-per-item fee) with how many fees and institutions it is taken over. Flat and free fees count (free
-as $0); a range or a fee that varies has no one price and is left out. The median is over fees,
-not institutions. A filter can narrow it to a list of institutions (a peer group) or an audience.
+What the site will need at cutover, over the files only: `loadLatest(dir, now)`,
+`loadVersion(dir, id)`, `freshAt(catalog, now)`, `byInstitution(catalog, id)`,
+`byFamily(catalog, family)`, `peerMedian(catalog, family, filter)` and `peerRateMedian(...)`.
+
+`loadLatest` applies the 90-day rule again when it reads: a row whose document is now over 90
+days old (or has no fetch date) is left out and listed in the catalog's `expired`, with the reason.
+A fee is never shown from a document older than 90 days, even if no new run has published since.
+
+A peer median is given per unit and per audience: a monthly fee is never pooled with a per-item
+fee, and a consumer fee never with a business fee. Each comes with how many fees and institutions
+it is taken over, and `mix`, the fees by audience. Flat and free fees count (free as $0); a range
+or a fee that varies has no one price and is left out. The median is over fees, not institutions.
+A filter can narrow it to a list of institutions (a peer group) or one audience.
 
 ## Running it
 Atlas runs Hamilton as its last stage. To publish a run by hand:

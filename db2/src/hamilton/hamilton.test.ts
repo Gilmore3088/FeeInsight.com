@@ -7,8 +7,11 @@ import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
 import { decide, freshnessProblem, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo } from './rule.ts';
 import { diffCatalogs } from './diff.ts';
-import { publishRun, runFiles, type PublishInput } from './publish.ts';
-import { byFamily, byInstitution, loadLatest, loadVersion, peerMedian, peerRateMedian, readLatest } from './read.ts';
+import { LOCK, publishRun, runFiles, type PublishInput } from './publish.ts';
+import { MAX_REMOVED_SHARE } from './carry.ts';
+import {
+  byFamily, byInstitution, freshAt, loadLatest, loadVersion, peerMedian, peerRateMedian, readLatest,
+} from './read.ts';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const VERDICTS = JSON.parse(readFileSync(join(FIXTURES, 'verdicts.json'), 'utf8')) as Verdict[];
@@ -114,7 +117,8 @@ test('should_write_a_whole_version_with_catalogs_held_diff_summary_and_a_latest_
   const summary = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
   assert.deepEqual(summary.counts, {
     verdicts: 13, keptByDarwin: 11, rejectedByDarwin: 1, caseTextFees: 1, published: 6,
-    publishedDollar: 5, publishedRate: 1, institutions: 2, held: 5,
+    publishedDollar: 5, publishedRate: 1, held: 5, coveredInstitutions: 4, carriedForward: 0,
+    expiredNotCarried: 0, catalogRows: 6, catalogInstitutions: 2,
   });
   assert.deepEqual(summary.heldByReason, {
     disputed_type: 1, incomplete_audience: 1, fetched_over_90_days: 1, fetch_date_unknown: 1,
@@ -150,26 +154,109 @@ test('should_not_write_an_empty_version_so_the_latest_stays', () => {
   assert.equal(readLatest(i.outDir)!.version, 'atlas-fixture-1');
 });
 
+const LATER = '2026-11-30T00:00:00Z';
+const withPrice = (v: Verdict, amountUsd: number): Verdict =>
+  ({ ...v, record: { ...v.record, amountUsd, quote: `${v.record.feeName} $${amountUsd.toFixed(2)}` } });
+
 test('should_diff_a_new_version_against_the_last_one_published', () => {
   const i = input();
   assert.ok(publishRun(i).published);
-  const next = VERDICTS
-    .filter((v) => v.record.feeName !== 'NSF Fee' || v.record.institutionId !== 100)
-    .map((v) => (v.record.feeName === 'Overdraft Fee' && v.record.institutionId === 200
-      ? { ...v, record: { ...v.record, amountUsd: 36, quote: 'Overdraft Fee $36.00' } } : v));
+  const next = VERDICTS.map((v) => (v === named('Overdraft Fee', 200) ? withPrice(v, 36) : v));
   next.push({ ...named('NSF Fee', 100), record: { ...named('NSF Fee', 100).record, feeName: 'Returned Check Fee' } });
-  const r = publishRun({ ...i, verdicts: next, run: run({ runId: 'atlas-fixture-2', startedAt: '2026-11-30T00:00:00Z' }) });
+  const r = publishRun({ ...i, verdicts: next, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) });
   assert.ok(r.published);
   if (!r.published) return;
   assert.equal(r.diff.previousVersion, 'atlas-fixture-1');
   assert.deepEqual(r.diff.added.map((e) => [e.institutionId, e.feeName, e.price]), [[100, 'Returned Check Fee', '$30.00']]);
-  assert.deepEqual(r.diff.removed.map((e) => [e.institutionId, e.feeName, e.price]), [[100, 'NSF Fee', '$30.00']]);
+  assert.deepEqual(r.diff.removed, []);
   assert.deepEqual(r.diff.priceChanged.map((e) => [e.institutionId, e.feeName, e.before, e.after]),
     [[200, 'Overdraft Fee', '$35.00', '$36.00']]);
-  assert.equal(r.diff.unchanged, 4);
+  assert.equal(r.diff.unchanged, 5);
   assert.equal(readLatest(i.outDir)!.version, 'atlas-fixture-2');
   // The first version is still there, as it was.
   assert.equal(loadVersion(i.outDir, 'atlas-fixture-1').fees.length, 5);
+});
+
+test('should_list_removed_fees_in_the_diff', () => {
+  const s = sortVerdicts(VERDICTS, DOCUMENTS, NOW);
+  const d = diffCatalogs({ version: 'v1', ...s }, { fees: s.fees.slice(1), rates: s.rates });
+  assert.deepEqual(d.removed.map((e) => [e.institutionId, e.feeName]), [[s.fees[0].institutionId, s.fees[0].feeName]]);
+});
+
+test('should_carry_forward_the_rows_of_institutions_a_thinner_run_did_not_cover', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  // The second run reads only institution 200's document.
+  const docs = { 8: DOCUMENTS['8'] };
+  const only200 = VERDICTS.filter((v) => v.record.institutionId === 200);
+  const r = publishRun({ ...i, verdicts: only200, documents: docs, run: run({ runId: 'atlas-thin', startedAt: LATER }) });
+  assert.ok(r.published);
+  if (!r.published) return;
+  assert.deepEqual(r.diff.removed, []);
+  assert.equal(r.summary.counts.carriedForward, 4);
+  assert.equal(r.summary.counts.coveredInstitutions, 1);
+  const c = loadVersion(i.outDir, 'atlas-thin');
+  const of100 = [...c.fees, ...c.rates].filter((x) => x.institutionId === 100);
+  assert.equal(of100.length, 4);
+  // A carried row keeps the run it was published from.
+  assert.ok(of100.every((x) => x.runId === 'atlas-fixture-1'));
+});
+
+test('should_not_carry_a_row_whose_document_is_now_over_90_days_old', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  const later = new Date('2027-02-25T00:00:00Z');       // institution 100's document is now 97 days old
+  const fresh = { ...DOCUMENTS['8'], fetchedAt: '2027-02-20T00:00:00Z' };
+  const only200 = VERDICTS.filter((v) => v.record.institutionId === 200);
+  const r = publishRun({ ...i, now: later, verdicts: only200, documents: { 8: fresh },
+    run: run({ runId: 'atlas-later', startedAt: '2027-02-24T00:00:00Z' }) });
+  assert.ok(r.published);
+  if (!r.published) return;
+  assert.equal(r.summary.counts.carriedForward, 0);
+  assert.equal(r.summary.counts.expiredNotCarried, 4);
+});
+
+test('should_refuse_a_version_that_removes_too_many_fees_of_a_covered_institution', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  const next = VERDICTS.filter((v) => v !== named('NSF Fee', 100));   // 1 of institution 100's 4 rows
+  const r = publishRun({ ...i, verdicts: next, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) });
+  assert.equal(r.published, false);
+  if (r.published) return;
+  assert.match(r.why, /more than 10% of the fees, or every fee, of 1 institution\(s\) it covered: 100 \(1 of 4 removed, 3 left\)/);
+  assert.equal(existsSync(join(i.outDir, 'atlas-fixture-2')), false);
+  assert.equal(readLatest(i.outDir)!.version, 'atlas-fixture-1');
+  const refused = JSON.parse(readFileSync(r.refusedFile!, 'utf8'));
+  assert.deepEqual(refused.institutions[0].removed.map((e: { feeName: string }) => e.feeName), ['NSF Fee']);
+  assert.equal(MAX_REMOVED_SHARE, 0.1);
+});
+
+test('should_refuse_when_a_covered_institution_would_lose_every_fee', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  const next = VERDICTS.filter((v) => v.record.institutionId !== 200);  // its document is still read
+  const r = publishRun({ ...i, verdicts: next, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) });
+  assert.equal(r.published, false);
+  if (!r.published) assert.match(r.why, /200 \(2 of 2 removed, 0 left\)/);
+});
+
+test('should_refuse_without_a_start_time_or_while_another_publish_holds_the_lock', () => {
+  const i = input({ run: run({ startedAt: undefined }) });
+  const r = publishRun(i);
+  assert.equal(r.published, false);
+  if (!r.published) assert.match(r.why, /does not say when it started/);
+  const j = input();
+  assert.ok(publishRun(j).published);
+  writeFileSync(join(j.outDir, 'latest.json'), JSON.stringify({ ...readLatest(j.outDir), runStartedAt: null }));
+  const k = publishRun({ ...j, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) });
+  assert.equal(k.published, false);
+  if (!k.published) assert.match(k.why, /latest version atlas-fixture-1 does not say when its run started/);
+  const l = input();
+  writeFileSync(join(l.outDir, LOCK), '');
+  const locked = publishRun(l);
+  assert.equal(locked.published, false);
+  if (!locked.published) assert.match(locked.why, /another publish holds/);
+  assert.equal(existsSync(join(l.outDir, 'atlas-fixture-1')), false);
 });
 
 test('should_not_count_two_same_priced_rows_of_one_fee_as_a_change', () => {
@@ -179,24 +266,55 @@ test('should_not_count_two_same_priced_rows_of_one_fee_as_a_change', () => {
   assert.deepEqual([d.added.length, d.removed.length, d.priceChanged.length, d.unchanged], [0, 0, 0, 7]);
 });
 
+test('should_pair_same_named_rows_by_numeric_price_order', () => {
+  const s = sortVerdicts(VERDICTS, DOCUMENTS, NOW);
+  const base = s.fees.find((f) => f.feeName === 'Overdraft Fee' && f.institutionId === 100)!;
+  const at = (n: number) => ({ ...base, amountUsd: n });
+  // $9 and $10 against $9 and $12: as text "$10" sorts before "$9" and would pair the wrong rows.
+  const d = diffCatalogs({ version: 'v1', fees: [at(10), at(9)], rates: [] }, { fees: [at(9), at(12)], rates: [] });
+  assert.deepEqual(d.priceChanged.map((e) => [e.before, e.after]), [['$10.00', '$12.00']]);
+  assert.equal(d.unchanged, 1);
+});
+
 test('should_read_the_latest_catalog_by_institution_family_and_peer_median', () => {
   const i = input();
-  assert.equal(loadLatest(i.outDir), null);
+  assert.equal(loadLatest(i.outDir, NOW), null);
   assert.ok(publishRun(i).published);
-  const c = loadLatest(i.outDir)!;
+  const c = loadLatest(i.outDir, NOW)!;
   assert.equal(c.version, 'atlas-fixture-1');
+  assert.deepEqual(c.expired, []);
   assert.deepEqual(byInstitution(c, 100).fees.map((f) => f.feeName).sort(),
     ['Monthly Service Fee', 'NSF Fee', 'Overdraft Fee']);
   assert.equal(byInstitution(c, 100).rates.length, 1);
   assert.equal(byFamily(c, 'overdraft').fees.length, 2);
-  assert.deepEqual(peerMedian(c, 'overdraft'),
-    [{ family: 'overdraft', unit: 'per_item', median: 33.5, fees: 2, institutions: 2 }]);
+  assert.deepEqual(peerMedian(c, 'overdraft'), [{
+    family: 'overdraft', unit: 'per_item', audience: 'consumer', median: 33.5, fees: 2, institutions: 2,
+    mix: { consumer: 2 },
+  }]);
   // A free fee counts as $0; a monthly fee is never pooled with a per-item fee.
-  assert.deepEqual(peerMedian(c, 'monthly_maintenance'),
-    [{ family: 'monthly_maintenance', unit: 'per_month', median: 5, fees: 2, institutions: 2 }]);
+  assert.deepEqual(peerMedian(c, 'monthly_maintenance').map((m) => [m.unit, m.median, m.fees]), [['per_month', 5, 2]]);
   assert.deepEqual(peerMedian(c, 'overdraft', { institutionIds: [200] }).map((m) => m.median), [35]);
   assert.deepEqual(peerRateMedian(c, 'overdraft').map((m) => m.median), [2]);
   assert.deepEqual(peerMedian(c, 'no_such_family'), []);
+});
+
+test('should_never_pool_consumer_and_business_fees_in_a_peer_median', () => {
+  const s = sortVerdicts(VERDICTS, DOCUMENTS, NOW);
+  const biz = s.fees.map((f) => (f.feeName === 'Overdraft Fee' && f.institutionId === 200 ? { ...f, audience: 'business' as const } : f));
+  const c = { version: 'v', publishedAt: '', fees: biz, rates: s.rates, expired: [] };
+  assert.deepEqual(peerMedian(c, 'overdraft').map((m) => [m.audience, m.median, m.fees]),
+    [['business', 35, 1], ['consumer', 32, 1]]);
+  assert.deepEqual(peerMedian(c, 'overdraft', { audience: 'consumer' }).map((m) => m.median), [32]);
+});
+
+test('should_leave_out_and_list_rows_older_than_90_days_when_reading', () => {
+  const i = input();
+  assert.ok(publishRun(i).published);
+  const c = loadLatest(i.outDir, new Date('2027-02-01T00:00:00Z'))!;   // doc 8 is 92 days old, doc 7 is 73
+  assert.deepEqual([...new Set(c.expired.map((e) => e.row.institutionId))], [200]);
+  assert.ok(c.expired.every((e) => e.reason === 'fetched_over_90_days'));
+  assert.equal(c.fees.some((f) => f.institutionId === 200), false);
+  assert.equal(freshAt(loadVersion(i.outDir, 'atlas-fixture-1'), NOW).expired.length, 0);
 });
 
 test('should_publish_from_a_run_record_with_the_cli_and_refuse_a_failed_run', () => {
@@ -227,7 +345,7 @@ test('should_publish_from_a_run_record_with_the_cli_and_refuse_a_failed_run', ()
   const ok = runCli('complete');
   assert.equal(ok.status, 0, ok.stderr);
   // Six as in the fixture run, plus the fee fetched over 90 days ago, now dated yesterday.
-  assert.match(ok.stdout, /published 6 dollar and 1 rate fees for 3 institutions; held 4/);
+  assert.match(ok.stdout, /published 6 dollar and 1 rate fees for 4 institutions; held 4/);
   assert.match(ok.stdout, /James's decision/);
   assert.equal(readLatest(join(dir, 'hamilton'))!.version, 'atlas-cli-complete');
   assert.deepEqual(runFiles({ stages: [] }).problems,
