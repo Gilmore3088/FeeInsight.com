@@ -5,7 +5,6 @@
 import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { applyCheck } from '../fees/publish.ts';
-import { accountFeeKey, twinsOf } from '../fees/twins.ts';
 import { AUDIENCES, PRICE_KINDS, UNITS, toFeeLine, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
 import type { FeeLine, PriceKind } from '../deming/score.ts';
 import { FAMILIES, SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
@@ -110,15 +109,8 @@ function checkAll(fees: unknown[], input: ReadInput) {
 
 /** One fee of one family at one price is kept once: a second row with the same quote (one line
  * split over products), or the same name and product, at the same price is the same fee printed
- * twice, not a new fee. The first row read is kept. So is one account's monthly maintenance fee
- * at one price, printed on the account's page and again in the fee table (src/fees/twins.ts). */
+ * twice, not a new fee. The first row read is kept. */
 export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
-  const once = printedOnce(items);
-  const twins = twinsOf(once, ({ record, family }) => accountFeeKey(family, record, record.product), ({ record }) => record.product != null);
-  return once.filter((_, i) => twins[i] == null);
-}
-
-function printedOnce<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
   const seen = new Set<string>();
   return items.filter(({ record: r, family }) => {
     const price = [family ?? '', r.priceKind, r.amountUsd, r.amountMaxUsd, r.ratePct].join('|');

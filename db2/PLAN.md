@@ -170,20 +170,23 @@ The final fees of Atlas run `atlas-2026-11-30T16-53-08-269Z` (P 85.1%, R 68.8%) 
 |---|---|---|---|
 | (a) same fee and price as a key line, under the scorer's 60% overlap or paired away by it (#3041) | 22 | 1 | no |
 | (b) practice-key error or omission (#3041) | 2 | 4 | no |
-| (c) twin: one account's monthly fee printed on its page and in the fee table | 2 | 0 | yes |
+| (c) twin: one account's monthly fee printed on its page and in the fee table | 2 | 0 | yes (1 of 2 on this run) |
 | (c) twin: business-section line the key leaves out (#3041, business/consumer twins) | 4 | 0 | no |
-| (d) outside the families: a monthly fee on a gift or prepaid card | 1 | 1 | yes |
+| (d) outside the families: a monthly fee on a gift or prepaid card | 1 | 1 | yes, by prompt (paid run) |
 | (e) wrong price read by Knox | 0 | 0 | none found |
 | (f) a separate "returned check" line beside the NSF fee (4), a credit-line advance at no fee (1): the text does not settle the family | 5 | 0 | no |
 
-Changes: one account's monthly maintenance fee at one price is one fee (`src/fees/twins.ts`, in
-Knox's dedupe and as Darwin's plain-code `twin` reason, using the product Darwin finds printed for a
-fee that had none); a monthly fee on a card is not monthly maintenance (Knox prompt 5, Darwin
-prompt 3, and a plain rule in Darwin's `settle`). Applied to the run's own verdicts with no model
-call: P 86.3% (81.8 to 89.9), R 68.8%, matched 240 unchanged, extras 33, wrong price 5. Knox alone
-with the twin rule: P 85.5%, R 69.1%. This is inside run-to-run noise (about 2 points); the prompt
-lines can only be measured by a paid run. No casebook case: no repo fixture holds this text
-(written down in `docs/casebook.md`).
+Changes: one account's monthly maintenance fee at one price is one fee: Darwin's plain-code `twin`
+reason (`src/fees/twins.ts`), joining only rows that record the same product and do not name
+different audiences, in document order; Knox still drops only exact reprints, so every twin is
+reported. A monthly fee on a card is not monthly maintenance: Knox prompt 5, Darwin prompt 3, and a
+plain rule in Darwin's `settle` on a recorded product that is plainly a card. Applied to the run's
+own verdicts with no model call: P 85.4% (80.8 to 89.1), R 68.8%, matched 240 unchanged, extras 35,
+wrong price 6. Only the Restart Checking twin is caught here: the Value Plus twin and both card
+fees had no recorded product (Darwin only suggested one), and suggested products never trigger a
+rule. This is inside run-to-run noise (about 2 points); what the prompt lines do (Knox leaving card
+fees out, or recording the product) can only be measured by a paid run. No casebook case: no repo
+fixture holds this text (written down in `docs/casebook.md`).
 
 ## Deming's casebook (2026-11-30, branch db2/deming-casebook)
 Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.

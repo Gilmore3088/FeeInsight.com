@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
-import { checkStored, keptFeeLines, markTwins, reportLists, type FeeToCheck, type StoredText, type Verdict } from './check.ts';
+import { checkStored, keptByDocument, keptFeeLines, markTwins, reportLists, type FeeToCheck, type StoredText, type Verdict } from './check.ts';
 import { DARWIN_PROMPT_VERSION } from './prompt.ts';
 
 // The same cap and pause James approved on 2026-11-29 for the wrapper (docs/model-wrapper.md).
@@ -63,6 +63,8 @@ const queue = [...byDocument.entries()];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
 verdicts.splice(0, verdicts.length, ...markTwins(verdicts));
+const keptNow = keptByDocument(verdicts);
+for (const d of documents as Record<string, unknown>[]) if (typeof d.kept === 'number') d.kept = keptNow.get(d.textId as number) ?? 0;
 const lists = reportLists(verdicts);
 writeFileSync(values.out, JSON.stringify(keptFeeLines(verdicts), null, 1));
 writeFileSync(`${values.out}.verdicts.json`, JSON.stringify(verdicts, null, 1));

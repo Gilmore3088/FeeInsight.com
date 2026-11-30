@@ -201,16 +201,13 @@ test('should_send_back_a_quote_that_holds_only_the_tail_of_a_row', async () => {
   assert.equal(r.fees.length, 1);
 });
 
-test('should_keep_one_accounts_monthly_fee_once_when_its_page_and_the_fee_table_both_print_it', async () => {
+test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_drops_silently', async () => {
   const { c } = client([submit([fee()])]);
   const f = (await readDocument(input(c))).fees[0];
   const monthly = (over: object) => ({ record: { ...f, amountUsd: 10, unit: 'per_month' as const, ...over }, family: 'monthly_maintenance' as const });
   const onPage = monthly({ quote: '$10.00 Monthly Maintenance Fee', feeName: 'Monthly Maintenance Fee', product: 'Easy Checking' });
   const inTable = monthly({ quote: 'Easy Checking Maintenance | $10.00 per month', feeName: 'Easy Checking Maintenance', product: 'Easy Checking' });
-  assert.deepEqual(dedupe([onPage, inTable]), [onPage]);
-  assert.equal(dedupe([onPage, { ...inTable, record: { ...inTable.record, product: 'Gold Checking' } }]).length, 2, 'two accounts, two fees');
-  assert.equal(dedupe([{ ...onPage, record: { ...onPage.record, product: null } }, inTable]).length, 2, 'a row with no account is not joined');
-  assert.equal(dedupe([{ ...onPage, family: 'nsf' as const }, { ...inTable, family: 'nsf' as const }]).length, 2, 'only monthly maintenance');
+  assert.equal(dedupe([onPage, inTable]).length, 2, 'Knox drops only exact reprints; Darwin reports twins');
 });
 
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {

@@ -84,18 +84,22 @@ disputed type.
 
 ## Plain rules after the model
 Two rules in plain code, applied to every verdict whatever the model said:
-- **A card is not a deposit account.** A monthly_maintenance fee whose product is a card (the
-  recorded product, or the product the model found printed above a fee that had none: a gift,
-  prepaid or debit card) is rejected as `wrong_fee_type` (`cardProduct` and `settle` in
-  `check.ts`). The prompt says the same, so the model can reject it first.
+- **A card is not a deposit account.** A monthly_maintenance fee whose *recorded* product is plainly
+  a card is rejected as `wrong_fee_type` (`cardProduct` and `settle` in `check.ts`). Plainly a card
+  means a card word with a kind of card (prepaid, gift, payroll, reloadable, travel), or "card"
+  with no deposit-account word (checking, savings, share, money market, account, club): "Debit
+  Card Rewards Checking" stays. A product the model only suggested never triggers it. The prompt
+  says the same, so the model can reject such a fee itself.
 - **One account, one monthly fee at one price.** After every document is checked, a kept
-  monthly_maintenance fee that names the same account at the same price as another kept fee of the
-  institution is rejected as `twin`, with a note naming the one kept (`markTwins` in `check.ts`,
-  the rule in `src/fees/twins.ts`, shared with Knox's own dedupe). The account is the recorded
-  product, or, for a fee kept as `incomplete_product`, the product the text prints. The fee that
-  records a product is kept. Fees with no account are never joined, and other types are left
-  alone: one account can carry two different overdraft or NSF fees at one price. The twin keeps
-  its verdict, so fees in still equal fees out.
+  monthly_maintenance fee that records the same account at the same price as another kept fee of
+  the institution, and does not name a different audience, is rejected as `twin`, with a note
+  naming the one kept (`markTwins` in `check.ts`, the rule in `src/fees/twins.ts`). Only a
+  recorded product joins rows, never a suggested one. The kept row is the first in document
+  order, so the result does not depend on which document finished first. Other types are left
+  alone: one account can carry two different overdraft or NSF fees at one price. Knox does not
+  apply this rule (it drops only exact reprints), so every twin is listed in Darwin's report. The
+  twin keeps its verdict, so fees in still equal fees out, and each document's kept count is
+  recounted after this step.
 
 ## Corrections
 Darwin may suggest the right type, product or audience. A suggestion is kept only when the text

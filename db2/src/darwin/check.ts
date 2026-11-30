@@ -7,7 +7,7 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
-import { accountFeeKey, twinsOf } from '../fees/twins.ts';
+import { twinsOf } from '../fees/twins.ts';
 import type { FeeLine } from '../deming/score.ts';
 import { FAMILY_MEANING, KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
@@ -91,14 +91,18 @@ export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
 }
 
 const CARD = /\bcards?\b/i;
+const CARD_KIND = /\b(prepaid|gift|payroll|reloadable|travel)\b/i;
+const DEPOSIT_ACCOUNT = /\b(checking|savings|share|shares|money market|account|club)\b/i;
 
-/** The card a monthly_maintenance fee belongs to, or null. A card (prepaid, gift, debit) is not a
- * deposit account, so its monthly fee is not monthly maintenance. The card is the recorded
- * product, or the product the model found printed above the fee when the record had none. */
-export function cardProduct(v: ModelVerdict, fee: FeeToCheck): string | null {
-  if (fee.family !== 'monthly_maintenance') return null;
-  const product = fee.record.product ?? v.correction?.product ?? null;
-  return product && CARD.test(product) ? product : null;
+/** The card a monthly_maintenance fee's recorded product names, or null. A card is not a deposit
+ * account, so its monthly fee is not monthly maintenance. Only the recorded product counts (never
+ * a product the model suggested), and only a product that is plainly a card: a card word with a
+ * kind of card (prepaid, gift, payroll, reloadable, travel), or "card" with no deposit-account
+ * word. "Debit Card Rewards Checking" is a checking account and is left alone. */
+export function cardProduct(fee: FeeToCheck): string | null {
+  const product = fee.record.product;
+  if (fee.family !== 'monthly_maintenance' || !product || !CARD.test(product)) return null;
+  return CARD_KIND.test(product) || !DEPOSIT_ACCOUNT.test(product) ? product : null;
 }
 
 /** The rule that a field left empty is never a rejection, in plain code. A rejection stands only
@@ -109,7 +113,7 @@ export function cardProduct(v: ModelVerdict, fee: FeeToCheck): string | null {
  *  - wrong_fee_type that still names another known type after being asked again is kept, flagged
  *    disputed_type, with that type as the suggestion. */
 export function settle(v: ModelVerdict, fee: FeeToCheck): ModelVerdict {
-  const card = cardProduct(v, fee);
+  const card = cardProduct(fee);
   if (card) return { ...v, verdict: 'rejected', reason: 'wrong_fee_type', note: `a monthly fee on a card ("${card}") is not a deposit account's monthly maintenance` };
   if (v.verdict !== 'rejected') return v;
   const keep = (reason: ModelReason): ModelVerdict => ({ ...v, verdict: 'kept', reason });
@@ -238,22 +242,26 @@ export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdi
   }
 }
 
-/** The account a kept fee belongs to: its recorded product, or, for a fee kept as
- * incomplete_product, the product the text prints for it (a suggestion checked against the text). */
-const accountOf = (v: Verdict) => v.record.product ?? (v.reason === 'incomplete_product' ? v.correction?.product ?? null : null);
-
 /** One institution's kept fees, after every document is checked: a kept monthly maintenance fee
- * that is the same fee as another kept one (same account, same price; src/fees/twins.ts) is
- * rejected as `twin`, with a note naming the one kept. The fuller record is kept. Plain code. */
+ * that records the same account at the same price as another kept one, with no clash of named
+ * audiences (src/fees/twins.ts), is rejected as `twin`, with a note naming the one kept. The
+ * kept row is the first in document order, so the result does not depend on which document
+ * finished first. Plain code; fees in still equal fees out. */
 export function markTwins(verdicts: Verdict[]): Verdict[] {
-  const keyOf = (v: Verdict) => (v.verdict === 'kept' ? accountFeeKey(v.family, v.record, accountOf(v)) : null);
-  const twins = twinsOf(verdicts, keyOf, (v) => v.record.product != null);
+  const twins = twinsOf(verdicts, (v) => (v.verdict === 'kept' ? v : null));
   return verdicts.map((v, i) => {
     const of = twins[i];
     if (of == null) return v;
     const kept = verdicts[of].record;
     return { ...v, verdict: 'rejected', reason: 'twin', note: `the same fee as "${kept.feeName}" (${kept.quote.slice(0, 80)}): one account, one monthly fee at this price` };
   });
+}
+
+/** Each document's kept count, from the verdicts as they finally stand (after markTwins). */
+export function keptByDocument(verdicts: Verdict[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const v of verdicts) if (v.verdict === 'kept') out.set(v.record.sourceDocumentId, (out.get(v.record.sourceDocumentId) ?? 0) + 1);
+  return out;
 }
 
 /** The fees Darwin kept, as the scorer reads them. */

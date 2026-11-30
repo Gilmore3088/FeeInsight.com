@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createModelClient, InMemoryLedger, type LedgerEntry, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import type { FeeRecord } from '../fees/record.ts';
-import { cardProduct, checkDocument, checkStored, markTwins, misfit, reportLists, settle, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck, type Verdict } from './check.ts';
+import { cardProduct, checkDocument, checkStored, keptByDocument, markTwins, misfit, reportLists, settle, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck, type Verdict } from './check.ts';
 import type { ReadResult } from '../knox/read.ts';
 import { institutionFeeLines, institutionRecords } from '../knox/read.ts';
 import { toFeeLine } from '../fees/record.ts';
@@ -296,37 +296,42 @@ test('should_accept_the_flag_reasons_straight_from_the_model_and_leave_other_rej
 
 const cardFee = (product: string | null): FeeToCheck => ({ family: 'monthly_maintenance', record: rec({ quote: 'monthly service fee $8.00', feeName: 'monthly service fee', amountUsd: 8, unit: 'per_month', product }) });
 
-test('should_reject_a_monthly_fee_on_a_card_as_not_monthly_maintenance', () => {
-  const kept = (product?: string) => ({ id: 1, verdict: 'kept' as const, reason: (product ? 'incomplete_product' : 'confirmed') as any, note: '', correction: product ? { product } : null });
-  const byFound = settle(kept('Gift Card'), cardFee(null));
-  assert.deepEqual([byFound.verdict, byFound.reason], ['rejected', 'wrong_fee_type'], 'the card the text prints above the fee');
-  assert.match(byFound.note, /a monthly fee on a card \("Gift Card"\)/);
-  const byRecord = settle(kept(), cardFee('Prepaid Cards'));
-  assert.deepEqual([byRecord.verdict, byRecord.reason], ['rejected', 'wrong_fee_type'], 'the recorded product');
-  assert.equal(settle(kept(), cardFee('Regular Checking')).verdict, 'kept');
-  assert.equal(settle(kept(), cardFee('Cardinal Checking')).verdict, 'kept', 'a whole word only');
-  assert.equal(settle(kept('Debit Card'), { ...nsf, record: rec({ product: null }) }).verdict, 'kept', 'only monthly maintenance');
-  assert.equal(cardProduct(kept(), cardFee(null)), null);
+test('should_reject_a_monthly_fee_whose_recorded_product_is_plainly_a_card', () => {
+  const kept = { id: 1, verdict: 'kept' as const, reason: 'confirmed' as const, note: '', correction: null };
+  for (const p of ['Gift Card', 'Prepaid Cards', 'Reloadable Card Account', 'Flash Card']) {
+    const v = settle(kept, cardFee(p));
+    assert.deepEqual([v.verdict, v.reason], ['rejected', 'wrong_fee_type'], p);
+    assert.match(v.note, /a monthly fee on a card/);
+  }
+  for (const p of ['Debit Card Rewards Checking', 'Checking with Debit Card', 'Regular Checking', 'Cardinal Checking', 'Card Club Savings']) {
+    assert.equal(settle(kept, cardFee(p)).verdict, 'kept', p);
+  }
+  assert.equal(cardProduct({ ...nsf, record: rec({ product: 'Gift Card' }) }), null, 'only monthly maintenance');
   assert.ok(SYSTEM_PROMPT.includes('a monthly fee on a prepaid, gift or debit card is not one'));
 });
 
-test('should_reject_a_second_kept_row_for_one_accounts_monthly_fee_as_a_twin', () => {
-  const v = (over: Partial<FeeRecord>, reason: any = 'confirmed', correction: any = null, family = 'monthly_maintenance'): Verdict => ({
-    family, record: rec({ feeName: 'monthly service fee', amountUsd: 8, unit: 'per_month', ...over }), verdict: 'kept', reason, note: '', correction,
+test('should_never_reject_on_a_card_the_model_only_suggested', () => {
+  const v = settle({ id: 1, verdict: 'kept', reason: 'incomplete_product', note: '', correction: { product: 'Gift Card' } }, cardFee(null));
+  assert.deepEqual([v.verdict, v.reason], ['kept', 'incomplete_product']);
+});
+
+test('should_reject_a_second_kept_row_for_one_recorded_accounts_monthly_fee_as_a_twin', () => {
+  const v = (over: Partial<FeeRecord>, family = 'monthly_maintenance'): Verdict => ({
+    family, record: rec({ feeName: 'monthly service fee', amountUsd: 8, unit: 'per_month', product: 'Regular Checking', ...over }), verdict: 'kept', reason: 'confirmed', note: '', correction: null,
   });
-  const onPage = v({ quote: '$8.00 Monthly Maintenance Fee', product: null }, 'incomplete_product', { product: 'Regular Checking' });
-  const inTable = v({ quote: 'monthly service fee $8.00', product: 'Regular Checking' });
+  const onPage = v({ quote: '$8.00 Monthly Maintenance Fee', sourceDocumentId: 9 });
+  const inTable = v({ quote: 'monthly service fee $8.00', sourceDocumentId: 7 });
   const marked = markTwins([onPage, inTable]);
-  assert.deepEqual(marked.map((x) => [x.verdict, x.reason]), [['rejected', 'twin'], ['kept', 'confirmed']], 'the record that names the account is kept');
+  assert.deepEqual(marked.map((x) => [x.verdict, x.reason]), [['rejected', 'twin'], ['kept', 'confirmed']], 'the first in document order is kept');
+  assert.deepEqual(markTwins([inTable, onPage]).map((x) => x.reason), ['confirmed', 'twin'], 'whatever order the documents finished in');
   assert.match(marked[0].note, /the same fee as "monthly service fee"/);
   assert.equal(marked.length, 2, 'nothing is dropped: the twin keeps a verdict');
-  assert.equal(keptFeeLines(marked).length, 1);
   assert.deepEqual(reportLists(marked).byReason, { twin: 1, confirmed: 1 });
-  const noAccount = v({ quote: '$8.00 Monthly Maintenance Fee', product: null }, 'confirmed');
-  assert.equal(keptFeeLines(markTwins([noAccount, inTable])).length, 2, 'a fee with no account and no product found is not joined');
-  const otherPrice = v({ quote: 'monthly service fee $9.00', amountUsd: 9, product: 'Regular Checking' });
-  assert.equal(keptFeeLines(markTwins([otherPrice, inTable])).length, 2);
-  const rejected = { ...inTable, verdict: 'rejected' as const, reason: 'wrong_price' as const };
-  assert.equal(keptFeeLines(markTwins([onPage, rejected])).length, 1, 'a rejected fee is no twin');
-  assert.equal(keptFeeLines(markTwins([v({ product: 'Regular Checking' }, 'confirmed', null, 'nsf'), v({ quote: 'x $8.00', product: 'Regular Checking' }, 'confirmed', null, 'nsf')])).length, 2);
+  assert.deepEqual([...keptByDocument(marked)], [[7, 1]]);
+  const suggested = { ...v({ quote: '$8.00 Monthly Maintenance Fee', product: null }), reason: 'incomplete_product' as const, correction: { product: 'Regular Checking' } };
+  assert.equal(keptFeeLines(markTwins([suggested, inTable])).length, 2, 'a suggested product never joins rows');
+  assert.equal(keptFeeLines(markTwins([v({ audience: 'business' }), inTable])).length, 2, 'different named audiences are two fees');
+  assert.equal(keptFeeLines(markTwins([v({ amountUsd: 9, quote: 'monthly service fee $9.00' }), inTable])).length, 2);
+  assert.equal(keptFeeLines(markTwins([onPage, { ...inTable, verdict: 'rejected', reason: 'wrong_price' }])).length, 1, 'a rejected fee is no twin');
+  assert.equal(keptFeeLines(markTwins([v({}, 'nsf'), v({ quote: 'x $8.00' }, 'nsf')])).length, 2, 'only monthly maintenance');
 });
