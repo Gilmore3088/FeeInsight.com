@@ -10,7 +10,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
+import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine } from '../fees/record.ts';
@@ -18,8 +18,8 @@ import { institutionRecords, readDocument, type ReadResult } from './read.ts';
 import { KNOX_PROMPT_VERSION } from './prompt.ts';
 
 // James approved these on 2026-11-29. Raising either needs his yes (docs/model-wrapper.md).
-const CAP_USD = 400;
-const PAUSE_AT_USD = 200;
+const CAP_USD = APPROVED_CAP_USD;
+const PAUSE_AT_USD = APPROVED_PAUSE_AT_USD;
 const PARALLEL = 4;
 
 interface StoredText { institutionId: number; text: string; pageStarts: number[] | null }

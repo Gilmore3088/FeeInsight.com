@@ -10,7 +10,7 @@
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
+import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { createFetcher, nodeHttpGet, userAgent } from './fetcher.ts';
 import { MAGELLAN_PROMPT_VERSION } from './prompt.ts';
@@ -18,8 +18,8 @@ import { runMagellan } from './run.ts';
 import { loadState, reviewList, type InstitutionInput } from './store.ts';
 
 // James approved these for DB2 on 2026-11-29. Raising either needs his yes (docs/model-wrapper.md).
-const CAP_USD = 400;
-const PAUSE_AT_USD = 200;
+const CAP_USD = APPROVED_CAP_USD;
+const PAUSE_AT_USD = APPROVED_PAUSE_AT_USD;
 
 const { values } = parseArgs({ options: {
   institutions: { type: 'string' }, out: { type: 'string' }, ledger: { type: 'string' }, contact: { type: 'string' },

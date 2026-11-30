@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\"",
     "score": "node src/deming/score-cli.ts",
+    "atlas": "node src/atlas/cli.ts",
     "key:check": "node src/deming/key-check-cli.ts",
     "casebook": "node src/deming/casebook-cli.ts",
     "size": "node scripts/size-check.ts"
