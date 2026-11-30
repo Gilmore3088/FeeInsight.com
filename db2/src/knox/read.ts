@@ -1,4 +1,4 @@
-// Knox, the fee reader for one family group: overdraft, NSF and monthly maintenance.
+// Knox, the fee reader for every fee family (src/fees/families.ts).
 // A model with one job (prompt.ts), its own tools (tools.ts), a turn budget, and every call
 // through the one model wrapper. What is kept is decided by the plain-code quote check only.
 
@@ -7,11 +7,14 @@ import type { StandardSource } from '../rosetta/convert.ts';
 import { applyCheck } from '../fees/publish.ts';
 import { AUDIENCES, PRICE_KINDS, UNITS, toFeeLine, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
 import type { FeeLine, PriceKind } from '../deming/score.ts';
-import { FAMILIES, SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
+import { isFamily } from '../fees/families.ts';
+import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
-export const MAX_REPLY_TOKENS = 6000;
+// Every submit is the whole list. A document holds up to about 70 key lines across all families,
+// about 100 output tokens a fee, so 6,000 (enough for three families) would cut a list short.
+export const MAX_REPLY_TOKENS = 16000;
 
 export interface ReadInput {
   client: ModelClient;
@@ -53,7 +56,7 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? 
 const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
 /** One fee as Knox handed it in, made into a record. Only the shape is fixed here, never a price. */
-export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; family: Family } {
+export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; family: Family | null } {
   const priceKind = pick(PRICE_KINDS, raw?.priceKind, 'flat') as PriceKind;
   const rate = priceKind === 'rate';
   const record: FeeRecord = {
@@ -69,7 +72,7 @@ export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; famil
     quoteCheckedAt: null, quoteCheckVersion: null,
   };
   if (priceKind === 'free' && record.amountUsd === 0) record.amountUsd = null;
-  return { record, family: pick(FAMILIES, raw?.family, 'overdraft') };
+  return { record, family: isFamily(raw?.family) ? raw.family : null };
 }
 
 // "$0/$25", "$35 / $60" or "Free/$25": two prices in one cell, split by a slash.
@@ -98,7 +101,8 @@ function checkAll(fees: unknown[], input: ReadInput) {
   fees.flatMap(splitSlashPrices).forEach((raw, i) => {
     const { record, family } = toRecord(raw, input);
     const { record: placed, result } = check(record, input.source);
-    if (result.ok) kept.push({ record: applyCheck(placed, result, input.now()), family });
+    if (family == null) result.problems.push(`the family "${String((raw as any)?.family)}" is not on the list; use one of the family ids`);
+    if (result.ok && family != null) kept.push({ record: applyCheck(placed, result, input.now()), family });
     else {
       dropped.push({ feeName: record.feeName, quote: record.quote, problems: result.problems });
       lines.push(`fee ${i + 1} (${record.feeName || 'no name'}): ${result.problems.join('; ')}`);
@@ -126,7 +130,7 @@ export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: 
 export async function readDocument(input: ReadInput): Promise<ReadResult> {
   const ex = excerpt(input.source);
   const out: ReadResult = { fees: [], families: [], dropped: [], turns: 0, costUsd: 0, note: '' };
-  if (!ex.text.trim()) { out.note = 'no line mentions the three families; no model call made'; return out; }
+  if (!ex.text.trim()) { out.note = 'no line mentions a fee family; no model call made'; return out; }
 
   const messages: Message[] = [{ role: 'user', content: firstMessage(ex.text, ex.shownChars, ex.totalChars) }];
   let last: ReturnType<typeof checkAll> | null = null;

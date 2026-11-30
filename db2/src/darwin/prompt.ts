@@ -3,7 +3,12 @@
 // Darwin sees the fee record and the text only: never the reader's prompt, turns or reasons.
 // No bank names, web addresses or one-off fixes belong here.
 
-export const DARWIN_PROMPT_VERSION = 'darwin-prompt-3';
+import { FAMILY_MEANING } from '../fees/families.ts';
+
+export const DARWIN_PROMPT_VERSION = 'darwin-prompt-4';
+
+/** What each fee type covers: the shared family list (src/fees/families.ts), every family. */
+export { FAMILY_MEANING };
 
 /** Every verdict carries exactly one of these. Plain code sets the first group. The model keeps a
  * fee with one of the second group (all but `confirmed` are kept fees flagged for a missing or
@@ -18,13 +23,6 @@ export const REASONS = [...PLAIN_REASONS, ...MODEL_REASONS, 'twin', 'no_stored_t
 export type Reason = (typeof REASONS)[number];
 export type ModelReason = (typeof MODEL_REASONS)[number];
 export type KeptReason = (typeof KEPT_REASONS)[number];
-
-/** What each fee type covers, in plain words. A type not listed here is judged by its name. */
-export const FAMILY_MEANING: Record<string, string> = {
-  overdraft: 'a fee for paying an item into overdraft (overdraft, paid item, courtesy pay, bounce protection), a daily, continuous or sustained overdraft fee, or the fee to transfer money from another account or line to cover an overdraft',
-  nsf: 'a fee for an item returned or declined for insufficient or non-sufficient funds (NSF, returned item, returned check, unpaid item)',
-  monthly_maintenance: "a deposit account's monthly maintenance or service fee, the account fee charged each statement cycle, or the fee charged when a minimum balance is not kept (a monthly fee on a prepaid, gift or debit card is not one: a card is not a deposit account)",
-};
 
 export const SYSTEM_PROMPT = `You are Darwin. Your one job: check fees that someone else read from a bank or credit
 union's fee document. For each fee you get the fee as recorded and the lines of the document
@@ -50,8 +48,9 @@ A fee printed as free, none or $0 is a fee at no charge, the way the record keep
 "not_a_fee". If every check holds, the verdict is "kept", whatever the note says.
 
 Reject a fee only when the text contradicts the record, with the first reason that applies:
-- wrong_fee_type: the line names a fee outside every type above (a deposited item returned, a
-  stop payment, an interest rate).
+- wrong_fee_type: the line names a fee outside every type above (a loan, mortgage or credit card
+  fee, buying a gift or prepaid card, a monthly or inactivity fee on a card, an IRA or night
+  deposit fee).
 - wrong_price: the price belongs to another fee, column, tier or account, or is a cap, limit or
   minimum rather than the fee.
 - wrong_product: the record names a product or tier the text does not put this price under.

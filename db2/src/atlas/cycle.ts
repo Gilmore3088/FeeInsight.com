@@ -15,6 +15,7 @@ import { KNOX_PROMPT_VERSION } from '../knox/prompt.ts';
 import { DARWIN_PROMPT_VERSION } from '../darwin/prompt.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
+import { linesByFamily } from '../deming/narrow.ts';
 import { casebookTexts, loadCasebook, type Casebook } from '../deming/casebook.ts';
 import { toFeeLine } from '../fees/record.ts';
 import { keptFeeLines, reportLists } from '../darwin/check.ts';
@@ -364,6 +365,7 @@ export async function runCycle(
     key: {
       path: input.keyPath, name: input.key.name, kind: input.key.kind,
       institutions: input.key.institutions.length, lines: input.key.lines.length,
+      linesByFamily: linesByFamily(input.key),
     },
     budget: {
       cycleBudgetUsd: input.cycleBudgetUsd, capUsd: input.client.capUsd,

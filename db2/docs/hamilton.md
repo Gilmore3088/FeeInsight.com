@@ -35,6 +35,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 | Kept, document fetched more than 90 days ago | `held.json`, `fetched_over_90_days` |
 | Kept, fetch date unknown (or not a past date) | `held.json`, `fetch_date_unknown` |
 | Kept, document not in the run's list | `held.json`, `not_on_record` |
+| Kept, family not on the shared list (`src/fees/families.ts`) | `held.json`, `family_not_on_list` |
 | Kept, everything above passes, a percent | `rate-catalog.json` |
 | Kept, everything above passes, a dollar fee (flat, range, free or varies) | `catalog.json` |
 

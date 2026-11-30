@@ -507,7 +507,7 @@ test('should_skip_hamilton_with_the_reason_and_list_the_refusal_when_a_version_i
   });
   const old = join(input.publishDir, 'atlas-earlier');
   mkdirSync(old, { recursive: true });
-  const fees = [row('NSF Fee', 'nsf', 32), row('Overdraft Fee', 'overdraft', 32), row('Stop Payment Fee', 'nsf', 30)];
+  const fees = [row('NSF Fee', 'nsf', 32), row('Overdraft Fee', 'overdraft', 32), row('Stop Payment Fee', 'stop_payment', 30)];
   writeFileSync(join(old, 'catalog.json'), JSON.stringify({ version: 'atlas-earlier', publishedAt: '', fees }));
   writeFileSync(join(old, 'rate-catalog.json'), JSON.stringify({ version: 'atlas-earlier', publishedAt: '', rates: [] }));
   writeFileSync(join(input.publishDir, 'latest.json'), JSON.stringify({
@@ -524,4 +524,24 @@ test('should_skip_hamilton_with_the_reason_and_list_the_refusal_when_a_version_i
   const refused = JSON.parse(readFileSync(h.outputs.refused, 'utf8'));
   assert.deepEqual(refused.institutions[0].removed.map((e: { feeName: string }) => e.feeName), ['Stop Payment Fee']);
   assert.equal(JSON.parse(readFileSync(join(input.publishDir, 'latest.json'), 'utf8')).version, 'atlas-earlier');
+});
+
+test('should_run_a_whole_key_with_every_family_and_record_its_lines_by_family', async () => {
+  const whole = key([
+    line(100, 7, 'nsf'), line(100, 7, 'safe deposit box', 40), line(200, 8, 'wire domestic outgoing', 25),
+    line(200, 8, 'stop payment', 30), line(200, 8, 'other lending fee', 20),
+  ]);
+  const { input, ledger } = setup({ k: { ...whole, name: 'practice-whole' } });
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'complete');
+  assert.equal(record.key!.lines, 9);
+  assert.deepEqual(record.key!.linesByFamily, { outside: 5, nsf: 1, safe_deposit_box: 1, wire: 1, stop_payment: 1 });
+  assert.equal(record.score.final!.keyLines, 9);
+
+  const three = setup({ k: { ...key([line(100, 7, 'monthly maintenance', 10)]), name: 'practice-three' } });
+  const r3 = await runCycle(three.input);
+  three.ledger.release();
+  assert.equal(r3.record.status, 'complete', 'a three-family key still runs');
+  assert.equal(r3.record.key!.linesByFamily.monthly_maintenance, 1);
 });

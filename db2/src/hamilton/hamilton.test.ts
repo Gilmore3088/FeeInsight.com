@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
+import { isFamily } from '../fees/families.ts';
 import { decide, freshnessProblem, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo } from './rule.ts';
 import { diffCatalogs } from './diff.ts';
 import { LOCK, publishRun, runFiles, type PublishInput } from './publish.ts';
@@ -91,6 +92,14 @@ test('should_hold_a_fee_whose_fetch_date_is_unknown_or_over_90_days_old', () => 
   assert.equal(freshnessProblem('2026-09-01T11:59:59Z', NOW), 'fetched_over_90_days');
   assert.equal(freshnessProblem('2026-12-25T00:00:00Z', NOW), 'fetch_date_unknown'); // in the future
   assert.equal(freshnessProblem('not a date', NOW), 'fetch_date_unknown');
+});
+
+test('should_publish_only_families_on_the_shared_list', () => {
+  const s = sortVerdicts(VERDICTS, DOCUMENTS, NOW);
+  assert.ok([...s.fees, ...s.rates].every((r) => isFamily(r.family)));
+  const odd = { ...named('Overdraft Fee', 100), family: 'not_a_family' };
+  const d = decide(odd, DOCUMENTS['7'], NOW);
+  assert.equal(d.kind === 'held' && d.row.reasons.join(), 'family_not_on_list');
 });
 
 test('should_hold_a_fee_that_passed_only_an_older_quote_check_or_whose_document_is_not_listed', () => {

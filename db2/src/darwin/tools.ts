@@ -6,7 +6,8 @@ import type { StandardPage, StandardSource } from '../rosetta/convert.ts';
 import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { checkFee } from '../fees/quote-check.ts';
 import { AUDIENCES, validateFee, type Audience, type FeeRecord } from '../fees/record.ts';
-import { FAMILY_MEANING, type Reason } from './prompt.ts';
+import type { Reason } from './prompt.ts';
+import { isFamily } from '../fees/families.ts';
 
 export const LINES_ABOVE = 10;   // headings and account names usually sit above a fee line
 export const LINES_BELOW = 4;
@@ -90,7 +91,7 @@ export interface Correction { family?: string; product?: string; audience?: Audi
  * text, an audience from the list. Anything else is left out, so Darwin cannot invent. */
 export function checkCorrection(raw: any, source: StandardSource): Correction | null {
   const out: Correction = {};
-  if (typeof raw?.family === 'string' && raw.family in FAMILY_MEANING) out.family = raw.family;
+  if (typeof raw?.family === 'string' && isFamily(raw.family)) out.family = raw.family;
   if (typeof raw?.product === 'string' && raw.product.trim() && containsQuote(source, raw.product.trim()).found) out.product = raw.product.trim();
   if (AUDIENCES.includes(raw?.audience)) out.audience = raw.audience;
   return Object.keys(out).length ? out : null;

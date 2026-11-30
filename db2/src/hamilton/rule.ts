@@ -4,6 +4,7 @@
 // Rules are written out in docs/hamilton.md. Change them there and here together.
 
 import { canGoLive } from '../fees/publish.ts';
+import { isFamily, type Family } from '../fees/families.ts';
 import type { Audience, Unit } from '../fees/record.ts';
 import type { Verdict } from '../darwin/check.ts';
 
@@ -45,7 +46,7 @@ export interface DocumentInfo { institutionId: number; fetchedAt: string | null;
 /** One published dollar fee (flat, range, free or varies). */
 export interface PublishedFee {
   institutionId: number;
-  family: string;
+  family: Family;                // always on the shared list (src/fees/families.ts)
   feeName: string;
   priceKind: 'flat' | 'range' | 'free' | 'varies';
   amountUsd: number | null;      // free is 0; varies is null
@@ -101,6 +102,7 @@ const HOLD_NOTES: Record<string, string> = {
   fetched_over_90_days: `the document was fetched more than ${FRESH_DAYS} days ago`,
   quote_check_not_current: 'the fee has not passed today\'s version of the quote check',
   not_on_record: 'the document is not in the run\'s list of documents',
+  family_not_on_list: 'the fee\'s family is not on the shared list (src/fees/families.ts)',
 };
 
 /** The one fee rule. A fee is published only when Darwin kept it, its flag is not held, it passed
@@ -117,6 +119,7 @@ export function decide(v: Verdict, doc: DocumentInfo | undefined, now: Date): De
     reasons.push(v.reason);
     notes.push(`Darwin flagged it ${v.reason}${v.note ? ` (${v.note})` : ''}; held until James decides`);
   }
+  if (!isFamily(v.family)) reasons.push('family_not_on_list');
   if (!canGoLive(r)) reasons.push('quote_check_not_current');
   if (!doc) reasons.push('not_on_record');
   else {
@@ -134,7 +137,7 @@ export function decide(v: Verdict, doc: DocumentInfo | undefined, now: Date): De
     };
   }
   const base = {
-    institutionId: r.institutionId, family: v.family, feeName: r.feeName, unit: r.unit,
+    institutionId: r.institutionId, family: v.family as Family, feeName: r.feeName, unit: r.unit,
     product: r.product, conditions: r.conditions, audience: r.audience, quote: r.quote,
     sourceDocumentId: r.sourceDocumentId, page: r.page, fetchedAt: fetchedAt!, runId: r.runId,
     flag: v.reason === 'confirmed' ? null : v.reason,

@@ -32,10 +32,14 @@ const submit = (fees: object[]) => JSON.stringify({ action: 'submit', fees });
 
 test('the excerpt keeps family lines under their page label and leaves the rest out', () => {
   const ex = excerpt(source);
+  assert.match(ex.text, /\[page 1\]\n[^]*Stop payment \$30\.00/);
   assert.match(ex.text, /\[page 2\]/);
   assert.match(ex.text, /NSF Fee \$32\.00/);
-  assert.doesNotMatch(ex.text, /\[page 1\]/);
-  assert.ok(ex.shownChars < ex.totalChars);
+  const p1 = 'Welcome\nOur story\nOur people\nOur branches\nOur hours\nOur history';
+  const loose = storedTextSource(8, `${p1}\nLoan payoff $25.00`, [0, p1.length + 1]);
+  const lx = excerpt(loose);
+  assert.doesNotMatch(lx.text, /\[page 1\]/, 'a page with no family word is left out');
+  assert.equal(lx.text, '');
 });
 
 test('search finds lines in any case and says when there are none', () => {
@@ -98,7 +102,7 @@ test('a search turn answers from the text and the model can then submit', async 
 
 test('a document with no family words costs nothing', async () => {
   const { c, requests } = client([submit([])]);
-  const r = await readDocument({ ...input(c), source: storedTextSource(7, 'Wire transfer $25.00', null) });
+  const r = await readDocument({ ...input(c), source: storedTextSource(7, 'Loan origination $25.00', null) });
   assert.equal(requests.length, 0);
   assert.equal(r.fees.length, 0);
 });
@@ -212,6 +216,6 @@ test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_dro
 
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
-  assert.match(SYSTEM_PROMPT, /monthly\s+fee on a card \(a prepaid, gift or debit card\)/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-5');
+  assert.match(SYSTEM_PROMPT, /a monthly or inactivity fee on such a\s+card \(a card is not a deposit account\)/);
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-6');
 });

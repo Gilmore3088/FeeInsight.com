@@ -50,6 +50,12 @@ test('should_reject_a_price_that_is_not_printed_in_the_quote', () => {
   assert.ok(p.some((x) => /\$35 is not printed in the quote/.test(x)), p.join('; '));
 });
 
+test('should_reject_a_family_that_is_not_on_the_family_list', () => {
+  const p = validateCase(aCase({ expect: [expectation({ family: 'wires' })] }), FILE, ROOT);
+  assert.ok(p.some((x) => /family "wires" is not on the family list/.test(x)));
+  assert.deepEqual(validateCase(aCase({ expect: [expectation({ family: 'nsf' })] }), FILE, ROOT), []);
+});
+
 test('should_reject_a_quote_that_is_not_in_the_excerpt', () => {
   const p = validateCase(aCase({ expect: [expectation({ quote: 'NSF fee $25.00' })] }), FILE, ROOT);
   assert.ok(p.some((x) => /not in the excerpt/.test(x)));
