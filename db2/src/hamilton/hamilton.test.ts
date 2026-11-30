@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
@@ -9,8 +9,8 @@ import { decide, freshnessProblem, HELD_FLAGS, runBlock, sortVerdicts, type Docu
 import { diffCatalogs } from './diff.ts';
 import { LOCK, publishRun, runFiles, type PublishInput } from './publish.ts';
 import { MAX_REMOVED_SHARE } from './carry.ts';
-import { APPROVALS, approvalsFor } from './approvals.ts';
-import { takeLock } from './lock.ts';
+import { APPROVALS, approvalsFor, removalsHash } from './approvals.ts';
+import { takeLock, UNREADABLE_STALE_MS } from './lock.ts';
 import {
   byFamily, byInstitution, freshAt, loadLatest, loadVersion, peerMedian, peerRateMedian, readLatest,
 } from './read.ts';
@@ -278,32 +278,63 @@ test('should_take_over_a_lock_whose_process_is_gone_and_release_it_after', () =>
   }
 });
 
-test('should_publish_a_refused_version_once_james_approves_it_in_the_approvals_file', () => {
+test('should_treat_an_unreadable_lock_as_held_until_it_is_60_seconds_old', () => {
+  const i = input();
+  const path = join(i.outDir, LOCK);
+  writeFileSync(path, '');                                        // an empty lock, just made
+  const r = publishRun(i);
+  assert.equal(r.published, false);
+  if (!r.published) assert.match(r.why, /cannot be read; it is treated as held until it is 60 s old/);
+  const old = new Date(Date.now() - UNREADABLE_STALE_MS - 1000);
+  utimesSync(path, old, old);                                     // the same empty lock, now stale
+  assert.ok(publishRun(i).published);
+  assert.equal(existsSync(path), false);
+  assert.deepEqual(readdirSync(i.outDir).filter((f) => f.startsWith(LOCK)), []);   // no temp files left
+});
+
+test('should_publish_a_refused_version_once_james_approves_exactly_those_removals', () => {
   const i = input();
   assert.ok(publishRun(i).published);
   const next = VERDICTS.filter((v) => v !== named('NSF Fee', 100));
   const second = { ...i, verdicts: next, run: run({ runId: 'atlas-fixture-2', startedAt: LATER }) };
-  assert.equal(publishRun(second).published, false);
+  const refused = publishRun(second);
+  assert.equal(refused.published, false);
+  if (refused.published) return;
+  const seen = JSON.parse(readFileSync(refused.refusedFile!, 'utf8')).institutions[0];
+  assert.equal(seen.institutionId, 100);
+  assert.equal(seen.removalsHash, removalsHash(seen.removed));
+  const write = (approvals: unknown[]) => writeFileSync(join(i.outDir, APPROVALS), JSON.stringify({ approvals }));
+  const entry = (runId: string, hash: string) => ({
+    runId, approvedBy: 'James', approvedAt: '2026-12-01', institutions: [{ institutionId: 100, removalsHash: hash }],
+  });
   // A malformed entry approves nothing, and the refusal says so.
-  writeFileSync(join(i.outDir, APPROVALS), JSON.stringify({ approvals: [{ runId: 'atlas-fixture-2', institutionIds: [100] }] }));
+  write([{ runId: 'atlas-fixture-2', institutionIds: [100] }]);
   const bad = publishRun(second);
   assert.equal(bad.published, false);
-  if (!bad.published) assert.match(bad.why, /approval 1 in .* needs a runId, institutionIds/);
+  if (!bad.published) assert.match(bad.why, /approval 1 in .* needs a runId, institutions/);
   // An approval for another run approves nothing for this one.
-  const approve = (runId: string) => writeFileSync(join(i.outDir, APPROVALS), JSON.stringify({ approvals: [
-    { runId, institutionIds: [100], approvedBy: 'James', approvedAt: '2026-12-01' }] }));
-  approve('atlas-other');
+  write([entry('atlas-other', seen.removalsHash)]);
   assert.equal(publishRun(second).published, false);
-  approve('atlas-fixture-2');
+  // An approval for other removals than these does not apply.
+  write([entry('atlas-fixture-2', removalsHash([]))]);
+  const other = publishRun(second);
+  assert.equal(other.published, false);
+  if (!other.published) assert.match(other.why, /the approval for institution 100 was for other removals than these/);
+  // The approval of exactly what James saw publishes; a malformed entry beside it is reported.
+  write([entry('atlas-fixture-2', seen.removalsHash), { runId: 'broken' }]);
   const r = publishRun(second);
   assert.ok(r.published);
   if (!r.published) return;
   assert.deepEqual(r.diff.removed.map((e) => [e.institutionId, e.feeName]), [[100, 'NSF Fee']]);
   assert.deepEqual(r.summary.approvedRemovals, [{
-    runId: 'atlas-fixture-2', institutionIds: [100], approvedBy: 'James', approvedAt: '2026-12-01',
-    institutionId: 100, removed: 1, before: 4,
+    runId: 'atlas-fixture-2', approvedBy: 'James', approvedAt: '2026-12-01',
+    institutionId: 100, removed: 1, before: 4, removalsHash: seen.removalsHash,
   }]);
-  assert.deepEqual(approvalsFor(i.outDir, 'atlas-fixture-2').problems, []);
+  assert.equal(r.summary.approvalProblems.length, 1);
+  assert.match(r.summary.approvalProblems[0], /approval 2 in .* needs a runId/);
+  const written = JSON.parse(readFileSync(join(r.dir, 'summary.json'), 'utf8'));
+  assert.equal(written.approvalProblems.length, 1);
+  assert.deepEqual(approvalsFor(i.outDir, 'atlas-fixture-2').approved.length, 1);
 });
 
 test('should_count_rows_over_90_days_old_as_expired_not_removed', () => {

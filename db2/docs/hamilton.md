@@ -73,9 +73,13 @@ renamed, so a version is there complete or not at all:
 `out/hamilton/latest.json` then points at the new version. If the pointer cannot be written, the
 new folder is removed again, so no version exists that the pointer skips. One publish runs at a
 time: Hamilton takes a lock file (`out/hamilton/.publish.lock`) that records its process id and
-the time, and refuses while another live process holds it. A lock whose process is gone (a publish
-that crashed), or that cannot be read, is stale and is taken over, the same way the spend ledger's
-lock is (`src/model/file-ledger.ts`).
+the time, and refuses while another live process holds it. The lock is made in one step: the
+holder is written to a file of its own, which is then hard-linked into place, so it is never seen
+half-written and two publishes can never both make it. A lock whose process is gone (a publish
+that crashed) is stale and is taken over, as the spend ledger's lock is
+(`src/model/file-ledger.ts`). A lock that cannot be read (empty, say) is treated as held until it
+is 60 seconds old (`UNREADABLE_STALE_MS` in `src/hamilton/lock.ts`), then taken over. After a
+takeover Hamilton reads the lock again and goes on only if it holds its own process id.
 
 Hamilton refuses, and writes no version, when:
 - the run already has a version (a version is never edited);
@@ -107,15 +111,22 @@ because it is old, not because a run took it down. Expired rows are listed in `d
 entry to `out/hamilton/approvals.json`:
 
     { "approvals": [
-      { "runId": "<the refused run id>", "institutionIds": [100, 200],
-        "approvedBy": "James", "approvedAt": "2026-12-01" } ] }
+      { "runId": "<the refused run id>", "approvedBy": "James", "approvedAt": "2026-12-01",
+        "institutions": [ { "institutionId": 100, "removalsHash": "<from the refusal file>" } ] } ] }
 
-Then the run is published again by hand (`npm run hamilton -- --run <its run record>`). The listed
-institutions' removals no longer refuse that run; any other institution over the limit still does.
-An approval names one run, so it never carries over to a later run. An entry missing a field
-approves nothing, and the refusal says which entry is wrong. The published `summary.json` lists
-every approved removal under `approvedRemovals`, with who approved it and when. No code writes this
-file; Hamilton only reads it.
+The refusal file gives each refused institution a `removalsHash`: a fingerprint of exactly the
+removals listed for it. Copying that hash into the approval pins it to what James saw. If the
+removals are different when the run is published again (another fee would go, or a different
+one), the hash no longer matches, the approval does not apply, and the refusal says so.
+
+Then the run is published again by hand (`npm run hamilton -- --run <its run record>`). The
+approved institutions' removals no longer refuse that run; any other institution over the limit
+still does. An approval names one run, so it never carries over to a later run. An entry missing
+a field approves nothing. Every problem with the file (a malformed entry, an approval for other
+removals) is listed in the refusal and, when the version publishes anyway, in `summary.json` under
+`approvalProblems`. The published `summary.json` lists every approved removal under
+`approvedRemovals`, with who approved it, when, and the hash. No code writes this file; Hamilton
+only reads it.
 
 **Fee identity depends on Knox's wording.** A fee is matched across versions by its institution,
 family, name, product, conditions, audience and unit as Knox wrote them. If Knox words the same

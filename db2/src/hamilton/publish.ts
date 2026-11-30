@@ -14,10 +14,10 @@ import {
   FRESH_DAYS, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo, type RunGate, type Sorted,
 } from './rule.ts';
 import { freshAt, loadVersion, readLatest, type Latest } from './read.ts';
-import { approvalsFor, approvedInstitutions, type Approval } from './approvals.ts';
+import { approvalOf, approvalsFor, removalsHash } from './approvals.ts';
 import { takeLock } from './lock.ts';
 import {
-  carryForward, coveredInstitutions, massRemovals, MAX_REMOVED_SHARE, type Carried,
+  carryForward, coveredInstitutions, massRemovals, MAX_REMOVED_SHARE, type Carried, type MassRemoval,
 } from './carry.ts';
 
 export const CATALOG = 'catalog.json';
@@ -58,7 +58,12 @@ export interface Summary {
     unchanged: number; expired: number;
   };
   /** Removals over the limit that James approved in approvals.json, with who and when. */
-  approvedRemovals: (Approval & { institutionId: number; removed: number; before: number })[];
+  approvedRemovals: {
+    runId: string; approvedBy: string; approvedAt: string;
+    institutionId: number; removed: number; before: number; removalsHash: string;
+  }[];
+  /** Problems with approvals.json (a malformed entry, an approval for other removals). */
+  approvalProblems: string[];
   note: string;
 }
 
@@ -108,6 +113,7 @@ export function summarize(
       priceChanged: diff.priceChanged.length, unchanged: diff.unchanged, expired: diff.expired.length,
     },
     approvedRemovals: [],
+    approvalProblems: [],
     note: CUTOVER_NOTE,
   };
 }
@@ -192,22 +198,32 @@ function build(input: PublishInput, latest: Latest | null): PublishResult {
 
   const mass = massRemovals(previous, diff, next, covered);
   const { approved, problems } = approvalsFor(input.outDir, input.run.runId);
-  const ok = approvedInstitutions(approved);
-  const refused = mass.filter((m) => !ok.has(m.institutionId));
+  summary.approvalProblems = [...problems];
+  const refused: MassRemoval[] = [];
+  for (const m of mass) {
+    const a = approvalOf(m, approved);
+    if ('approval' in a) {
+      const { institutions: _i, ...who } = a.approval;
+      summary.approvedRemovals.push({
+        ...who, institutionId: m.institutionId, removed: m.removed.length, before: m.before,
+        removalsHash: removalsHash(m.removed),
+      });
+    } else {
+      refused.push(m);
+      if (a.problem) summary.approvalProblems.push(a.problem);
+    }
+  }
   if (refused.length) {
     const list = refused.map((m) => `${m.institutionId} (${m.removed.length} of ${m.before} removed, `
       + `${m.after} left)`).join(', ');
     const why = `run ${input.run.runId} would remove more than ${100 * MAX_REMOVED_SHARE}% of the fees, `
       + `or every fee, of ${refused.length} institution(s) it covered: ${list}; `
       + 'the version is not written and James decides (approvals.json)'
-      + (problems.length ? `; ${problems.join('; ')}` : '');
-    const refusedFile = writeRefusal(input, why, { institutions: refused, diff, summary, held: sorted.held });
+      + (summary.approvalProblems.length ? `; ${summary.approvalProblems.join('; ')}` : '');
+    const institutions = refused.map((m) => ({ ...m, removalsHash: removalsHash(m.removed) }));
+    const refusedFile = writeRefusal(input, why, { institutions, diff, summary, held: sorted.held });
     return { published: false, why, sorted, refusedFile };
   }
-  summary.approvedRemovals = mass.map((m) => ({
-    ...approved.find((a) => a.institutionIds.includes(m.institutionId))!,
-    institutionId: m.institutionId, removed: m.removed.length, before: m.before,
-  }));
   const dir = writeVersion(input, next, sorted, diff, summary);
   return { published: true, version: input.run.runId, dir, summary, diff };
 }
