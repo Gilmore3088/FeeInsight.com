@@ -67,7 +67,8 @@ export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitu
     '',
     `Matched ${total.matched}, wrong price ${total.wrongPrice}, extra ${total.extra}, missed ${total.missed}, ` +
       `consumer/business mix-ups ${total.audienceMixUps}, unit differences ${total.unitMismatches}`,
-    `Judged against an unscored key line ${total.againstUnscored} (left out of precision; --list-unscored lists them)`,
+    `Judged against an unscored key line ${total.againstUnscored} (left out of precision; --list-unscored lists them); ` +
+      `precision if every one were an error ${pct(total.precisionWorstCase)}`,
   ];
   if (listUnscored) out.push('', 'Fees judged against a key line with no scorable price:', ...unscoredList(k, fees));
   if (byInstitution) {

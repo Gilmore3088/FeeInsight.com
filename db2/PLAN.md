@@ -381,16 +381,20 @@ Two limits of the merged rule, each decided on principle (`docs/scoring.md`, "Sa
   quotes are the same printed line: one sits inside the other from the start of a cell, and the
   part that sits inside holds the fee's name. Closest-first pairing is unchanged.
 - **Unscored key lines.** A reader fee that is the same printed line as a key line with no scorable
-  price ("varies", percent fees the DB1 key records as varies) is no longer an extra: it is left out
-  of precision and listed (`npm run score -- ... --list-unscored`). It is never a match.
-Both apply to DB1's live fees by the same code. No paid model call; the key is not changed.
+  price is no longer an extra when the key could not score its price either: the reader also says
+  varies, or it is a percent fee whose percentage is printed in the key's quote. It is left out of
+  precision and listed (`npm run score -- ... --list-unscored`), and never a match. A flat, free or
+  range price beside a varies key line stays an extra. The score also prints worst-case precision
+  (every left-out fee counted as an error), and Atlas logs it.
+Both apply to DB1's live fees by the same code (DB1's fees are flat or free, so none is left out).
+No paid model call; the key is not changed.
 
 Rescored final (Darwin) fees, old rule then new rule (precision / recall):
 
 | Run | Key | Old rule | New rule | New pairs | Left out |
 |---|---|---|---|---|---|
-| atlas-2026-11-30T19-55-38-139Z | whole | 79.7% (77.8 to 81.4) / 71.0% | 84.6% (82.8 to 86.1) / 71.6% | 14 | 94 |
-| atlas-2026-11-30T19-00-34-246Z | whole | 79.1% (77.2 to 81.0) / 65.6% | 84.0% (82.1 to 85.6) / 66.3% | 15 | 84 |
+| atlas-2026-11-30T19-55-38-139Z | whole | 79.7% (77.8 to 81.4) / 71.0% | 84.2% (82.4 to 85.8) / 71.6%; worst case 80.4% | 14 | 86 |
+| atlas-2026-11-30T19-00-34-246Z | whole | 79.1% (77.2 to 81.0) / 65.6% | 83.7% (81.9 to 85.4) / 66.3%; worst case 80.0% | 15 | 79 |
 | atlas-2026-11-30T16-27-24-782Z | three families | 72.1% / 49.6% | 72.1% / 49.6% | 0 | 0 |
 | atlas-2026-11-30T16-53-08-269Z | three families | 70.6% / 57.0% | 70.9% / 57.3% | 1 | 0 |
 | atlas-2026-11-30T17-30-35-124Z | three families | 72.8% / 58.2% | 72.8% / 58.2% | 0 | 0 |
@@ -398,10 +402,11 @@ Rescored final (Darwin) fees, old rule then new rule (precision / recall):
 The three-family runs are scored on the shared 23 families (the last column of the table above);
 the three-family key has no unscored lines. No existing pair was lost on any run. Every new pair
 was a fee the old rule called an extra, and each was read by hand: the same printed line at the same
-price. The precision gain on the whole key is mostly the 94 fees left out (check printing "varies",
-percent coin-counting, check-cashing and foreign-transaction fees). A few of those key lines may be
-key errors for the key-correction list (a printed price recorded as varies: "Rushed Debit Card
-Request | $30", and possibly "Box Drilling: $125.00 minimum or actual cost"). The PR lists every new pair and every fee left out with its key line.
+price. The precision gain on the whole key is mostly the 86 fees left out (check printing "varies",
+percent coin-counting, check-cashing and foreign-transaction fees). Three fees where the reader is
+right and the key is wrong (a printed price recorded as varies) stay extras and go to the
+key-corrections batch: inst 69 "Rushed Debit Card Request | $30", inst 69 "Personal Checks | $0",
+inst 7526 "Foreign Item Returned | $40–$100/item". The PR lists every new pair and every fee left out with its key line.
 DB1's baseline (70.3% / 59.2%) is not rescored: its live fees are not in any local file.
 
 ## Waiting on James

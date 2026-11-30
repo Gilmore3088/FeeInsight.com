@@ -6,8 +6,9 @@ institution at a time.
 
 ## The two numbers
 - **Precision**: of the fees the reader produced, the share that are in the key with the same price.
-  A fee that is the same printed line as a key line with no scorable price is left out (see
-  "Same printed line" below).
+  A fee that is the same printed line as a key line with no scorable price, and whose own price
+  is one the key cannot score, is left out (see "What counts as what" below). Beside it the scorer
+  prints the worst case: precision with every left-out fee counted as an error.
 - **Recall**: of the priced fees in the key, the share the reader found with the same price.
 
 Each number is reported with a 95% range (Wilson interval), so a small key cannot pass for a
@@ -26,7 +27,9 @@ The fees file is a JSON list of fee lines (`FeeLine` in `src/deming/score.ts`), 
 `{ family, record }` as Knox's records and Darwin's verdicts are written (only kept fees count). It prints
 precision, recall and coverage with their 95% ranges, and whether each clears the gate. A number
 passes cleanly only when its whole range is above the gate. It also prints how many fees were judged
-against a key line with no scorable price; `--list-unscored` lists each with its key line.
+against a key line with no scorable price, and the worst-case precision with every one of them
+counted as an error; `--list-unscored` lists each with its key line. Atlas's score summary and run
+log carry the same two numbers.
 
 ## How a reader fee is paired with a key line
 The principle (#3041, decided before any sealed-key score): a reader fee and a key line are the
@@ -133,12 +136,18 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - Fixed (#3041 follow-up, branch `db2/scorer-limits`): a reader fee with a generic name ("NSF Fee")
   used to be an extra even when its quote was the key line's quote, because its name does not single
   the fee out and a key quote that runs on is under 40% alike. It now pairs when the quotes are the
-  same printed line. On the latest whole-key run this adds 14 pairs (`PLAN.md` lists them).
-- Fixed (same branch): a reader fee on a key line with no scorable price ("varies", or a percent fee
-  the DB1 key records as varies) used to count as an extra. It is now left out of precision and
-  listed separately (94 fees on the latest whole-key run). It still does not count as a match. Some
-  of those key lines are key errors (a printed price recorded as varies); they are fixed in the key,
-  not here.
+  same printed line. On the latest whole-key run this adds 14 pairs (#3055 lists them).
+- Fixed (same branch): a reader fee on a key line with no scorable price used to count as an
+  extra even when the key could not have scored its price either. It is now left out of precision
+  and listed separately when the reader also says varies, or when it is a percent fee whose
+  percentage is printed in the key's own quote (86 fees on the latest whole-key run). It still does
+  not count as a match. A flat, free or range price facing a varies key line stays an extra, even
+  when the reader is right and the key is wrong (a printed price recorded as varies); those are
+  fixed in the key, not here.
+- A key quote that runs on from the row before can take the fee printed on that row. Key line for
+  the Extended Overdraft Fee, quote "Overdraft Fee | $30 | Extended Overdraft Fee ... | $30": a
+  reader fee "Overdraft Fee $30" sits at the start of it, so the generic name pairs with it at the
+  same price. Pinned by a test in `scorer-limits.test.ts`. Cutting run-on quotes in the key fixes it.
 - Same printed line cannot tell two rows apart when the document prints identical words twice
   (a "Domestic ... $20" row under both an outgoing and an incoming heading). Closest-first pairing
   and the family and price rules still apply.
@@ -172,12 +181,18 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - Key lines with no stated amount ("varies", "at cost", penalties stated in days of interest) are
   not scored for recall. A reader fee is counted, whatever its kind, unless it is the same printed
   line as one of those key lines (same institution and family, no clash of stated unit or product,
-  and the quotes are the same printed line or the fee-name test passes). Then it is neither a match
-  nor an extra: it is left out of precision and listed. Only a fee left unpaired by the scored key
+  and the quotes are the same printed line or the fee-name test passes) **and** the key cannot score
+  its kind of price: the reader also says varies, or it is a percent fee whose percentage (".2%"
+  included) is printed in the key line's own quote. A key quote that stops at the fee name does
+  not qualify. Then it is neither a match nor an extra: it is left out of precision and listed.
+  Any flat, free or range price facing a varies key line stays an extra: the key cannot confirm it. Only a fee left unpaired by the scored key
   lines can be judged this way, one fee per key line, the most alike first; a second copy stays an
   extra.
-- DB1's live fees (the baseline, `db1LiveFees`) go through exactly the same code, so both changes
-  apply to them; their quote is their name, since DB1 stores no quote.
+- DB1's live fees (the baseline, `db1LiveFees`) go through exactly the same code. Two differences
+  follow from DB1's data, not from the rule. DB1 stores no quote, so a DB1 fee's quote is its name
+  with no price: the same-line test can only find that name inside a key quote, never a price, and
+  it can only add pairs, so it can only raise DB1's numbers. DB1's live fees are always flat or
+  free, so none is ever left out on an unscored key line.
 - On pairs that match, the scorer also counts consumer-against-business mix-ups and unit
   differences. These are reported beside the two numbers. The target for mix-ups is zero.
 - Category is not scored yet. It joins the score when the fee record format (piece 12) fixes the

@@ -122,10 +122,60 @@ test('should_not_take_a_fee_that_pairs_with_a_scored_key_line', () => {
   assert.deepEqual(counts([coinKey, priced], [fee]), { matched: 1, wrongPrice: 0, extra: 0, missed: 0, againstUnscored: 0 });
 });
 
-test('should_apply_the_unscored_rule_to_DB1_live_fees_but_not_to_a_name_made_from_the_fee_key', () => {
+test('should_keep_a_DB1_live_fee_beside_a_varies_key_line_an_extra', () => {
+  // DB1's live fees are always flat or free, a price the key cannot confirm, so rule 2 never
+  // leaves one out: the same code, applied to DB1, can only leave its precision where it was.
   const key = varies({ feeName: 'check printing', quote: 'Check Printing.........(Fee depends on style of check ordered)' });
   const [printed] = db1LiveFees([[1, 'Check Printing Fee', 20, 'per_item', 'consumer', null, 'check_printing']]);
-  assert.equal(counts([key], [printed]).againstUnscored, 1);
+  assert.deepEqual(counts([key], [printed]), { matched: 0, wrongPrice: 0, extra: 1, missed: 0, againstUnscored: 0 });
   const [made] = db1LiveFees([[1, null, 20, 'per_item', 'consumer', null, 'check_printing']]);
   assert.equal(counts([key], [made]).extra, 1);
+});
+
+// Only a price the key cannot score is left out.
+
+const printingKey = varies({ feeName: 'check printing', quote: 'Check Printing.........(Fee depends on style of check ordered)' });
+const printing = (o: Partial<FeeLine>) => readerFee({ family: 'counter_check', feeName: 'Check Printing',
+  quote: 'Check Printing.........(Fee depends on style of check ordered)', ...o });
+
+test('should_leave_out_a_varies_fee_on_a_varies_key_line', () => {
+  assert.equal(counts([printingKey], [printing({ priceKind: 'varies', amountUsd: null })]).againstUnscored, 1);
+});
+
+test('should_keep_a_flat_free_or_range_price_beside_a_varies_key_line_an_extra', () => {
+  // A wrong $25 read beside a varies line is an answer the key cannot confirm: an extra.
+  assert.equal(counts([printingKey], [printing({ amountUsd: 25, quote: 'Check Printing $25' })]).extra, 1);
+  assert.equal(counts([printingKey], [printing({ priceKind: 'free', amountUsd: null })]).extra, 1);
+  assert.equal(counts([printingKey], [printing({ priceKind: 'range', amountUsd: 20, amountMaxUsd: 40 })]).extra, 1);
+});
+
+test('should_keep_a_late_payment_fee_in_a_run_on_varies_quote_an_extra', () => {
+  const key = varies({ feeName: 'safe deposit box', quote: 'Safe Deposit Box | Varies by box size | Late payment $15' });
+  const late = readerFee({ family: 'safe_deposit_box', feeName: 'Late payment', quote: 'Late payment $15', amountUsd: 15 });
+  assert.deepEqual(counts([key], [late]), { matched: 0, wrongPrice: 0, extra: 1, missed: 0, againstUnscored: 0 });
+});
+
+test('should_leave_out_a_percent_fee_only_when_the_key_quote_prints_that_percentage', () => {
+  const fx = (quote: string) => [varies({ feeName: 'card foreign txn', quote })];
+  const fee = (pct: number) => readerFee({ family: 'foreign_transaction', feeName: 'Currency Conversion Assessment',
+    priceKind: 'rate', amountUsd: null, ratePct: pct, quote: 'Currency Conversion Assessment | .2% of the transaction amount' });
+  assert.equal(counts(fx('| Currency Conversion Assessment | .2% of the transaction amount |'), [fee(0.2)]).againstUnscored, 1);
+  // Another percentage, or a key quote that stops at the fee name, stays an extra.
+  assert.equal(counts(fx('| Currency Conversion Assessment | .9% of the transaction amount |'), [fee(0.2)]).extra, 1);
+  assert.equal(counts(fx('Currency Conversion Assessment'), [fee(0.2)]).extra, 1);
+});
+
+test('should_report_precision_with_every_left_out_fee_counted_as_an_error', () => {
+  const t = score([printingKey, keyLine({})], [printing({ priceKind: 'varies', amountUsd: null }), readerFee({})]).total;
+  assert.equal(t.precision, 1);
+  assert.equal(t.precisionWorstCase, 0.5);
+});
+
+test('should_pin_the_limit_that_a_run_on_key_quote_can_take_the_fee_printed_before_it', () => {
+  // Known limit (docs/scoring.md): the key line is for the Extended Overdraft Fee, but its quote
+  // starts on the row before. "Overdraft Fee $30" sits at the start of it, so the generic name pairs.
+  const key = keyLine({ feeName: 'overdraft', unit: 'per_item',
+    quote: 'Overdraft Fee | $30 | Extended Overdraft Fee, charged after five days negative | $30' });
+  const reader = readerFee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee $30' });
+  assert.equal(counts([key], [reader]).matched, 1);
 });

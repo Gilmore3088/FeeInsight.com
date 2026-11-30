@@ -38,6 +38,7 @@ export interface Score extends Counts {
   precision: number | null; // matched / (readerFees - againstUnscored)
   recall: number | null;    // matched / keyLines
   precisionInterval: [number, number] | null; // 95% Wilson interval
+  precisionWorstCase: number | null; // matched / readerFees: every fee left out counted as an error
   recallInterval: [number, number] | null;
 }
 
@@ -220,6 +221,7 @@ function finish(c: Counts): Score {
     precision: c.readerFees - c.againstUnscored ? c.matched / (c.readerFees - c.againstUnscored) : null,
     recall: c.keyLines ? c.matched / c.keyLines : null,
     precisionInterval: wilson(c.matched, c.readerFees - c.againstUnscored),
+    precisionWorstCase: c.readerFees ? c.matched / c.readerFees : null,
     recallInterval: wilson(c.matched, c.keyLines),
   };
 }
@@ -249,12 +251,28 @@ export function pairUp(scoredKey: FeeLine[], reader: FeeLine[]): { k: number; r:
   return chosen;
 }
 
-/** Whether a reader fee is the same printed line as a key line with no scorable price ('varies'):
- * same family (both known), no clash of stated unit or product, and the quotes are the same line
- * (`quotedSameLine`) or the fee-name test passes. The price is not compared: the key has none. */
+/** The percentages printed in a quote, as numbers (".2%" is 0.2, "1.00%" is 1). */
+export function printedPercents(quote: string): number[] {
+  return [...quote.matchAll(/(\d+(?:\.\d+)?|\.\d+)\s*%/g)].map((m) => Number(m[1]));
+}
+
+/** True when the key could not have scored this reader fee's kind of price: the reader also says
+ * the price varies, or it is a percent fee whose percentage is printed in the key line's own quote
+ * (the DB1 key records every percent fee as varies). A flat, free or range price facing a varies
+ * key line is an answer the key cannot confirm, so it stays an extra. */
+export function keyCannotScore(k: FeeLine, r: FeeLine): boolean {
+  if (r.priceKind === 'varies') return true;
+  return r.priceKind === 'rate' && r.ratePct != null
+    && printedPercents(k.quote).some((p) => cents(p) === cents(r.ratePct));
+}
+
+/** Whether a reader fee is the same printed line as a key line with no scorable price ('varies'),
+ * and its own price is one the key cannot score (`keyCannotScore`): same family (both known), no
+ * clash of stated unit or product, and the quotes are the same line (`quotedSameLine`) or the
+ * fee-name test passes. */
 export function judgeUnscored(k: FeeLine, r: FeeLine): number | null {
   const kf = familyOf(k, true), rf = familyOf(r, false);
-  if (kf == null || kf !== rf || unitsClash(k, r) || productsDiffer(k, r)) return null;
+  if (kf == null || kf !== rf || unitsClash(k, r) || productsDiffer(k, r) || !keyCannotScore(k, r)) return null;
   const like = sameFee(k, r);
   return quotedSameLine(r, k) || namePasses(r, k, kf, like) || namePasses(k, r, kf, like) ? like : null;
 }
