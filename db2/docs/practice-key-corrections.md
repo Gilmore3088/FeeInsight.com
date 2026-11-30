@@ -6,7 +6,7 @@ This page lists each proposed correction with the key line as it is, the stored 
 and the fix. **Nothing here is applied until James accepts it, line by line.** The sealed key is
 never touched: the tool refuses any key that is not a practice (`dev`) key.
 
-A second batch (K0012 to K0163) is in `docs/practice-key-corrections-2.md`. Its entries are in the
+A second batch (K0012 to K0162) is in `docs/practice-key-corrections-2.md`. Its entries are in the
 same JSON file, so both batches apply in one run. That page gives a `jq` line to accept a whole
 category at once. Accepting by category still needs a named person: the line sets `"decidedBy"` to
 `"James Gilmore"` on every entry it accepts, and the tool refuses any accepted entry without a name

@@ -4026,32 +4026,6 @@
    "why": "The text is laid out in two columns: the heading \"Foreign Transaction Fee - Visa® Debit Cards\" is followed, in the same column, by \"2% of the transaction amount in US dollars\" (the \"Rush Fee for Card\" cell between them belongs to the other column). The key records the price as \"varies\".",
    "decision": null,
    "decidedBy": null
-  },
-  {
-   "id": "K0163",
-   "batch": 2,
-   "category": "3b percent price recorded as varies",
-   "kind": "price",
-   "institutionId": 8299,
-   "textId": 105,
-   "line": {
-    "institutionId": 8299,
-    "feeName": "card foreign txn",
-    "quote": "Foreign Transaction Fee | 1.00% each transaction (U.S. Dollar conversion)",
-    "priceKind": "varies",
-    "amountUsd": null
-   },
-   "change": {
-    "priceKind": "rate",
-    "ratePct": 1,
-    "amountUsd": null,
-    "amountMaxUsd": null
-   },
-   "add": null,
-   "evidence": "Foreign Transaction Fee | 1.00% each transaction (U.S. Dollar conversion)",
-   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
   }
  ]
 }

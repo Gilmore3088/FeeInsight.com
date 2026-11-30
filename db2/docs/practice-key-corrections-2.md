@@ -2,7 +2,7 @@
 
 ## In plain words
 - The practice key (DB1's 62 confirmed institutions) still has lines the stored text contradicts or
-  leaves half-written. This batch proposes **152 more corrections** (K0012 to K0163), each with the
+  leaves half-written. This batch proposes **151 more corrections** (K0012 to K0162), each with the
   stored text's own words as evidence.
 - **Nothing is applied.** Every decision is empty (`null`). James accepts or rejects them, a whole
   category at a time or line by line. The sealed key is never touched.
@@ -13,7 +13,7 @@
   | 1 | The key's quote is only a price (or a sub-label), so it names no fee. The quote is extended back to the fee's name as printed. Price, family and unit stay the same. | 60 |
   | 2 | A fee printed in the text that the key leaves out. The line is added with its exact quote. | 14 |
   | 3 | A price the text contradicts. | 5 |
-  | 3b | A percent price ("1% of purchase") that the key records as "varies", with no price, so it is never scored. It becomes a percent price. | 59 |
+  | 3b | A percent price ("1% of purchase") that the key records as "varies", with no price, so it is never scored. It becomes a percent price. | 58 |
   | 4 | A unit or family that breaks the key's own rules (a paper statement fee charged per statement, a returned statement filed as a paper statement, a loan fee filed as legal process). | 14 |
 
 - **What the score would be if all were accepted**, scored on the latest run
@@ -23,8 +23,8 @@
   | Key | Precision | Recall | Matched | Wrong price | Extra | Missed | Scored lines |
   |---|---|---|---|---|---|---|---|
   | Practice key as it is | 79.7% (77.8 to 81.4) | 71.0% (69.0 to 72.9) | 1,524 | 13 | 376 | 610 | 2,147 |
-  | With batch 2 accepted | 86.5% (84.9 to 87.9) | 74.5% (72.7 to 76.3) | 1,654 | 7 | 252 | 559 | 2,220 |
-  | With batches 1 and 2 accepted | 86.9% (85.3 to 88.4) | 74.8% (73.0 to 76.6) | 1,663 | 3 | 247 | 556 | 2,222 |
+  | With batch 2 accepted | 86.5% (84.9 to 87.9) | 74.5% (72.7 to 76.3) | 1,654 | 7 | 252 | 558 | 2,219 |
+  | With batches 1 and 2 accepted | 86.9% (85.3 to 88.4) | 74.9% (73.0 to 76.6) | 1,663 | 3 | 247 | 555 | 2,221 |
 
   Each category alone: 1 gives +53 matched (P 82.4%, R 73.5%); 2 gives +14 (P 80.4%, R 71.2%); 3
   gives +5 (P 79.9%, R 71.2%); 3b gives +53 (P 82.4%, R 71.5%); 4 gives +5 (P 79.9%, R 71.2%).
@@ -44,9 +44,9 @@
    (K0098, K0099, K0120): those match the stored text only after runs of white space are collapsed
    to one space, which is how the tool compares; every other quote and evidence is an exact
    substring of the text.
-4. Ran every proposal through `npm run key:correct` on a scratch copy, all accepted: all 152 apply
+4. Ran every proposal through `npm run key:correct` on a scratch copy, all accepted: all 151 apply
    cleanly (exactly one line found per change, evidence in the text, no new quote-check problem), and
-   all 163 with batch 1.
+   all 162 with batch 1.
 
 ## How to accept
 The proposals are in the same file as batch 1, `docs/practice-key-corrections.json`, so both batches
@@ -55,14 +55,19 @@ Each batch-2 entry carries `"batch": 2` and a `"category"`.
 
 - **Line by line**: set `"decision"` to `"accept"` or `"reject"` and `"decidedBy"` to
   `"James Gilmore"`, as for batch 1.
-- **A whole category** (here category 1), with `jq`:
+- **A whole category** (here category 1), with `jq`. The line leaves out the ids under
+  "Reviewer questions" below (K0019, K0020, K0123, K0138, K0139, K0159, K0162), so those stay
+  undecided and are decided one by one:
   ```
   jq --arg c "1 quote names the fee" \
-    '(.corrections[] | select(.category == $c)) |= (.decision = "accept" | .decidedBy = "James Gilmore")' \
+    --argjson ask '["K0019","K0020","K0123","K0138","K0139","K0159","K0162"]' \
+    '(.corrections[] | select(.category == $c and (.id as $i | $ask | index($i) | not)))
+       |= (.decision = "accept" | .decidedBy = "James Gilmore")' \
     docs/practice-key-corrections.json > /tmp/c.json && mv /tmp/c.json docs/practice-key-corrections.json
   ```
   The category names are `1 quote names the fee`, `2 fee the key left out`, `3 price`,
-  `3b percent price recorded as varies` and `4 unit or family`.
+  `3b percent price recorded as varies` and `4 unit or family`. The line names a person
+  ("James Gilmore") on every entry it accepts; the tool refuses an accepted entry without one.
 - Then run the tool as in `docs/practice-key-corrections.md` ("How to accept", step 2).
 
 `kind` stays one of the three the tool knows (`quote`, `missing_line`, `price`); category 4 entries
@@ -90,8 +95,9 @@ Notes on some lines:
   the stored text, or holds no fee name, the printed line replaces it ("quote replaced"). This
   changes how the key records percent fees: DB1's key has no percent prices at all (1,967 flat, 180
   free, 158 varies). If James decides a percent fee should stay unscored, reject the whole category.
-  K0161 to K0163 were added after review, from the lines below.
-- **Category 3b does not convert every percent line.** After all 59 are accepted, 27 key lines whose
+  K0161 and K0162 were added after review, from the lines below. (A third, K0163 for key line 1973,
+  was withdrawn: in the stored text that line sits under "Credit Card Fees". The id is not reused.)
+- **Category 3b does not convert every percent line.** After all 58 are accepted, 28 key lines whose
   quote prints a percent still say "varies". So accepting 3b leaves the key half-converted, on
   purpose, for these reasons:
 
@@ -100,7 +106,7 @@ Notes on some lines:
   | 6, 7 (61); 36, 37 (61); 1638, 1639 (7288); 2075, 2076 (8466) | Two identical key lines each (same name, quote and price); the tool cannot tell which one a correction means. Each pair is also two prices (5%/10%, .2%/.9%, 1%/2%, 0.8%/1%), so it needs a person to split them. |
   | 913, 1702, 1769, 1984, 1991, 2093 (late payment); 916, 1763, 1972, 2018, 2019, 2192 (cash advance); 1985 (refinance) | Loan and credit-card fees, outside the 23 families and out of scope. No reader reads them. |
   | 1708 (7346) | "Up to 1.00%" is a ceiling, not a price (see reviewer question K0123). |
-  | 2191 (8569) | A credit-card foreign transaction fee; foreign_transaction covers debit and ATM cards. |
+  | 2191 (8569); 1973 (8299) | Credit-card foreign transaction fees (2191 says "Credit Card"; 1973 is printed under "Credit Card Fees"); foreign_transaction covers debit and ATM cards. |
   | 2257 (8625) | Two prices on one line (1% charged by Mastercard and $1.50 by the credit union); needs a person to split it into two lines. |
 
   Converting these too would need either a tool change (twins) or a family decision (credit cards),
@@ -229,7 +235,7 @@ rest of their category.
 | K0089 | 69, text 6 | deposited item return, free: "Deposited Item Chargeback \| $12 \| $12" | "Deposited Item Chargeback \| $12 \| $12" | $12 |
 | K0090 | 7288, text 87 | paper statement, $2.5: "Paper Statement (Mailed) \| $2.50 (waived for those age 60+; under age 25)" | "Paper Statement (Mailed) \| $3 (waived for those age 60+)" | $3, quote as printed |
 
-### 3b. Percent prices the key records as "varies" (59)
+### 3b. Percent prices the key records as "varies" (58)
 
 | Id | Inst., text | Key line now (family name) | Proposed price | Quote (exact text) |
 |---|---|---|---|---|
@@ -291,7 +297,6 @@ rest of their category.
 | K0146 | 8594, text 114 | card foreign txn, varies | 2% | "International Service Assessment (ISA) 2% of US dollar \| CO-OP shared branch transaction $3.00 each" |
 | K0161 | 4638, text 53 | check cashing, varies | 5% | "Acceptance of a check with a non-member payee \| 5% of dollar amount" (quote replaced) |
 | K0162 | 4875, text 58 | card foreign txn, varies | 2% | "Foreign Transaction Fee - Visa® Debit Cards \| Premium Checking Low Balance Fee .... $5\nRush Fee for Card \| 2% of the..." (quote replaced) |
-| K0163 | 8299, text 105 | card foreign txn, varies | 1% | "Foreign Transaction Fee \| 1.00% each transaction (U.S. Dollar conversion)" |
 
 ### 4. Unit or family against the key's own rules (14)
 
