@@ -11,7 +11,7 @@ no weekly precision drop of more than 1 point.
 
 ## The crew (James, 2026-11-30)
 DB2 keeps the crew's names and roles (CLAUDE.md) but none of DB1's code or design. Each agent is new
-code in `db2/src/<name>/`, one job each, and the pipeline runs without a person except at the gates.
+code in `db2/src/<name>/`, one job each (plain-code checks such as the quote check and publish rule stay shared in `src/fees`), and the pipeline runs without a person except at the gates.
 
 | Agent | Job | State |
 |---|---|---|
@@ -22,32 +22,32 @@ code in `db2/src/<name>/`, one job each, and the pipeline runs without a person 
 | Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | to build next |
 | Deming | Owns the score and the casebook: every confirmed mistake becomes a permanent test | scorer built (`src/deming`); casebook to build |
 | Hamilton | Publishes fees that pass every gate | milestone 5, needs James |
-| Hoovie | Loads public regulator and survey data | milestone 4 |
+| Hoovie | Loads public regulator and survey data | to build; timing not yet set |
 
-The sealed key is not an agent: it is scored by Deming in a separate session that never builds or
-tunes an agent, and James supervises its check.
+The sealed key is not an agent: only James's confirmation session and a separate Deming scoring
+session see it; neither ever builds or tunes an agent.
 
 ## Rules from DB1's mistakes
 | DB1 mistake | DB2 rule |
 |---|---|
-| ~3,000 agent PRs, accuracy flat | A change merges only if it raises the practice-key score beyond run-to-run noise or fixes a Deming casebook case. |
+| ~3,000 agent PRs, accuracy flat (James, 2026-11-29) | A change to how an agent reads or checks fees merges only if it raises the practice-key score beyond run-to-run noise or fixes a Deming casebook case, scored under the rule fixed in #3041. Other changes pass the frozen tests (CLAUDE.md). |
 | 9.6% of fees shown at another price (no product or tier identity) | Every fee carries product, tier and audience from the first read. |
 | 9.6% of good fees thrown out by verification | Darwin never drops silently: every rejection has a reason and Deming counts them. |
 | 6.2% filed under the wrong fee type | Knox quotes the line that names the fee; Darwin checks the type against it. |
 | Percentage fees kept off the site | Percentage fees are first-class rate fees. |
 | Fees taken down after going live | Hamilton publishes only after Darwin and every gate pass. |
-| Many lanes, state experts, growing instruction files | Eight agents, one job each, each under 1,500 lines and DB2 under 10,000 (CLAUDE.md). |
-| Runaway Vercel and Supabase cost | Every model call goes through the one capped wrapper; Atlas stops at the cap; nothing runs on Vercel cron. |
+| Many lanes, state experts, growing instruction files | Eight agents, one job each, each under 1,500 lines of non-test code and DB2 under 10,000 (CLAUDE.md). |
+| Runaway Vercel and Supabase cost (Vercel $506, 5 to 29 Nov 2026) | Every model call goes through the one capped wrapper; Atlas stops at the cap; nothing runs on Vercel cron. |
 | Fixed mistakes came back | Deming keeps each confirmed mistake as a test that must pass forever. |
-| Sealed key lost; builders near the key | The key lives outside any repo with a backup; only a separate scoring session sees it. |
+| Sealed key lost and rebuilt (2026-11-29) | The key lives outside any repo; a second copy and a real backup are still to do (this Mac has no Time Machine). |
 
 Build order: Darwin, then Deming's casebook and Atlas, then the sealed-key score, then Magellan.
 
 ## Milestones
 | # | Milestone | Done when | State |
 |---|---|---|---|
-| 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | built on branch claude/m1-yardstick; PR waits on James |
-| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader built on branch db2/m2-knox-reader; practice key 82 to 85% precision across runs (three families), sealed key not run |
+| 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | merged (`src/deming`); sealed key waits on James's 20% check |
+| 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader merged (`src/knox`, #3031); practice key 82 to 85% precision across runs (three families), sealed key not run |
 | 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
