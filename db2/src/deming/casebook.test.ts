@@ -4,10 +4,11 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { casebookTexts, loadCasebook, validateCase, type Case, type Expectation } from './casebook.ts';
-import { checkCase, checkCasebook, loadKnoxRun, type OutputFee, type RunOutput } from './casebook-check.ts';
+import { checkCase, checkCasebook, loadDarwinRun, loadKnoxRun, type OutputFee, type RunOutput } from './casebook-check.ts';
 import { createModelClient, InMemoryLedger, type Transport } from '../model/wrapper.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
-import { institutionFeeLines, readDocument } from '../knox/read.ts';
+import { institutionRecords, readDocument } from '../knox/read.ts';
+import { toFeeLine } from '../fees/record.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const BOOK = join(import.meta.dirname, '..', '..', 'casebook');
@@ -139,6 +140,43 @@ test('should_read_a_knox_run_with_its_report', () => {
   assert.equal(loadKnoxRun(join(dir, 'fees.json'), null).read, null);
 });
 
+const record = (over: object = {}) => ({
+  institutionId: 42, sourceDocumentId: 7, page: null, quote: QUOTE, feeName: 'Monthly service charge', category: null,
+  priceKind: 'flat', amountUsd: 25, amountMaxUsd: null, ratePct: null, unit: 'per_month', conditions: null, product: null,
+  audience: 'consumer', documentDate: null, readAt: '2026-11-30T00:00:00Z', runId: 'r', status: 'checked',
+  withdrawalReason: null, quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-2', ...over,
+});
+
+test('should_read_knox_records_with_their_family', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'casebook-'));
+  writeFileSync(join(dir, 'records.json'), JSON.stringify([{ family: 'monthly_maintenance', record: record() }]));
+  const r = loadKnoxRun(join(dir, 'records.json'), null);
+  assert.equal(r.kept[0].family, 'monthly_maintenance');
+  assert.equal(r.kept[0].amountUsd, 25);
+});
+
+test('should_read_darwin_verdicts_as_kept_rejected_or_never_checked', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'casebook-'));
+  const v = (verdict: string, reason: string, over: object = {}) => ({ family: 'monthly_maintenance', record: record(over), verdict, reason, note: 'n', correction: null });
+  writeFileSync(join(dir, 'v.json'), JSON.stringify([
+    v('kept', 'confirmed'),
+    v('rejected', 'wrong_price', { institutionId: 43, feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', amountUsd: 3 }),
+    v('rejected', 'not_checked', { institutionId: 44 }),
+    v('rejected', 'no_stored_text', { institutionId: 44 }),
+  ]));
+  const r = loadDarwinRun(join(dir, 'v.json'), null);
+  assert.deepEqual(r.kept.map((f) => [f.institutionId, f.family]), [[42, 'monthly_maintenance']]);
+  assert.deepEqual(r.rejected.map((x) => [x.institutionId, x.problems[0]]), [[43, 'wrong_price: n']]);
+  assert.deepEqual([...r.read!], [42, 43]);
+  assert.deepEqual([...r.unchecked!], [44]);
+
+  const rejectedCase = aCase({ text: { ...aCase().text, institutionId: 43 }, expect: [expectation({ outcome: 'rejected', feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', priceKind: null, amountUsd: null })] });
+  assert.equal(checkCase(rejectedCase, r).pass, true);
+  assert.equal(checkCase(aCase(), r).pass, true);
+  const never = checkCase(aCase({ text: { ...aCase().text, institutionId: 44 } }), { ...r, read: new Set([44]) });
+  assert.match(never.reasons[0], /never checked/);
+});
+
 // Knox's own plain code on the casebook's texts, with a scripted model in place of a real one:
 // no model call, no spending. It shows the checker catches the mistake and passes the fix.
 async function knoxOn(c: Case, submitted: object[]) {
@@ -146,7 +184,7 @@ async function knoxOn(c: Case, submitted: object[]) {
   const client = createModelClient({ transport, prices: { m: { inputPerMillion: 1, outputPerMillion: 1 } }, capUsd: 1, pauseAtUsd: 1, ledger: new InMemoryLedger(), now: () => new Date(0) });
   const t = casebookTexts([c])[c.text.textId];
   const r = await readDocument({ client, model: 'm', runId: 'r', institutionId: t.institutionId, sourceDocumentId: c.text.textId, source: storedTextSource(c.text.textId, t.text, null), now: () => new Date(0) });
-  return run(institutionFeeLines([r]), { read: new Set([t.institutionId]) });
+  return run(institutionRecords([r]).map(({ record, family }) => ({ ...toFeeLine(record), family })), { read: new Set([t.institutionId]) });
 }
 
 test('should_pass_the_slash_cell_case_on_knox_output_once_the_slash_is_split', async () => {

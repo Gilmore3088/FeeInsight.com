@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { overlap, SAME_FEE, sameFee, samePrice, type FeeLine } from './score.ts';
 import type { Case, Expectation } from './casebook.ts';
+import { toFeeLine, type FeeRecord } from '../fees/record.ts';
 
 /** A kept fee as a run writes it: the scorer's shape, plus the family when the run says it. */
 export type OutputFee = FeeLine & { family?: string | null };
@@ -13,7 +14,12 @@ export interface RejectedFee { institutionId: number; feeName: string; quote: st
 
 /** One pipeline run, as the checker reads it. `read` is null when the run did not say which
  * institutions it read; then only institutions with a kept or rejected fee count as read. */
-export interface RunOutput { kept: OutputFee[]; rejected: RejectedFee[]; read: Set<number> | null }
+export interface RunOutput {
+  kept: OutputFee[];
+  rejected: RejectedFee[];
+  read: Set<number> | null;
+  unchecked?: Set<number>;   // institutions with a fee the checker never got to
+}
 
 export interface CaseResult { id: string; pass: boolean; reasons: string[] }
 
@@ -74,6 +80,7 @@ export function checkCase(c: Case, run: RunOutput): CaseResult {
     const why = run.read ? 'the run did not read this text' : 'the run holds nothing for this text; give its report so an empty read can be told from no read';
     return { id: c.id, pass: false, reasons: [why] };
   }
+  if (run.unchecked?.has(inst)) return { id: c.id, pass: false, reasons: ['a fee from this text was never checked, so the case was not tested'] };
   const reasons = c.expect.flatMap((e, n) => checkExpectation(e, n, inst, run));
   return { id: c.id, pass: reasons.length === 0, reasons };
 }
@@ -84,18 +91,52 @@ export function checkCasebook(cases: Case[], run: RunOutput): { results: CaseRes
   return { results, passed, failed: results.length - passed };
 }
 
-/** Knox's output: the fees file (a list of fee lines) and, when given, its report file, which
- * lists every text read and every fee the quote check rejected. A text not read says so. */
-export function loadKnoxRun(feesPath: string, reportPath: string | null): RunOutput {
-  const kept = JSON.parse(readFileSync(feesPath, 'utf8')) as OutputFee[];
-  if (!Array.isArray(kept)) throw new Error(`${feesPath} is not a list of fees`);
-  if (!reportPath) return { kept, rejected: [], read: null };
+/** Knox's report file: every text read, and every fee the quote check rejected. */
+function loadKnoxReport(reportPath: string): { rejected: RejectedFee[]; read: Set<number> } {
   const report = JSON.parse(readFileSync(reportPath, 'utf8')) as { documents?: { institutionId: number; note?: string; dropped?: Omit<RejectedFee, 'institutionId'>[] }[] };
   if (!Array.isArray(report.documents)) throw new Error(`${reportPath} has no list of documents`);
   const docs = report.documents.filter((d) => !(d.note ?? '').startsWith('not read'));
   return {
-    kept,
     rejected: docs.flatMap((d) => (d.dropped ?? []).map((x) => ({ ...x, institutionId: d.institutionId }))),
     read: new Set(docs.map((d) => d.institutionId)),
+  };
+}
+
+type Item = OutputFee | { family?: string | null; record: FeeRecord };
+
+/** Knox's output: its records file (`<out>.records.json`, each fee with its family) or its fees
+ * file (fee lines, no family), and, when given, its report file. */
+export function loadKnoxRun(feesPath: string, reportPath: string | null): RunOutput {
+  const items = JSON.parse(readFileSync(feesPath, 'utf8')) as Item[];
+  if (!Array.isArray(items)) throw new Error(`${feesPath} is not a list of fees`);
+  const kept = items.map((x) => ('record' in x ? { ...toFeeLine(x.record), family: x.family ?? null } : x));
+  if (!reportPath) return { kept, rejected: [], read: null };
+  return { kept, ...loadKnoxReport(reportPath) };
+}
+
+/** Darwin's reasons for a fee it never checked: such a fee is neither kept nor rejected. */
+export const NEVER_CHECKED = ['not_checked', 'no_stored_text'];
+
+interface DarwinVerdict { family: string; record: FeeRecord; verdict: 'kept' | 'rejected'; reason: string; note: string }
+
+/** Darwin's verdicts file (`<out>.verdicts.json`). A kept verdict is kept; a rejected one is
+ * rejected. A fee Darwin never checked marks its institution unchecked, so its cases fail rather
+ * than pass on nothing. Knox's report, when given, adds the texts Knox read and the fees its quote
+ * check rejected, so a text where Knox kept nothing still counts as read. */
+export function loadDarwinRun(verdictsPath: string, knoxReportPath: string | null): RunOutput {
+  const verdicts = JSON.parse(readFileSync(verdictsPath, 'utf8')) as DarwinVerdict[];
+  if (!Array.isArray(verdicts)) throw new Error(`${verdictsPath} is not a list of verdicts`);
+  const checked = verdicts.filter((v) => !NEVER_CHECKED.includes(v.reason));
+  const knox = knoxReportPath ? loadKnoxReport(knoxReportPath) : null;
+  return {
+    kept: checked.filter((v) => v.verdict === 'kept').map((v) => ({ ...toFeeLine(v.record), family: v.family })),
+    rejected: [
+      ...checked.filter((v) => v.verdict === 'rejected').map((v) => ({
+        institutionId: v.record.institutionId, feeName: v.record.feeName, quote: v.record.quote, problems: [`${v.reason}: ${v.note}`],
+      })),
+      ...(knox?.rejected ?? []),
+    ],
+    read: new Set([...checked.map((v) => v.record.institutionId), ...(knox?.read ?? [])]),
+    unchecked: new Set(verdicts.filter((v) => NEVER_CHECKED.includes(v.reason)).map((v) => v.record.institutionId)),
   };
 }

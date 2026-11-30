@@ -44,7 +44,8 @@ their words, and the same price means the same kind and the same numbers to the 
 Run from `db2/`:
 ```
 npm run casebook                                         # check every case file is valid
-npm run casebook -- --fees out/knox-fees.json --report out/knox-fees.json.report.json
+npm run casebook -- --fees out/knox-fees.json.records.json --report out/knox-fees.json.report.json
+npm run casebook -- --verdicts out/darwin-fees.json.verdicts.json --report out/knox-fees.json.report.json
 npm run casebook -- texts --out out/casebook-texts.json  # the casebook's texts, for a Knox run
 ```
 With a run, it prints PASS or FAIL per case with the reasons, then "N of M cases pass". It exits
@@ -59,14 +60,18 @@ down. Without it, a case whose text yielded no fee cannot be told apart from a t
 read, so that case fails rather than passing on nothing. A case whose text the run did not read
 always fails: it was not tested.
 
-Knox's fees file carries each fee's family (`overdraft`, `nsf`, `monthly_maintenance`), so a case
-can catch a fee filed under the wrong one. When a case names a family and a run does not say it,
-the case fails and says so.
+Give Knox's records file (`<out>.records.json`), not its plain fees file: the records carry each
+fee's family (`overdraft`, `nsf`, `monthly_maintenance`), so a case can catch a fee filed under the
+wrong one. The plain fees file is read too, but has no family; a case that names a family then
+fails and says the run does not give it.
 
 ## Darwin
-Darwin's verdict file is not merged yet. When it is, a loader for it joins `loadKnoxRun` in
-`casebook-check.ts`: kept fees go in as kept, refused fees with their reasons go in as rejected.
-The cases do not change.
+`--verdicts` reads Darwin's `<out>.verdicts.json`. A `kept` verdict is a kept fee; a `rejected`
+verdict is a rejected fee, so a `rejected` case passes when Darwin turned the fee down. A fee whose
+reason is `not_checked` or `no_stored_text` was never checked: it is neither kept nor rejected,
+and every case on that text fails, because it was not tested. Give Knox's report with it, so a text
+where Knox kept nothing (and Darwin so saw nothing) still counts as read, and Knox's quote-check
+rejections count as rejected. Use `--fees` or `--verdicts`, not both.
 
 ## The seed cases
 Only mistakes written down in `PLAN.md` from the practice-key review are cases, and only where
