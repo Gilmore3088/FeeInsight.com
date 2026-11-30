@@ -4,7 +4,7 @@
  * Never throws; every branch resolves to a delivery result so the lead is stored
  * regardless of email health.
  */
-import { CONTACT_EMAIL, EMAIL_LOGO_URL, MAILING_ADDRESS, PRODUCT_NAME, SITE_DOMAIN, SITE_NAME, SITE_URL } from "@/lib/constants";
+import { CONTACT_EMAIL, EMAIL_LOGO_URL, MAILING_ADDRESS, PRODUCT_NAME, SENDING_EMAIL, SITE_DOMAIN, SITE_NAME, SITE_URL } from "@/lib/constants";
 import {
   escapeHtml,
   getResendApiKey,
@@ -52,7 +52,7 @@ const FROM_ENV_VARS = [
 ] as const;
 
 /** Used when no From env var is set, so only RESEND_API_KEY is required to send. */
-export const DEFAULT_LEAD_FROM = `${SITE_NAME} <${CONTACT_EMAIL}>`;
+export const DEFAULT_LEAD_FROM = `${SITE_NAME} <${SENDING_EMAIL}>`;
 
 const BARE_EMAIL = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 const NAME_THEN_BARE_EMAIL = /^(.*\S)\s+([^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/;

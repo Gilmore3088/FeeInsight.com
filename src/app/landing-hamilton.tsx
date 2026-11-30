@@ -30,7 +30,7 @@ export function LandingHamilton() {
             <span className="block">Make fee decisions</span> <span className="block">you can defend.</span>
           </h2>
           <p className="mt-4 max-w-[34rem] text-[17px] leading-[1.45] text-ink-soft sm:text-[19px]">
-            Hamilton, the {SITE_NAME} Pro workspace, turns a pricing question into an answer your committee can check.
+            Hamilton, {SITE_NAME}&rsquo;s pricing workspace, turns a pricing question into an answer your committee can check.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <TrackLink

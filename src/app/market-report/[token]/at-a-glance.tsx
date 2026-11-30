@@ -136,7 +136,7 @@ export function AtAGlance({
             <span>Higher</span>
           </span>
           <span role="columnheader" className="text-right">Yours</span>
-          <span role="columnheader" className="text-right">vs median</span>
+          <span role="columnheader" className="text-right">vs. median</span>
         </div>
 
         {shown.map(({ line, rank, tone }) => (
@@ -171,6 +171,10 @@ export function AtAGlance({
             </span>
             <span role="cell" className={`text-right text-[13px] tabular-nums ${TONE[tone].text}`}>
               {gap(line)}
+              {/* Phones hide the column header, so the arrow names its yardstick: the median, not the middle half. */}
+              {Math.abs(line.own.amount - line.peers.median) >= 0.005 && (
+                <span className={`block text-[11px] font-normal text-ink-muted ${wide("sm:hidden")}`}>vs. median</span>
+              )}
             </span>
           </div>
         ))}

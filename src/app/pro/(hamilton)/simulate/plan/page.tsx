@@ -194,7 +194,7 @@ export default async function PlanPage({ searchParams }: PageProps) {
               {move}
             </h1>
             <p className="mt-2 text-sm text-warm-700">
-              Prepared {longDate(today)} with Hamilton, the {SITE_NAME} Pro workspace. Market figures are published fees verified
+              Prepared {longDate(today)} with Hamilton, {SITE_NAME}&rsquo;s pricing workspace. Market figures are published fees verified
               against each institution&apos;s own schedule.
             </p>
           </header>

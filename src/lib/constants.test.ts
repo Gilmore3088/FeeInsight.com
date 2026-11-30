@@ -15,9 +15,9 @@ describe("brand constants", () => {
     expect(PRODUCT_NAME).toBe("Bank Fee Index");
   });
 
-  it("uses the feeinsight.com domain and the bankfeeindex contact address", () => {
+  it("uses the feeinsight.com domain and contact address", () => {
     expect(SITE_DOMAIN).toBe("feeinsight.com");
-    expect(CONTACT_EMAIL).toBe("hello@bankfeeindex.com");
+    expect(CONTACT_EMAIL).toBe("hello@feeinsight.com");
   });
 
   it("attributes research and Hamilton to the site brand", () => {

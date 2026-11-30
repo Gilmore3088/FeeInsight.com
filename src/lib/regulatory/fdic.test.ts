@@ -229,7 +229,7 @@ describe("FDIC client", () => {
     expect(url.origin + url.pathname).toBe("https://api.fdic.gov/banks/financials");
     expect(url.searchParams.get("filters")).toBe("REPDTE:20260331");
     expect(url.searchParams.get("fields")).toContain("ISERCHGQ");
-    expect(fetchImpl.mock.calls[0][1].headers["User-Agent"]).toContain("hello@bankfeeindex.com");
+    expect(fetchImpl.mock.calls[0][1].headers["User-Agent"]).toContain("hello@feeinsight.com");
   });
 
   it("retries transient upstream errors", async () => {

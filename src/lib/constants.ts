@@ -14,7 +14,10 @@ export const LEGAL_ENTITY_STATE = "Washington";
 export const LEGAL_ENTITY_LINE = `${LEGAL_ENTITY_NAME}, a ${LEGAL_ENTITY_STATE} limited liability company`;
 // Unregistered marks take ™; switch to ® only for a mark the USPTO has registered.
 export const TRADEMARK_NOTICE = `${SITE_NAME}™ and The ${PRODUCT_NAME}™ are trademarks of ${LEGAL_ENTITY_NAME}.`;
-export const CONTACT_EMAIL = "hello@bankfeeindex.com";
+export const CONTACT_EMAIL = "hello@feeinsight.com";
+// The default From address for site email: the domain verified for sending. feeinsight.com
+// receives mail (ImprovMX) but is not confirmed as a sending domain, so sends keep this one.
+export const SENDING_EMAIL = "hello@bankfeeindex.com";
 /** James's own inbox (the daily brief's copy); a lead from it or CONTACT_EMAIL is his own test. */
 export const OWNER_PERSONAL_EMAIL = "jlgilmore2@gmail.com";
 /**
