@@ -236,6 +236,23 @@ version differ by about 2 points: James decides when a drop becomes a hard fail.
 Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger out/ledger.jsonl
 --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
 
+## Scoring rule proposal (#3041, 2026-11-30, branch db2/scoring-proposal, draft PR)
+Deming's pairing rule, decided on principle (`docs/scoring.md`): a reader fee and a key line are
+the same fee when institution, family, price and stated unit agree and either the words are 60%
+alike or the reader's fee name sits in the key's quote; different price, family or stated unit
+never pair; pairs are chosen one to one for the best overall result, not first come. Rescoring
+the last three Atlas runs' final (Darwin) fees, no model call:
+
+| Run | Old rule P / R | New rule P / R |
+|---|---|---|
+| atlas-2026-11-30T16-27-24-782Z | 85.0% / 58.5% | 90.8% (86.5 to 93.9) / 62.5% |
+| atlas-2026-11-30T16-53-08-269Z | 85.1% / 68.8% | 90.1% (86.0 to 93.0) / 72.8% |
+| atlas-2026-11-30T17-30-35-124Z | 86.4% / 69.1% | 91.4% (87.5 to 94.2) / 73.1% |
+
+DB1's baseline must be rescored by the same rule before any comparison: DB1's live fees
+(`node src/copy/db1-cli.ts live-fees <export>`) are not in any local file, so that number is
+not yet known. Waiting on James's decision.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

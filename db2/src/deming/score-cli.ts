@@ -21,6 +21,23 @@ export function coverage(k: KeyFile, fees: FeeLine[]): Coverage {
   return { covered, institutions: k.institutions.length, share: k.institutions.length ? covered / k.institutions.length : null };
 }
 
+interface FamilyRecord { family?: string | null; record: FeeLine; verdict?: string }
+
+/** The fees to score from a fees file: a list of fee lines, or a list of { family, record } as
+ * Knox's records and Darwin's verdicts are written (only kept fees count), so the family is known. */
+export function readerFees(rows: (FeeLine | FamilyRecord)[]): FeeLine[] {
+  return rows.flatMap((x) => {
+    if (!('record' in x)) return [x];
+    if (x.verdict && x.verdict !== 'kept') return [];
+    const r = x.record;
+    return [{
+      institutionId: r.institutionId, feeName: r.feeName, quote: r.quote, priceKind: r.priceKind,
+      amountUsd: r.amountUsd, amountMaxUsd: r.amountMaxUsd, ratePct: r.ratePct, unit: r.unit,
+      product: r.product, audience: r.audience, family: x.family ?? null,
+    }];
+  });
+}
+
 export function report(k: KeyFile, fees: FeeLine[], feesLabel: string, byInstitution: boolean): string {
   const { total, byInstitution: per } = score(keyFeeLines(k), fees);
   const cov = coverage(k, fees);
@@ -59,6 +76,6 @@ if (import.meta.main) {
     console.error(`The key has ${problems.length} problem(s); it cannot be scored against:\n- ${problems.slice(0, 20).join('\n- ')}`);
     process.exit(1);
   }
-  const fees = JSON.parse(readFileSync(values.fees, 'utf8')) as FeeLine[];
+  const fees = readerFees(JSON.parse(readFileSync(values.fees, 'utf8')));
   console.log(report(k, fees, values.fees, Boolean(values['by-institution'])));
 }
