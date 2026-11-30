@@ -48,7 +48,7 @@ export function parseReply(text: string): Reply {
   return null;
 }
 
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+function num(v: unknown): number | null { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 const pick = <T extends string>(list: readonly T[], v: unknown, fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
@@ -72,12 +72,30 @@ export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; famil
   return { record, family: pick(FAMILIES, raw?.family, 'overdraft') };
 }
 
+// "$0/$25", "$35 / $60" or "Free/$25": two prices in one cell, split by a slash.
+const MONEY = String.raw`\$\s*(\d[\d,]*(?:\.\d+)?)`;
+const SLASH_PAIR = new RegExp(String.raw`(?:${MONEY}|\b(free|none|n\/c)\b)\s*\/\s*${MONEY}`, 'gi');
+const usdOf = (s: string | undefined) => (s === undefined ? 0 : Number(s.replace(/,/g, '')));
+
+/** A cell printed as two prices split by a slash is two prices, not a range: when Knox hands in
+ * such a cell as a range from the first price to the second, it becomes two rows, one per price
+ * (the same quote), so both are checked and scored as the document prints them. */
+export function splitSlashPrices(raw: any): unknown[] {
+  if (raw?.priceKind !== 'range' || typeof raw.quote !== 'string') return [raw];
+  const lo = num(raw.amountUsd), hi = num(raw.amountMaxUsd);
+  if (lo == null || hi == null) return [raw];
+  const pairs = [...raw.quote.matchAll(SLASH_PAIR)].map((m) => [usdOf(m[1]), usdOf(m[3])]);
+  if (!pairs.some(([a, b]) => Math.abs(a - lo) < 1e-9 && Math.abs(b - hi) < 1e-9)) return [raw];
+  const one = (n: number) => ({ ...raw, priceKind: n === 0 ? 'free' : 'flat', amountUsd: n === 0 ? null : n, amountMaxUsd: null });
+  return [one(lo), one(hi)];
+}
+
 /** Checks every fee handed in. Returns what passed, what failed, and the words to send back. */
 function checkAll(fees: unknown[], input: ReadInput) {
   const kept: { record: FeeRecord; family: Family }[] = [];
   const dropped: Dropped[] = [];
   const lines: string[] = [];
-  fees.forEach((raw, i) => {
+  fees.flatMap(splitSlashPrices).forEach((raw, i) => {
     const { record, family } = toRecord(raw, input);
     const { record: placed, result } = check(record, input.source);
     if (result.ok) kept.push({ record: applyCheck(placed, result, input.now()), family });

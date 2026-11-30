@@ -2,7 +2,7 @@
 // from one stored document's text and hands them to the plain-code quote check.
 // No bank names, web addresses or one-off fixes belong here.
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-3';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-4';
 
 export const FAMILIES = ['overdraft', 'nsf', 'monthly_maintenance'] as const;
 export type Family = (typeof FAMILIES)[number];
@@ -36,20 +36,25 @@ Rules:
 4. A percentage fee is a rate: priceKind "rate", ratePct set, no dollar amount. A minimum or cap
    that comes with it goes in "conditions".
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
-   A fee printed as free, none, waived or $0 is priceKind "free".
+   A fee printed as free, none, waived or $0 is priceKind "free". Two prices in one cell split by
+   a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range: one row per price,
+   with the same quote.
 6. In a list or table of accounts with their monthly fee (or a "no monthly fee" / "free" entry),
    each account's entry is one monthly_maintenance row: "product" is the account, "feeName" is the
    fee as the heading or column names it, and "quote" is that account's own line or row. When a
    row names the fee but its price sits on another line, quote from the name through the price.
    "product" is the account the fee belongs to when the text names one, else null.
-   "audience" is consumer, business, both or unknown. "conditions" holds waivers, limits, caps and
+   Business accounts and business fee sections are read like consumer ones, with audience
+   "business". "audience" is consumer, business, both or unknown. "conditions" holds waivers, limits, caps and
    tiers as written, else null.
 7. "page" is the number in the nearest "[page N]" label above the line; null when there are none.
 8. Leave out fees from other families, and anything about loans, mortgages or trusts. Not in these
    families: an interest rate charged on an overdrawn balance or an overdraft line of credit; a
    check or item the customer deposited that is returned unpaid (a deposited item return); a
    returned ACH or electronic payment the customer sent in; returned mail; stop payments; a daily
-   cap or limit on how many fees are charged (put it in "conditions" of the fee it limits).
+   cap or limit on how many fees are charged (put it in "conditions" of the fee it limits). Not
+   monthly_maintenance: a paper statement or paper document fee, a dormant or inactive account fee,
+   and a monthly fee for a service or equipment (an ATM, a safe deposit box, bill pay).
 
 Reply with ONE JSON object and nothing else. Either look for more text:
   {"action":"search","query":"<a word or short phrase>"}

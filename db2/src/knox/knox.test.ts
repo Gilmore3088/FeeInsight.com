@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createModelClient, InMemoryLedger, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
-import { dedupe, institutionFeeLines, MAX_TURNS, parseReply, readDocument, toRecord } from './read.ts';
+import { dedupe, institutionFeeLines, MAX_TURNS, parseReply, readDocument, splitSlashPrices, toRecord } from './read.ts';
 import { check, excerpt, search } from './tools.ts';
 
 const PAGE1 = 'Schedule of Fees\nWire transfer $25.00\nStop payment $30.00';
@@ -122,4 +122,46 @@ test('the file ledger carries spending from one run to the next', () => {
   const a = new FileLedger(path);
   a.record({ time: T0, agent: 'knox', runId: 'r', model: 'm', inputTokens: 1, outputTokens: 1, costUsd: 0.5, outcome: 'ok', note: '' });
   assert.equal(new FileLedger(path).total(), 0.5);
+});
+
+const CELLS = 'Account Fees\nMonthly service charge | $0 | $0/$25\nOverdraft Transfer | $5 / $10\nNSF Fee | $10 to $30\nBusiness Checking NSF Fee | $35.00 per item';
+const cellSource = storedTextSource(8, CELLS, null);
+const cellInput = (c: ReturnType<typeof client>['c']) => ({ ...input(c), sourceDocumentId: 8, source: cellSource });
+const slashFee = { family: 'monthly_maintenance', feeName: 'Monthly service charge', quote: 'Monthly service charge | $0 | $0/$25', page: null, priceKind: 'range', amountUsd: 0, amountMaxUsd: 25, unit: 'per_month', product: 'Premier Checking', audience: 'consumer' };
+
+test('should_split_a_slash_cell_read_as_a_range_into_two_prices', () => {
+  const rows = splitSlashPrices(slashFee) as any[];
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((r) => [r.priceKind, r.amountUsd, r.amountMaxUsd]), [['free', null, null], ['flat', 25, null]]);
+  assert.ok(rows.every((r) => r.quote === slashFee.quote && r.product === 'Premier Checking'));
+  const spaced = splitSlashPrices({ ...slashFee, quote: 'Overdraft Transfer | $5 / $10', amountUsd: 5, amountMaxUsd: 10 }) as any[];
+  assert.deepEqual(spaced.map((r) => r.amountUsd), [5, 10]);
+  const freeWord = splitSlashPrices({ ...slashFee, quote: 'Transfer Free/$3.00', amountUsd: 0, amountMaxUsd: 3 }) as any[];
+  assert.deepEqual(freeWord.map((r) => r.priceKind), ['free', 'flat']);
+});
+
+test('should_leave_a_real_range_or_a_flat_fee_as_it_is', () => {
+  const range = { ...slashFee, quote: 'NSF Fee | $10 to $30', amountUsd: 10, amountMaxUsd: 30 };
+  assert.deepEqual(splitSlashPrices(range), [range]);
+  const otherNumbers = { ...slashFee, amountUsd: 0, amountMaxUsd: 30 };
+  assert.deepEqual(splitSlashPrices(otherNumbers), [otherNumbers]);
+  const flat = { ...slashFee, priceKind: 'flat', amountUsd: 25, amountMaxUsd: null };
+  assert.deepEqual(splitSlashPrices(flat), [flat]);
+});
+
+test('should_keep_both_prices_of_a_slash_cell_after_the_quote_check', async () => {
+  const { c, requests } = client([submit([slashFee])]);
+  const r = await readDocument(cellInput(c));
+  assert.equal(requests.length, 1);
+  assert.deepEqual(r.fees.map((f) => [f.priceKind, f.amountUsd]), [['free', null], ['flat', 25]]);
+  assert.deepEqual(r.families, ['monthly_maintenance', 'monthly_maintenance']);
+});
+
+test('should_keep_a_business_fee_labelled_business_since_the_key_records_every_line', async () => {
+  const biz = { family: 'nsf', feeName: 'Business Checking NSF Fee', quote: 'Business Checking NSF Fee | $35.00 per item', page: null, priceKind: 'flat', amountUsd: 35, unit: 'per_item', product: 'Business Checking', audience: 'business' };
+  const { c } = client([submit([biz])]);
+  const r = await readDocument(cellInput(c));
+  assert.equal(r.fees.length, 1);
+  assert.equal(r.fees[0].audience, 'business');
+  assert.equal(institutionFeeLines([r])[0].audience, 'business');
 });
