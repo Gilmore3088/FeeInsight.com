@@ -17,7 +17,10 @@ import { keyFeeLines, type KeyFile } from '../deming/key-file.ts';
 import { coverage } from '../deming/score-cli.ts';
 import type { Case } from '../deming/casebook.ts';
 import { checkCasebook, loadDarwinRun, type CaseResult } from '../deming/casebook-check.ts';
-import type { Failure, FileDocument, ScoreSummary, StageContext, StoredText } from './record.ts';
+import {
+  FILE_ID_BASE, type Failure, type FileDocument, type ScoreSummary, type StageContext,
+  type StoredText,
+} from './record.ts';
 
 /** How many documents one stage works on at once, as in Knox's and Darwin's own CLIs. */
 export const PARALLEL = 4;
@@ -77,6 +80,12 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
       if (!shaped) {
         const detail = `not a stored text (${set.from}): `
           + 'it needs a whole-number id, an institutionId and a text';
+        failures.push({ item: `text ${id}`, detail });
+        continue;
+      }
+      if (textId >= FILE_ID_BASE) {
+        const detail = `the id is in the stored-file range (${FILE_ID_BASE} and up); `
+          + 'a stored text\'s id is below it';
         failures.push({ item: `text ${id}`, detail });
         continue;
       }

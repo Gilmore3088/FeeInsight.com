@@ -3,21 +3,24 @@
 // Atlas does no finding or fetching of its own; the fetcher is Magellan's (robots.txt, an honest
 // User-Agent with the operator's contact, refusals respected). Plain code, no model.
 
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { runFileOf, runMagellan } from '../magellan/run.ts';
 import {
   currentDocuments, loadState, reviewList, type InstitutionInput,
 } from '../magellan/store.ts';
-import type { Fetcher } from '../magellan/fetcher.ts';
+import { createFetcher, nodeHttpGet, userAgent, type HttpGet } from '../magellan/fetcher.ts';
 import { MAGELLAN_PROMPT_VERSION } from '../magellan/prompt.ts';
-import type { Failure, FetchStage, FileDocument } from './record.ts';
+import { FILE_ID_BASE, type Failure, type FetchStage, type FileDocument } from './record.ts';
 
-/** Stored files get ids in their own range, from the file's hash, so the same bytes keep the
- * same id from run to run and never meet a stored text id from the read-only copy. */
-export const FILE_ID_BASE = 1_000_000_000_000;
 const HASH_HEX = 10;
-export const fileIdOf = (sha256: string) =>
-  FILE_ID_BASE + Number.parseInt(sha256.slice(0, HASH_HEX), 16);
+/** A stored file's id: in its own range (from FILE_ID_BASE up), from the institution and the
+ * file's hash. The same file of the same institution keeps its id from run to run; the same
+ * bytes stored for two institutions get two ids, so their fees never mix. */
+export function fileIdOf(institutionId: number, contentSha256: string): number {
+  const h = createHash('sha256').update(`${institutionId}:${contentSha256}`).digest('hex');
+  return FILE_ID_BASE + Number.parseInt(h.slice(0, HASH_HEX), 16);
+}
 
 /** Magellan writes the error's name into an unfinished institution's note. */
 const STOP_NAMES = /SpendCapError|SpendPausedError|CycleStoppedError/;
@@ -33,16 +36,27 @@ export function checkInstitutionList(list: unknown): string[] {
 export interface MagellanStageInput {
   list: InstitutionInput[];
   outDir: string;           // Magellan's own folder: state.json, files/, review-list.json, runs/
-  fetcher: Fetcher;
+  contact: string;          // the operator's email or web address, named in the User-Agent
+  http?: HttpGet;           // tests pass a fake web; otherwise Magellan's plain HTTPS getter
+  clock?: { now: () => number; sleep: (ms: number) => Promise<void> };
 }
 
 /** Magellan for one cycle. Institutions it skips (blocked, or checked within 90 days) still hand
  * on their current files, so Rosetta always gets every institution's sources. */
 export function magellanStage(input: MagellanStageInput): FetchStage {
+  // The fetcher is built here, from the contact, so no path can fetch without one.
+  const clock = input.clock ?? {
+    now: () => Date.now(),
+    sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  };
+  const fetcher = createFetcher({
+    http: input.http ?? nodeHttpGet(), userAgent: userAgent(input.contact),
+    now: clock.now, sleep: clock.sleep,
+  });
   return async (ctx) => {
     const state = loadState(input.outDir);
     const mctx = {
-      fetcher: input.fetcher, client: ctx.client, model: ctx.model, runId: ctx.runId,
+      fetcher, client: ctx.client, model: ctx.model, runId: ctx.runId,
       outDir: input.outDir, state, now: ctx.now,
     };
     const meta = () => ({ prompt: MAGELLAN_PROMPT_VERSION, model: ctx.model });
@@ -61,7 +75,7 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
     }
     const docs = input.list.flatMap((inst) => currentDocuments(state, inst.id));
     const files: FileDocument[] = docs.map((d) => ({
-      sourceDocumentId: fileIdOf(d.contentSha256), institutionId: d.institutionId,
+      sourceDocumentId: fileIdOf(d.institutionId, d.contentSha256), institutionId: d.institutionId,
       filePath: join(input.outDir, d.storagePath), format: d.format,
     }));
     const visits: Record<string, number> = {};

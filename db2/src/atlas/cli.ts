@@ -20,7 +20,6 @@ import { parseArgs } from 'node:util';
 import { anthropicTransport } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { loadKey } from '../deming/key-file.ts';
-import { createFetcher, nodeHttpGet, userAgent } from '../magellan/fetcher.ts';
 import type { InstitutionInput } from '../magellan/store.ts';
 import {
   cycleClient, readCasebook, refuseSealedPath, refuseSealedKey, runCycle, PAUSE_AT_USD,
@@ -76,11 +75,7 @@ if (values.institutions) {
   const list = JSON.parse(readFileSync(values.institutions, 'utf8')) as InstitutionInput[];
   const problems = checkInstitutionList(list);
   if (problems.length) { console.error(problems.join('\n')); process.exit(2); }
-  const fetcher = createFetcher({
-    http: nodeHttpGet(), userAgent: userAgent(values.contact!), now: () => Date.now(),
-    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-  });
-  fetch = magellanStage({ list, outDir: values['magellan-out']!, fetcher });
+  fetch = magellanStage({ list, outDir: values['magellan-out']!, contact: values.contact! });
 }
 const ledger = new FileLedger(values.ledger);
 const now = () => new Date();

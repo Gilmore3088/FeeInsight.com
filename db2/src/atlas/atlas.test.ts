@@ -11,11 +11,10 @@ import {
   CAP_USD, cycleClient, readCasebook, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
 } from './cycle.ts';
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
-import { createFetcher, userAgent } from '../magellan/fetcher.ts';
 import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, previousRun } from './gates.ts';
-import type { RunRecord, ScoreSummary, StoredText } from './record.ts';
+import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
 
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\n'
   + 'Safe deposit box $40.00';
@@ -400,17 +399,18 @@ test('should_compare_only_with_complete_scored_runs_on_the_same_key', () => {
   assert.ok(checkGates(null).every((g) => !g.pass));
 });
 
+const SITE = 'https://site.example';
+const FEES_PAGE = '<html><body><p>Account Services</p><p>NSF Fee $32.00 per item</p></body></html>';
+const siteWeb = () => fakeWeb({ [`${SITE}/`]: `<a href="/fees">Schedule of Fees</a>`, [`${SITE}/fees`]: FEES_PAGE });
+const inst = (id: number) => ({ id, name: `Institution ${id}`, homeUrl: `${SITE}/` });
+
 test('should_run_magellan_on_an_institution_list_and_hand_its_stored_files_to_rosetta', async () => {
-  const site = 'https://site.example';
-  const fees = '<html><body><p>Account Services</p><p>NSF Fee $32.00 per item</p></body></html>';
-  const web = fakeWeb({ [`${site}/`]: `<a href="/fees">Schedule of Fees</a>`, [`${site}/fees`]: fees });
+  const web = siteWeb();
   const { input, ledger, outDir } = setup();
-  const magellanOut = join(outDir, 'magellan');
-  const fetcher = createFetcher({
-    http: web.http, userAgent: userAgent('ops@example.test'), now: web.now, sleep: web.sleep,
+  input.fetch = magellanStage({
+    list: [inst(100)], outDir: join(outDir, 'magellan'), contact: 'ops@example.test',
+    http: web.http, clock: { now: web.now, sleep: web.sleep },
   });
-  const list = [{ id: 100, name: 'Institution 100', homeUrl: `${site}/` }];
-  input.fetch = magellanStage({ list, outDir: magellanOut, fetcher });
   const { record } = await runCycle(input);
   ledger.release();
   const m = stage(record, 'magellan');
@@ -418,12 +418,62 @@ test('should_run_magellan_on_an_institution_list_and_hand_its_stored_files_to_ro
   assert.equal(m.counts.files, 1);
   assert.ok(existsSync(m.outputs.state) && existsSync(m.outputs.run));
   const [file] = JSON.parse(readFileSync(m.outputs.files, 'utf8'));
-  assert.equal(file.sourceDocumentId, fileIdOf(sha256(Buffer.from(fees))));
+  assert.equal(file.sourceDocumentId, fileIdOf(100, sha256(Buffer.from(FEES_PAGE))));
   assert.equal(stage(record, 'rosetta').counts.converted, 3);
   assert.ok(m.spendUsd > 0, 'Magellan spends through the same wrapper and ledger');
   assert.ok(web.requests.every((q) => /contact ops@example\.test/.test(q.headers['user-agent'])));
   assert.deepEqual(checkInstitutionList([{ id: 'x' }]),
     ['1 entries need a whole-number id, a name and a homeUrl']);
+});
+
+test('should_refuse_to_build_the_magellan_stage_without_a_contact', () => {
+  const web = siteWeb();
+  assert.throws(() => magellanStage({ list: [inst(100)], outDir: tmpdir(), contact: '  ', http: web.http }),
+    /needs a contact/);
+  assert.equal(web.requests.length, 0);
+});
+
+test('should_give_file_ids_by_institution_and_keep_text_ids_below_the_file_range', async () => {
+  const sha = sha256(Buffer.from(FEES_PAGE));
+  assert.equal(fileIdOf(100, sha), fileIdOf(100, sha), 'the same file keeps its id');
+  assert.notEqual(fileIdOf(100, sha), fileIdOf(200, sha), 'the same bytes for two institutions get two ids');
+  assert.ok(fileIdOf(100, sha) >= FILE_ID_BASE && Number.isSafeInteger(fileIdOf(100, sha)));
+
+  const texts = { ...TEXTS, [FILE_ID_BASE + 5]: { institutionId: 100, text: TEXT, pageStarts: null } };
+  const { input, ledger } = setup({ texts });
+  const { record } = await runCycle(input);
+  ledger.release();
+  const r = stage(record, 'rosetta');
+  assert.equal(r.status, 'failed');
+  assert.equal(r.counts.converted, 2);
+  assert.match(r.failures[0].detail, /stored-file range/);
+});
+
+test('should_stop_in_magellan_at_the_pause_and_send_nothing_after_the_refusal', async () => {
+  const web = siteWeb();
+  const { input, ledger, outDir, requests } = setup({ spentBefore: 200 });
+  let webAtRefusal: number | null = null;
+  const record0 = ledger.record.bind(ledger);
+  ledger.record = (e) => {
+    if (e.outcome.startsWith('refused')) webAtRefusal ??= web.requests.length;
+    record0(e);
+  };
+  input.fetch = magellanStage({
+    list: [inst(100), inst(200)], outDir: join(outDir, 'magellan'), contact: 'ops@example.test',
+    http: web.http, clock: { now: web.now, sleep: web.sleep },
+  });
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'stopped');
+  assert.equal(record.stoppedAt!.stage, 'magellan');
+  assert.equal(record.stoppedAt!.reason, 'pause');
+  assert.equal(stage(record, 'magellan').status, 'stopped');
+  assert.deepEqual(['rosetta', 'knox', 'darwin', 'deming', 'casebook'].map((n) => stage(record, n).status),
+    ['skipped', 'skipped', 'skipped', 'skipped', 'skipped']);
+  assert.notEqual(webAtRefusal, null, 'the wrapper refused a Magellan call');
+  assert.equal(web.requests.length, webAtRefusal, 'no page was fetched after the refusal');
+  assert.equal(requests.length, 0, 'no model request was sent');
+  assert.ok(hasDraft(record, '-magellan-stopped.md'));
 });
 
 test('should_score_only_practice_texts_even_when_a_case_text_names_a_key_institution', async () => {

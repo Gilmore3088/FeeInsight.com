@@ -85,7 +85,10 @@ export interface RunRecord {
   issues: string[];                  // issue draft files written for this run
 }
 
-/** A stored document file to convert, as Magellan will hand it over. */
+/** Stored files (Magellan's) have ids from here up; a stored text's id is always below. */
+export const FILE_ID_BASE = 1_000_000_000_000;
+
+/** A stored document file to convert, as Magellan hands it over. */
 export interface FileDocument {
   sourceDocumentId: number;
   institutionId: number;

@@ -23,12 +23,21 @@ plain code, like the budgets, the quote check and the score.
 With `--institutions <list.json>` (each entry an id, a name and a home page address), Magellan
 runs first, through the cycle's wrapper and ledger. It fetches only under robots.txt, with a
 User-Agent that names the operator: `--contact` (an email or web address) is required with an
-institution list. Its state, stored files, review list and run file stay in its own folder
-(`--magellan-out`, default `out/magellan`). Every listed institution's current stored files
-(primary and supporting) go to Rosetta, including institutions Magellan skipped because they
-were checked within 90 days or are blocked. A stored file's id comes from its hash, in its own
-range (from 10^12 up), so the same bytes keep the same id and never meet a stored text's id.
-Without an institution list nothing is fetched and the stage is marked skipped.
+institution list, and the stage builds its own fetcher from it, so nothing can be fetched
+without one. Its state, stored files, review list and run file stay in its own folder
+(`--magellan-out`, default `out/magellan`).
+
+Atlas and Magellan's own command line (`node src/magellan/cli.ts --out ...`) must use the same
+folder. Magellan's memory lives there: what it stored, when, which sites refused, which
+institutions are blocked and what is fresh. Two folders would mean two memories, so a site that
+refused in one could be asked again from the other, and fresh sources would be fetched twice.
+
+Every listed institution's current stored files (primary and supporting) go to Rosetta,
+including institutions Magellan skipped because they were checked within 90 days or are
+blocked. A stored file's id comes from the institution's id and the file's hash, in its own
+range (from 10^12 up): the same file keeps its id from run to run, the same bytes stored for two
+institutions get two ids, and a stored text's id is always below the range (Rosetta refuses one
+that is not). Without an institution list nothing is fetched and the stage is marked skipped.
 
 ## The casebook in every cycle
 The casebook's own texts (`casebookTexts`) are read in the same cycle as the practice texts, by
