@@ -7,7 +7,7 @@ import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { validateFee, type FeeRecord } from './record.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-2';
+export const QUOTE_CHECK_VERSION = 'quote-check-3';
 
 export interface CheckResult {
   ok: boolean;
@@ -53,6 +53,9 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 
 const FREE_PHRASE = /(?<![a-z])(free|no\s+charge|no\s+fee|n\/c|waived|included|complimentary|none)(?![a-z])/i;
 const UP_TO = /(?<![a-z])(up\s+to|not\s+to\s+exceed|no\s+more\s+than|maximum|max)(?![a-z])/i;
+// Words that make a dollar figure next to a percent its minimum or its maximum charge.
+const MIN_WORD = /(?<![a-z])(minimum|min|greater|greatest|higher\s+of|whichever\s+is\s+(?:greater|higher|more)|at\s+least|(?:no|not)\s+less\s+than)(?![a-z])/i;
+const MAX_WORD = /(?<![a-z])(maximum|max|cap|capped|lesser|lower\s+of|whichever\s+is\s+(?:less|lower|smaller)|not\s+to\s+exceed|no\s+more\s+than|up\s+to)(?![a-z])/i;
 // Words that say nothing about which fee it is.
 const FILLER = new Set(['fee', 'fees', 'charge', 'charges', 'the', 'and', 'for', 'per', 'each']);
 // Ways of taking text that this check does not trust on a page marked for image reading.
@@ -77,9 +80,20 @@ function priceProblems(r: FeeRecord): string[] {
       if (!(r.amountUsd === 0 && upTo)) need(r.amountUsd, 'the lowest amount');
       need(r.amountMaxUsd, 'the highest amount');
       break;
-    case 'rate':
+    case 'rate': {
       if (r.ratePct != null && !has(percents, r.ratePct)) p.push(`the percent ${r.ratePct}% is not in the quote as a percent figure`);
+      // A formula price ("1.5%, $3 minimum", "greater of 2% or $15"): each dollar limit is in the
+      // quote as a dollar figure, and the quote says which kind of limit it is.
+      const quote = normalizeText(r.quote);
+      const limit = (n: number | null | undefined, what: string, word: RegExp, words: string) => {
+        if (n == null) return;
+        if (!has(money, n)) p.push(`the ${what} charge ${usd(n)} is not in the quote as a dollar figure`);
+        else if (!word.test(quote)) p.push(`the ${what} charge ${usd(n)} is in the quote but not as a ${what}: the quote must say ${words}`);
+      };
+      limit(r.rateMinUsd, 'minimum', MIN_WORD, 'minimum, min, greater, higher of, or at least');
+      limit(r.rateMaxUsd, 'maximum', MAX_WORD, 'maximum, max, cap, lesser, lower of, not to exceed, no more than, or up to');
       break;
+    }
     case 'free':
       if (!has(money, 0) && !FREE_PHRASE.test(normalizeText(r.quote))) p.push('the quote does not say the fee is free (free, no charge, no fee, n/c, waived, included, complimentary, none or $0)');
       need(r.amountMaxUsd, 'the highest amount');

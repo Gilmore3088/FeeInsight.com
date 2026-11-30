@@ -20,7 +20,7 @@ function rec(over: Partial<FeeRecord> = {}): FeeRecord {
     institutionId: 100, sourceDocumentId: 7, page: 2, quote: 'NSF Fee $32.00 per item', feeName: 'NSF Fee', category: null,
     priceKind: 'flat', amountUsd: 32, amountMaxUsd: null, ratePct: null, unit: 'per_item', conditions: null, product: null,
     audience: 'consumer', documentDate: null, readAt: T0.toISOString(), runId: 'knox-secret-run', status: 'checked',
-    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-2', ...over,
+    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-3', ...over,
   };
 }
 const nsf: FeeToCheck = { family: 'nsf', record: rec() };
@@ -73,7 +73,7 @@ test('should_show_the_model_only_the_fee_record_and_the_text_never_how_it_was_re
   await checkDocument(input(c, [nsf]));
   const sent = requests[0].system + requests[0].messages.map((m) => m.content).join('\n');
   assert.doesNotMatch(sent, /knox-secret-run|quoteChecked|status|readAt|Knox/);
-  assert.deepEqual(Object.keys(view(1, nsf)).sort(), ['amountMaxUsd', 'amountUsd', 'audience', 'conditions', 'family', 'feeName', 'id', 'page', 'priceKind', 'product', 'quote', 'ratePct', 'unit']);
+  assert.deepEqual(Object.keys(view(1, nsf)).sort(), ['amountMaxUsd', 'amountUsd', 'audience', 'conditions', 'family', 'feeName', 'id', 'page', 'priceKind', 'product', 'quote', 'rateMaxUsd', 'rateMinUsd', 'ratePct', 'unit']);
   assert.match(requests[0].messages[0].content, /Personal Accounts/);
   assert.match(requests[0].messages[0].content, /> NSF Fee \$32\.00 per item/);
 });
@@ -307,7 +307,7 @@ test('should_reject_a_monthly_fee_whose_recorded_product_is_plainly_a_card', () 
     assert.equal(settle(kept, cardFee(p)).verdict, 'kept', p);
   }
   assert.equal(cardProduct({ ...nsf, record: rec({ product: 'Gift Card' }) }), null, 'only fees on the deposit account itself');
-  assert.ok(SYSTEM_PROMPT.includes('a monthly or inactivity fee on a card'));
+  assert.ok(SYSTEM_PROMPT.includes('a monthly or inactivity fee on a gift or prepaid card'));
 });
 
 test('should_never_reject_on_a_card_the_model_only_suggested', () => {

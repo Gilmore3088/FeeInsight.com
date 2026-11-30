@@ -34,12 +34,18 @@ const SAMPLES: Record<Family, { line: string; feeName: string; priceKind: string
   notary: { line: 'Notary Service Free', feeName: 'Notary Service', priceKind: 'free' },
   bill_pay: { line: 'Bill Pay Service $4.95 per month', feeName: 'Bill Pay Service', priceKind: 'flat', amountUsd: 4.95 },
   coin_counting: { line: 'Coin Counting 5% of the total', feeName: 'Coin Counting', priceKind: 'rate', ratePct: 5 },
+  ira: { line: 'IRA Transfer to Another Institution $25.00', feeName: 'IRA Transfer to Another Institution', priceKind: 'flat', amountUsd: 25 },
+  ach: { line: 'ACH Origination (per item) $0.25', feeName: 'ACH Origination', priceKind: 'flat', amountUsd: 0.25 },
+  night_deposit: { line: 'Night Depository Locking Bag $30.00', feeName: 'Night Depository Locking Bag', priceKind: 'flat', amountUsd: 30 },
+  gift_card: { line: 'Visa Gift Card Purchase $3.95 per card', feeName: 'Visa Gift Card Purchase', priceKind: 'flat', amountUsd: 3.95 },
+  courier: { line: 'Overnight Courier Delivery $30.00', feeName: 'Overnight Courier Delivery', priceKind: 'flat', amountUsd: 30 },
+  mobile_deposit: { line: 'Mobile Deposit (per item) Free', feeName: 'Mobile Deposit', priceKind: 'free' },
 };
 const FILLER = ['Welcome to our branches', 'Lobby hours are posted', 'Thank you for banking with us', 'Equal Housing Lender',
   'We are closed on holidays', 'Your card is accepted worldwide', 'Bus stop nearby', 'Identity protection tips', 'Statements are read with care'];
 
 test('should_define_every_family_in_knoxs_prompt', () => {
-  assert.equal(FAMILIES.length, 23);
+  assert.equal(FAMILIES.length, 29);
   for (const d of FAMILY_DEFS) {
     assert.ok(SYSTEM_PROMPT.includes(`- ${d.id}: ${d.meaning}.`), d.id);
     assert.ok(d.meaning.length > 20, `${d.id} has a real definition`);
@@ -153,6 +159,32 @@ test('should_pick_box_sizes_escheat_and_club_withdrawal_lines', () => {
     ['Holiday Club Withdrawal | $3', 'early_closure'],
   ];
   for (const [l, f] of lines) assert.ok(familiesIn(l).includes(f), `${f}: "${l}"`);
+});
+
+test('should_pick_lines_of_the_six_families_added_from_the_key', () => {
+  const lines: [string, Family][] = [
+    ['IRA Closing Fee | $25.00', 'ira'], ['Retirement account transfer out $50', 'ira'],
+    ['ACH Return Items | $7.00', 'ach'], ['Same-Day ACH (per item) | $1.25', 'ach'], ['External account transfer $3', 'ach'],
+    ['Zipper Bag | $5', 'night_deposit'], ['Night Drop Key Replacement $10', 'night_deposit'],
+    ['Travel Card Reload $4.95 each', 'gift_card'], ['Visa Gift Card | $3.00/Card', 'gift_card'],
+    ['FedEx Mail Fee | $40.00', 'courier'], ['Express mail or overnight request $15', 'courier'],
+    ['Mobile Check Deposit | Free', 'mobile_deposit'], ['Remote Deposit Capture $25.00 per month', 'mobile_deposit'],
+  ];
+  for (const [l, f] of lines) assert.ok(familiesIn(l).includes(f), `${f}: "${l}"`);
+  for (const l of ['Deposit accounts are insured', 'Online banking is free', 'Bags of coin', 'Upstairs office']) {
+    assert.ok(!familiesIn(l).some((f) => ['ira', 'ach', 'gift_card', 'courier', 'mobile_deposit'].includes(f)), l);
+  }
+});
+
+test('should_say_where_an_ira_closing_and_a_gift_card_go_so_no_two_families_overlap', () => {
+  const meaning = Object.fromEntries(FAMILY_DEFS.map((d) => [d.id, d.meaning]));
+  assert.match(meaning.early_closure, /Closing or transferring an IRA is ira/);
+  assert.match(meaning.card_replacement, /Not buying or reloading a gift, prepaid or travel card \(gift_card\)/);
+  assert.match(meaning.ach, /not the customer's own item returned unpaid for insufficient funds \(nsf\)/i);
+  assert.match(meaning.night_deposit, /Not a safe deposit box key \(safe_deposit_box\)/);
+  assert.match(meaning.gift_card, /Not a monthly or inactivity fee on such a card/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /In no family:[^.]*IRA/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /In no family:[^.]*night deposit/);
 });
 
 test('should_define_paid_nsf_escheat_club_and_interim_statements_in_one_family_each', () => {

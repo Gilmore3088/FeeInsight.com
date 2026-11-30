@@ -2,7 +2,7 @@
 // Darwin checks each fee against the meaning of its family, so both use these definitions (the
 // way both use the one quote check). Darwin still never sees Knox's prompt, turns or reasons.
 // The list follows what the practice key records (docs/families.md): a family is here only
-// because the key holds lines of it. Loans, mortgages and trusts are out of scope (CLAUDE.md).
+// because the key holds lines of it. Loans, mortgages, credit cards and trusts are out of scope (CLAUDE.md).
 // No bank names, web addresses or one-off fixes belong here.
 
 export interface FamilyDef {
@@ -21,14 +21,14 @@ export const FAMILY_DEFS = [
   { id: 'monthly_maintenance', accountFee: true, meaning: "a deposit account's monthly maintenance or monthly service fee, or the account fee charged each statement cycle or quarter; the balance or activity that waives it goes in conditions" },
   { id: 'minimum_balance', accountFee: true, meaning: "a fee printed as its own fee for letting a deposit account's balance fall below a required minimum (below minimum balance fee, low balance fee). An account's monthly fee that a balance waives is monthly_maintenance" },
   { id: 'dormant', accountFee: true, meaning: 'a fee on a dormant, inactive or abandoned deposit account, or for an account with no activity for a set time, including the fee to turn its funds over to the state (escheat, unclaimed property)' },
-  { id: 'early_closure', accountFee: true, meaning: 'a fee for closing a deposit account early (within a set time of opening) or an account closing fee, and the fee for a withdrawal from a holiday, Christmas or vacation club account before it matures' },
+  { id: 'early_closure', accountFee: true, meaning: 'a fee for closing a deposit account early (within a set time of opening) or an account closing fee, and the fee for a withdrawal from a holiday, Christmas or vacation club account before it matures. Closing or transferring an IRA is ira' },
   { id: 'paper_statement', accountFee: false, meaning: 'the fee for receiving a paper or mailed periodic statement, or the price of an electronic statement (often free). A copy of an old statement, or an extra statement printed on request (interim, additional, special statement), is research_copy' },
   { id: 'stop_payment', accountFee: false, meaning: 'a fee to stop payment on a check, draft or electronic payment, including its renewal or release' },
   { id: 'atm', accountFee: false, meaning: "a fee for using an ATM: a withdrawal, transfer or balance inquiry at another institution's or a foreign ATM, and a balance inquiry by ATM, phone or teller. Not the percent charged on a card purchase in a foreign currency (foreign_transaction)" },
   { id: 'wire', accountFee: false, meaning: 'a fee for a wire transfer, incoming or outgoing, domestic or international' },
   { id: 'official_check', accountFee: false, meaning: "a fee for a cashier's check, official check, teller check, bank check or money order" },
   { id: 'counter_check', accountFee: false, meaning: 'a fee for counter checks, temporary or starter checks, or printed checks and check orders' },
-  { id: 'card_replacement', accountFee: false, meaning: 'a fee to replace a lost or stolen debit or ATM card or its PIN, or to rush, expedite or issue a card at once' },
+  { id: 'card_replacement', accountFee: false, meaning: 'a fee to replace a lost or stolen debit or ATM card or its PIN, or to rush, expedite or issue a card at once. Not buying or reloading a gift, prepaid or travel card (gift_card)' },
   { id: 'foreign_transaction', accountFee: false, meaning: 'a fee on a debit or ATM card transaction made in a foreign currency or outside the country (foreign transaction, currency conversion or cross-border fee), usually a percent. Not an ATM withdrawal abroad (that is atm)' },
   { id: 'deposited_item_return', accountFee: false, meaning: 'a fee when a check or item the customer deposited or cashed is returned unpaid (deposited item return, returned deposit item, chargeback)' },
   { id: 'research_copy', accountFee: false, meaning: 'a fee for account research or reconciliation, copies of statements, checks, check images or documents, an interim or extra statement printed on request, printouts, faxes, an account verification or audit confirmation letter, and returned mail or a bad address' },
@@ -38,6 +38,12 @@ export const FAMILY_DEFS = [
   { id: 'notary', accountFee: false, meaning: 'a fee for notary service (often free for customers)' },
   { id: 'bill_pay', accountFee: false, meaning: 'a fee for online bill payment service, monthly or per payment' },
   { id: 'coin_counting', accountFee: false, meaning: 'a fee to count or sort coin or currency, flat or a percent of the amount' },
+  { id: 'ira', accountFee: false, meaning: 'a fee on an IRA (individual retirement account) held as a deposit account: closing it or transferring it to another institution, an early withdrawal or distribution, and its set-up, yearly or custodial fee. Not a trust account, not the IRA\'s interest or dividend rate' },
+  { id: 'ach', accountFee: false, meaning: 'a fee for an ACH payment or electronic transfer the customer sends (ACH origination, same-day or next-day ACH, an ACH file or batch, an external or bank-to-bank account transfer), and the fee when such an item the customer sent is returned or rejected. Not the customer\'s own item returned unpaid for insufficient funds (nsf), not stopping an ACH payment (stop_payment), not a wire (wire), not a person-to-person payment' },
+  { id: 'night_deposit', accountFee: false, meaning: 'a fee for night depository service: its yearly or monthly service fee, its deposit bags (zipper, locking, vinyl, coin or tamper-evident bags) and its keys and their replacement. Not a safe deposit box key (safe_deposit_box)' },
+  { id: 'gift_card', accountFee: false, meaning: 'the fee to buy, issue, activate or reload a gift, prepaid or travel card, per card or per load. Not a monthly or inactivity fee on such a card (in no family: a card is not a deposit account), not replacing a debit or ATM card (card_replacement)' },
+  { id: 'courier', accountFee: false, meaning: 'a fee to send an item by courier, overnight or express mail or a shipping service (FedEx, UPS, USPS), or a delivery fee. Not rushing a debit card (card_replacement), not mailing a periodic statement (paper_statement)' },
+  { id: 'mobile_deposit', accountFee: false, meaning: 'a fee for depositing a check by phone or app or by remote deposit capture (mobile, digital, remote or e-deposit), per item or per month, often free. Not a deposited item that is returned (deposited_item_return)' },
 ] as const satisfies readonly FamilyDef[];
 
 export type Family = (typeof FAMILY_DEFS)[number]['id'];

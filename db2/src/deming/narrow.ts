@@ -7,7 +7,7 @@ import { FAMILIES, type Family } from '../fees/families.ts';
 
 /** DB1's fee names (as `keyName` writes them) for each family: the practice key's own categories
  * (docs/families.md has the line counts). Daily caps are limits, not fees, and loan, mortgage,
- * card-purchase and other names outside the families are on no list. */
+ * credit card and other names outside the families are on no list. */
 export const KEY_NAMES_BY_FAMILY: Record<Family, readonly string[]> = {
   overdraft: ['overdraft', 'continuous od'],
   nsf: ['nsf'],
@@ -32,6 +32,14 @@ export const KEY_NAMES_BY_FAMILY: Record<Family, readonly string[]> = {
   notary: ['notary fee'],
   bill_pay: ['bill pay'],
   coin_counting: ['coin counting'],
+  ira: ['ira termination', 'ira distribution', 'ira administration'],
+  ach: ['ach origination', 'ach return'],
+  // DB1 filed most night depository bags as "unmapped", a name with no meaning of its own, so it is
+  // on no list: those lines stay outside every family by name (docs/families.md).
+  night_deposit: ['night deposit'],
+  gift_card: ['gift card purchase', 'prepaid card reload'],
+  courier: ['courier delivery'],
+  mobile_deposit: ['mobile deposit'],
 };
 
 /** The three-family key of milestone 2, kept as it was so its runs stay comparable. */

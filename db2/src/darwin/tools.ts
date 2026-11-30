@@ -33,7 +33,7 @@ export function plainCheck(record: FeeRecord, source: StandardSource): PlainResu
 export function reasonOf(problems: string[]): Reason {
   const any = (re: RegExp) => problems.some((p) => re.test(p));
   if (any(/not in the stored text|not the text of|image reading|quote is not on|quote is missing/)) return 'quote_not_in_text';
-  if (any(/not in the quote|does not say the fee is free/)) return 'amount_not_in_quote';
+  if (any(/not in the quote|does not say the fee is free|in the quote but not as a (minimum|maximum)/)) return 'amount_not_in_quote';
   if (any(/must be at least two words/)) return 'quote_too_short';
   if (any(/no word of the fee name/)) return 'name_not_in_quote';
   return 'bad_record';

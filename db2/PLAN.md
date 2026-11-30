@@ -48,7 +48,7 @@ Build order: Darwin, then Deming's casebook and Atlas, then the sealed-key score
 |---|---|---|---|
 | 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | merged (`src/deming`); sealed key waits on James's 20% check |
 | 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader merged (`src/knox`, #3031); practice key 82 to 85% precision across runs (three families), sealed key not run |
-| 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | Knox and Darwin cover 23 families (branch db2/all-families); not yet run on a model |
+| 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | Knox and Darwin cover 29 families (23 from db2/all-families, 6 from db2/formulas-families); the 29 not yet run on a model |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
 
@@ -415,6 +415,21 @@ right and the key is wrong (a printed price recorded as varies) stay extras and 
 key-corrections batch: inst 69 "Rushed Debit Card Request | $30", inst 69 "Personal Checks | $0",
 inst 7526 "Foreign Item Returned | $40–$100/item". The PR lists every new pair and every fee left out with its key line.
 DB1's baseline (70.3% / 59.2%) is not rescored: its live fees are not in any local file.
+
+## Formula prices and six more families (2026-11-30, branch db2/formulas-families)
+Reader side only; the scorer and the keys are unchanged, and no model was called.
+- **Formula prices.** A percent fee keeps its dollar minimum and maximum as part of its price,
+  `rateMinUsd` and `rateMaxUsd` ("1.5%, $3 minimum", "greater of 2% or $15", "1%, $25 maximum"),
+  instead of losing them to the conditions. Only a rate holds them. The quote check
+  (`quote-check-3`) needs each in the quote as a dollar figure with a word that makes it a minimum
+  or a maximum. Knox's prompt (`knox-prompt-8`) says so; Darwin sees both fields and its prompt
+  (`darwin-prompt-6`) calls a swapped or misplaced one a wrong price. Table columns:
+  `0005_rate_limits.sql`. Hamilton does not publish the two limits yet.
+- **29 families.** `ira` (18 key lines), `ach` (28), `night_deposit` (5, plus 29 bags DB1 filed
+  as "unmapped"), `gift_card` (26), `courier` (9, 7 priced), `mobile_deposit` (8). Recall ceiling
+  on the practice key: 1,891 to 1,983 of 2,147 priced lines (88.1% to 92.4%; 93.7% counting the
+  unmapped bags). No key line shown in Knox's first message before drops out
+  (`docs/families.md`). Not yet scored on a model run.
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate

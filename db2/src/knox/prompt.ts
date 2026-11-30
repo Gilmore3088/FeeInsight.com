@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-7';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-8';
 
 export { FAMILIES, type Family };
 
@@ -30,8 +30,13 @@ Rules:
    $40 each hour after", "incoming $15, outgoing $25") is one row per price, with the same quote.
    The same fee at the same price printed again elsewhere in the document is one row: hand it in
    once.
-4. A percentage fee is a rate: priceKind "rate", ratePct set, no dollar amount. A minimum or cap
-   that comes with it goes in "conditions".
+4. A percentage fee is a rate: priceKind "rate", ratePct set, no amountUsd. A dollar minimum or
+   maximum printed with the percent is part of the price: the minimum goes in "rateMinUsd"
+   ("1.5%, $3 minimum", "$5 or 1%, whichever is greater", "greater of 2% or $15"), the maximum in
+   "rateMaxUsd" ("1%, $25 maximum", "lesser of 3% or $10", "not to exceed $50"). The quote must
+   hold the figure and the word that makes it a minimum or maximum. Leave both out when none is
+   printed; a balance or amount the percent applies to ("5% over $100") is a condition, not a
+   minimum.
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
    A fee printed as free, none, waived or $0 is priceKind "free". Two prices in one cell split by
    a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range: one row per price,
@@ -51,9 +56,8 @@ Rules:
 8. Leave out every fee outside the families, and anything about loans, mortgages, credit cards or
    trusts. Never a fee: an interest or dividend rate; a daily cap or limit on how many fees are
    charged (put it in "conditions" of the fee it limits); a balance needed to open an account.
-   In no family: buying a gift, prepaid or travel card, and a monthly or inactivity fee on such a
-   card (a card is not a deposit account); IRA, escrow, collection, night deposit and business
-   cash-management services.
+   In no family: a monthly or inactivity fee on a gift, prepaid or travel card (a card is not a
+   deposit account); escrow, collection and other business cash-management services.
 
 Reply with ONE JSON object and nothing else. Either look for more text:
   {"action":"search","query":"<a word or short phrase>"}
@@ -61,7 +65,8 @@ or hand in your list (the whole list, every time):
   {"action":"submit","fees":[{"family":"nsf","feeName":"NSF Fee","quote":"...","page":2,
    "priceKind":"flat","amountUsd":30,"unit":"per_item","audience":"consumer"}]}
 Each fee has family, feeName, quote, page, priceKind, unit and audience; add amountUsd,
-amountMaxUsd, ratePct, conditions and product when they have a value (a field left out is null).
+amountMaxUsd, ratePct, rateMinUsd, rateMaxUsd, conditions and product when they have a value (a
+field left out is null).
 priceKind is one of flat, rate, range, free, varies. unit is how often the price is charged, one of:
 per_item (each time the service is used or the event happens: each check, item, transfer, wire,
 request, copy, page, card, key, drilling, late payment), one_time (only when the text says it is

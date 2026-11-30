@@ -12,7 +12,7 @@ prompt, turns or reasons.
 ## Where the list comes from
 The practice key (DB1's 62 confirmed institutions, 2,305 lines, 2,147 with a price) files every
 line under one of 67 DB1 names. A family is on the list only because the key holds lines of it;
-none is invented. The 23 families group those names:
+none is invented. The 29 families group those names:
 
 | Family | Practice-key names | Lines | Priced (scored) | Institutions |
 |---|---|---|---|---|
@@ -39,10 +39,29 @@ none is invented. The 23 families group those names:
 | `notary` | notary fee | 40 | 40 | 31 |
 | `bill_pay` | bill pay | 50 | 48 | 28 |
 | `coin_counting` | coin counting | 24 | 4 | 15 |
-| **all families** | | **2,025** | **1,891** | 62 |
+| `ira` | ira termination, ira distribution, ira administration | 18 | 18 | 16 |
+| `ach` | ach origination, ach return | 28 | 28 | 12 |
+| `night_deposit` | night deposit | 5 | 5 | 3 |
+| `gift_card` | gift card purchase, prepaid card reload | 26 | 26 | 17 |
+| `courier` | courier delivery | 9 | 7 | 7 |
+| `mobile_deposit` | mobile deposit | 8 | 8 | 6 |
+| **all families** | | **2,119** | **1,983** | 62 |
 
-So 1,891 of the key's 2,147 priced lines (88%) are in a family. Recall on the whole key cannot
-pass 88% while the rest stay out.
+So 1,983 of the key's 2,147 priced lines (92.4%) are in a family by name; with the 23 families
+it was 1,891 (88.1%). Recall on the whole key cannot pass 92.4% while the rest stay out.
+
+**The six families added 2026-11-30 (branch db2/formulas-families).** Each is a group of the
+key's own names with one clear meaning, at least 7 priced lines and at least 3 institutions, and
+each meaning says where its nearest neighbour's fees go: an IRA's closing or transfer is `ira`,
+not `early_closure`; an ACH item the customer sent that comes back is `ach`, the customer's own
+item returned for insufficient funds stays `nsf`; buying or reloading a gift or travel card is
+`gift_card`, replacing a debit card stays `card_replacement`; a night depository key is
+`night_deposit`, a safe deposit box key stays `safe_deposit_box`. `night_deposit` has only 5
+lines by name, but DB1 filed the bags themselves as "unmapped": all 29 unmapped lines (11
+institutions) were read and every one is a night depository bag or key. "unmapped" is a name with
+no meaning of its own (a sealed key's unmapped lines could be anything), so it is on no family's
+list; Knox reads those bags as `night_deposit`, and the scorer can still pair them with the
+unmapped lines by their quotes. Counting them, 2,012 of 2,147 (93.7%) are reachable.
 
 Milestone 2's three families are now five ids: `overdraft`, `nsf`, `od_transfer` (was part of
 overdraft), `monthly_maintenance` and `minimum_balance` (was part of monthly maintenance), the
@@ -54,12 +73,12 @@ same six key names as before. The three-family key is unchanged, byte for byte.
 - **Loans, mortgages, credit cards** (out of scope, CLAUDE.md): other lending fee (61), late
   payment (27), loan origination (14), cash advance (9), od line of credit (5), mortgage payoff,
   lien release, modification, refinance, reconveyance, vehicle title, dmv filing, duplicate title.
-- **Cards that are not deposit accounts**: gift card purchase (23), prepaid card reload (3).
-- **Small or mixed groups** kept out for now so the list stays small: unmapped (29, mostly night
-  depository bags), ach origination (17, business), ira termination, distribution and
-  administration (18), ach return (11), mobile deposit (8), courier delivery (9), night deposit
-  (5), zelle fee (4), card dispute (2), excess withdrawal (1). Adding one is a
-  change to `families.ts`, `KEY_NAMES_BY_FAMILY` and the tests, with its key count here.
+- **Fees on a card that is not a deposit account**: a monthly or inactivity fee on a gift,
+  prepaid or travel card (none in the key). Buying or reloading one is `gift_card`.
+- **A name with no meaning**: unmapped (29, every one a night depository bag or key; see above).
+- **Too small for a family of their own**: zelle fee (4 lines, 4 institutions), card dispute (2),
+  excess withdrawal (1). Adding one is a change to `families.ts`, `KEY_NAMES_BY_FAMILY` and the
+  tests, with its key count here.
 
 ## Known scoring gaps (not changed here: #3041 is James's call)
 - The key records every percent fee as `varies` (DB1 kept percent fees off the site): all 37
@@ -97,3 +116,16 @@ characters a document instead of 8,900 (long documents now fill the limit). Thre
   limit; a part bigger than the room left is cut to fit, never skipped.
 - Words: box sizes written with "×" or "″", "escheat" and "unclaimed" (dormant), and a club
   account withdrawal (early_closure).
+
+**The six new families (2026-11-30, branch db2/formulas-families).** Their words: IRA or
+retirement (`ira`); ACH, automated clearing, EFT, an external or bank-to-bank transfer, a same- or
+next-day ACH, processing, transfer or payment (`ach`); night deposit, depository or drop, and
+bag (`night_deposit`); gift, prepaid, travel card, reload (`gift_card`); courier, overnight,
+express mail, FedEx, UPS, shipping, delivery, postage (`courier`); mobile, remote or digital
+deposit, e-deposit, deposit capture, mobile banking (`mobile_deposit`). Each is a plain
+alternation of fixed words with no repeated group, so a line is matched in one pass. Measured on
+the 62 practice texts, counting a key line as shown when its whole quote is in the first message
+(1,725 key lines, every family and none, whose quote is in the text): 1,699 before and 1,712
+after, at about 9,660 characters a document instead of 9,340, still two documents at the limit.
+No key line that was shown before drops out; the 13 gained are 6 ACH lines, a card reload and 6 loan lines that sit
+next to them. Every key line of the six new families whose quote is in the text is shown.

@@ -34,6 +34,13 @@ export const FAMILY_WORDS: Record<Family, RegExp> = {
   notary: /notar/i,
   bill_pay: /bill pay|bill payment|billpay/i,
   coin_counting: /coin|currency (count|order)/i,
+  ira: /\biras?\b|retirement/i,
+  ach: /\bach\b|automated clearing|\beft\b|external (account )?transfers?|bank-to-bank|(same|next)[- ]day (ach|processing|transfer|payment)/i,
+  // Night depository bags are often printed under a heading, one size a line ("Zipper Bag | $5").
+  night_deposit: /night ?(deposit|depository|drop)|depository|\bbags?\b/i,
+  gift_card: /\bgift\b|prepaid|travel (money )?cards?|\breload/i,
+  courier: /courier|overnight|express mail|fed ?ex|\bups\b|shipping|\bdeliver(y|ies)\b|postage/i,
+  mobile_deposit: /mobile (check )?deposit|remote deposit|digital deposit|\be-?deposit|deposit capture|mobile banking/i,
 };
 const ANY_FAMILY = new RegExp(Object.values(FAMILY_WORDS).map((r) => r.source).join('|'), 'i');
 
