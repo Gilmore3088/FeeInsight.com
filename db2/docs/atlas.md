@@ -81,7 +81,7 @@ still holds, because the wrapper counts those calls before it sends them.
 
 ## What it writes
 - `out/atlas/runs/<run id>.json`, the run record: every stage with its status, inputs, outputs,
-  counts, spend and failures; the prompt and checker versions; the key used; the budget and
+  counts, spend and failures; the prompt and checker versions; the key used, with its lines counted by fee family and "outside" every family (`linesByFamily`, from Deming's map in `docs/families.md`); the budget and
   spend; Knox's score and the final score (after Darwin); the gates; the comparison with the
   previous run; and the issue drafts written.
 - `out/atlas/runs/<run id>/`: each stage's output files (Magellan's file list; Knox's fees,
@@ -126,3 +126,12 @@ node src/atlas/cli.ts --texts <texts.json> --key <practice key.json> --ledger ou
 with `--casebook` and `--root`). It prints the run record's path and any issue drafts, and exits
 1 when the cycle stopped or failed or a gate was not passed. Nothing runs it on a schedule; a
 person starts it.
+
+## Keys: whole, all families, three families
+Atlas takes any practice (`dev`) key. The previous-run comparison is only between runs on the
+same key name, so the keys below are never compared with each other.
+- The whole practice key (2,305 lines): the honest recall. Lines in no family (loans and the
+  like, `docs/families.md`) count as missed, so recall on it cannot pass 88%.
+- The key narrowed to every family: `node src/deming/narrow-cli.ts <key.json> all > <out.json>`.
+- Milestone 2's three-family key: `node src/deming/narrow-cli.ts <key.json> > <out.json>`, the
+  same file as before.

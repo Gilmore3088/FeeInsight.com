@@ -10,8 +10,11 @@ it. It gives every fee one verdict, `kept` or `rejected`, and one reason. Nothin
 silently: the number of fees out always equals the number of fees in.
 
 Darwin sees only the fee record and the text. It never sees Knox's prompt, its turns, its searches
-or why it kept a fee. What it sees of a fee: the type (overdraft, nsf, monthly_maintenance), the
+or why it kept a fee. What it sees of a fee: the type (one of the families in `docs/families.md`), the
 name, the quote, the page, the price, the unit, the conditions, the product and the audience.
+The meaning of every type comes from the shared family list (`src/fees/families.ts`), the same
+words Knox is given for each family; that is the fee taxonomy, not Knox's prompt. A suggested
+type is kept only when it is on that list. Tests for the families: `src/darwin/families.test.ts`.
 
 ## How a fee is checked
 1. **Plain code first.** The shared quote check (`src/fees/quote-check.ts`) runs on the fee. If the
@@ -36,13 +39,13 @@ name, the quote, the page, the price, the unit, the conditions, the product and 
 | `confirmed` | kept | model | Every check holds. |
 | `incomplete_product` | kept | model or plain code | The record has no product, but the text puts the price under a named account, tier or column. The product as printed is the suggestion. |
 | `incomplete_audience` | kept | model or plain code | The audience is unknown, or the text does not settle consumer or business. |
-| `disputed_type` | kept | model or plain code | A real fee at the recorded price whose line fits another of the three types better ("paid NSF" read as overdraft, say). That type is the suggestion. |
+| `disputed_type` | kept | model or plain code | A real fee at the recorded price whose line fits another family better ("paid NSF" read as overdraft, say). That type is the suggestion. |
 | `quote_not_in_text` | rejected | plain code | The quote is not in the stored text, or the page's text is not trusted. |
 | `amount_not_in_quote` | rejected | plain code | The price is not inside the quote. |
 | `quote_too_short` | rejected | plain code | A fee that varies is quoted with fewer than two words. |
 | `name_not_in_quote` | rejected | plain code | No word of the fee name is in the quote. |
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
-| `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a deposited item returned, a stop payment). |
+| `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a loan or mortgage fee, buying a gift card, a monthly or inactivity fee on a card). |
 | `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit. |
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
@@ -69,7 +72,7 @@ verification, and Darwin must not repeat that. Plain code holds this rule (`sett
   fee that names an audience (consumer, business or both) it stays a rejection, and must name the
   different audience the text shows; without one the model is asked again, and a fee that never
   gets a usable verdict is `not_checked`. A named audience is never turned into a flag.
-- `wrong_fee_type` that names another of the three types is asked about once more: is the line a
+- `wrong_fee_type` that names another family is asked about once more: is the line a
   real fee that fits that type, or a fee outside every type? If the answer still pairs the
   rejection with another known type (or there is no call left to ask), the fee is kept,
   `disputed_type`, with that type as the suggestion. Otherwise the rejection stands.
@@ -84,12 +87,12 @@ disputed type.
 
 ## Plain rules after the model
 Two rules in plain code, applied to every verdict whatever the model said:
-- **A card is not a deposit account.** A monthly_maintenance fee whose *recorded* product is plainly
+- **A card is not a deposit account.** A fee on the deposit account itself (monthly_maintenance, minimum_balance, dormant, early_closure: `accountFee` in `src/fees/families.ts`) whose *recorded* product is plainly
   a card is rejected as `wrong_fee_type` (`cardProduct` and `settle` in `check.ts`). Plainly a card
   means the product says "card" and either says prepaid or gift, or holds no deposit-account word
   (checking, savings, share, money market, account, club). So "Gift Card" and "Prepaid Card
   Account" are rejected; "Debit Card Rewards Checking", "Travel Rewards Card Checking" and
-  "Payroll Card Account" stay (a payroll card named as an account is left to the model). A product the model only suggested never triggers it. The prompt
+  "Payroll Card Account" stay (a payroll card named as an account is left to the model). A product the model only suggested never triggers it. Card families (card_replacement) are left alone. The prompt
   says the same, so the model can reject such a fee itself.
 - **One account, one monthly fee at one price.** After every document is checked, a kept
   monthly_maintenance fee that records the same account at the same price as another kept fee of

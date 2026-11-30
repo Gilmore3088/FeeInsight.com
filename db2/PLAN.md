@@ -48,7 +48,7 @@ Build order: Darwin, then Deming's casebook and Atlas, then the sealed-key score
 |---|---|---|---|
 | 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | merged (`src/deming`); sealed key waits on James's 20% check |
 | 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader merged (`src/knox`, #3031); practice key 82 to 85% precision across runs (three families), sealed key not run |
-| 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | |
+| 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | Knox and Darwin cover 23 families (branch db2/all-families); not yet run on a model |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
 
@@ -235,6 +235,49 @@ version differ by about 2 points: James decides when a drop becomes a hard fail.
 
 Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger out/ledger.jsonl
 --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
+
+## Milestone 3: all families (2026-11-30, branch db2/all-families)
+Knox read three families, so its recall on the whole practice key was 11.6%. Now Knox reads, and
+Darwin checks, 23 families taken from the practice key's own categories (`docs/families.md`):
+overdraft, nsf, od_transfer, monthly_maintenance, minimum_balance, dormant, early_closure,
+paper_statement, stop_payment, atm, wire, official_check, counter_check, card_replacement,
+foreign_transaction, deposited_item_return, research_copy, safe_deposit_box, check_cashing,
+legal_process, notary, bill_pay, coin_counting. They hold 1,891 of the key's 2,147 priced lines
+(88%); the rest are loans, daily caps, card purchases and small groups, listed in the doc.
+
+- One list, `src/fees/families.ts`: each family's meaning, shared by Knox's prompt (prompt 6)
+  and Darwin's type meanings (prompt 4), like the shared quote check.
+- Knox: a definition per family in the prompt; the quote check, product, tier and audience and
+  percent fees as rates are unchanged. Its line picker has fee-context words for every family
+  (`FAMILY_WORDS`; on the practice texts 1,472 of 1,497 key lines found in the text land in the
+  first message, `docs/families.md`). A fee printed as "varies" or "at cost" is handed in as
+  priceKind `varies`, no longer left out (Deming does not score those for recall). A fee handed in under a family not on the list is sent back, no longer filed
+  as overdraft. The call budget stays 5 calls a document. The reply size goes from 6,000 to
+  16,000 tokens, because every submit is the whole list and a document holds up to about 70 key
+  lines (about 100 tokens each); fields that are null may now be left out of a fee.
+- Darwin: type meanings for every family; the settle and misfit rules were already general. The
+  card rule now covers every fee on the deposit account itself (monthly maintenance, minimum
+  balance, dormant, early closure), not card replacement.
+- Deming: no scorer change (#3041). `KEY_NAMES_BY_FAMILY` maps key names to families;
+  `narrow-cli` takes family ids or `all`, and with none writes the same three-family key as before
+  (checked byte for byte). The casebook refuses a family not on the list. No new case: no
+  confirmed mistake on the new families yet.
+- Atlas: takes the whole key as it did; the run record now counts the key's lines by family.
+
+Known gap for #3041: the key records all 37 foreign transaction lines and 20 of 24 coin counting
+lines as `varies` (DB1 kept percent fees off the site), so Knox's rate fees there count against
+precision on today's scorer.
+
+Practice key files (outside the repo, `~/Code/active/feeinsight-db2-runs/`): `practice-key.json`
+(the whole key, 2,305 lines, copied from an earlier worktree's `out/`), `practice-key-families.json`
+(all families, 2,025 lines), `practice-key-knox.json` (three families, 349 lines, unchanged).
+
+Expected cost of one whole-key Atlas run (estimate, not measured): about $12 (range $8 to $18).
+From the ledger, a Knox call has cost $0.0144 on average (3,600 tokens in, 720 out, at $2 and $10
+per million) and a Darwin call $0.0133. With every family the first message is about 8,900
+characters a document instead of the three-family excerpt, the prompt about 2,000 tokens, and a
+submit about 3,000 tokens out: about $0.045 a Knox call, about 3 calls for each of 65 documents
+($9), plus about 150 Darwin calls for about 2,000 fees ($2 to $3). A three-family run cost $3.33.
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
