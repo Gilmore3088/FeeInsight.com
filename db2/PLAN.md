@@ -249,6 +249,11 @@ the last three Atlas runs' final (Darwin) fees, no model call:
 | atlas-2026-11-30T16-53-08-269Z | 85.1% / 68.8% | 90.1% (86.0 to 93.0) / 72.8% |
 | atlas-2026-11-30T17-30-35-124Z | 86.4% / 69.1% | 91.4% (87.5 to 94.2) / 73.1% |
 
+Practice-key corrections (separate commit): 11 proposed in `docs/practice-key-corrections.md`
+(3 wrong prices, 2 missing second prices, 6 quotes that name no fee), each with the stored text's
+words, applied only when James accepts it line by line (`npm run key:correct`). With all 11 and
+the new rule: 93.8% / 64.1%, 92.6% / 74.4%, 93.9% (90.5 to 96.2) / 74.6% on the same three runs.
+
 DB1's baseline must be rescored by the same rule before any comparison: DB1's live fees
 (`node src/copy/db1-cli.ts live-fees <export>`) are not in any local file, so that number is
 not yet known. Waiting on James's decision.

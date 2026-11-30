@@ -1,0 +1,255 @@
+{
+ "name": "practice-key-corrections-2026-11-30",
+ "forKey": "db1-practice-confirmed",
+ "proposedBy": "Deming scoring session (Claude), 2026-11-30, from the stored texts in db1-practice-texts.json",
+ "rule": "A correction is applied only when a person sets decision to \"accept\" and names themselves in decidedBy.",
+ "corrections": [
+  {
+   "id": "K0001",
+   "kind": "price",
+   "institutionId": 7288,
+   "textId": 87,
+   "line": {
+    "institutionId": 7288,
+    "feeName": "overdraft",
+    "quote": "Courtesy Pay Coverage on Overdraft2 | $28",
+    "priceKind": "flat",
+    "amountUsd": 28
+   },
+   "change": {
+    "quote": "Courtesy Pay Coverage on Overdraft2 | $25",
+    "amountUsd": 25
+   },
+   "add": null,
+   "evidence": "Courtesy Pay Coverage on Overdraft2 | $25",
+   "why": "The stored text prints $25 for this line; the key says $28, and \"$28\" appears nowhere on the line.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0002",
+   "kind": "price",
+   "institutionId": 7288,
+   "textId": 87,
+   "line": {
+    "institutionId": 7288,
+    "feeName": "nsf",
+    "quote": "Returned Item3 (debit, draft, EFT) | $28",
+    "priceKind": "flat",
+    "amountUsd": 28
+   },
+   "change": {
+    "quote": "Returned Item3 (debit, draft, EFT) | $25",
+    "amountUsd": 25
+   },
+   "add": null,
+   "evidence": "Returned Item3 (debit, draft, EFT) | $25",
+   "why": "The stored text prints $25 for this line; the key says $28, and \"$28\" appears nowhere on the line.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0003",
+   "kind": "price",
+   "institutionId": 8594,
+   "textId": 114,
+   "line": {
+    "institutionId": 8594,
+    "feeName": "monthly maintenance",
+    "quote": "Monthly Service Charge No fee | Paper statement monthly service $5.00 per month",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Monthly Service Charge No fee",
+    "priceKind": "free",
+    "amountUsd": null
+   },
+   "add": null,
+   "evidence": "Monthly Service Charge No fee | Paper statement monthly service $5.00 per month",
+   "why": "The monthly service charge is \"No fee\". The $5.00 on the same row is a paper statement fee, a different fee, not the monthly maintenance fee.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0004",
+   "kind": "missing_line",
+   "institutionId": 69,
+   "textId": 6,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 69,
+    "textId": 6,
+    "page": null,
+    "quote": "Features | capital interest checking | Premier checking\n\nMonthly service charge | $0 | $0/$25",
+    "feeName": "monthly maintenance",
+    "priceKind": "flat",
+    "amountUsd": 25,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "other",
+    "conditions": null,
+    "product": "Premier checking",
+    "audience": "unknown"
+   },
+   "evidence": "Features | capital interest checking | Premier checking\n\nMonthly service charge | $0 | $0/$25",
+   "why": "The second column's cell is \"$0/$25\": two prices, $0 and $25. The key records only the $0 price; the $25 price is missing.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0005",
+   "kind": "missing_line",
+   "institutionId": 69,
+   "textId": 6,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 69,
+    "textId": 6,
+    "page": null,
+    "quote": "Features | Money Market | Premier Money Market\n\nMonthly service charge | $0 | $0/$25",
+    "feeName": "monthly maintenance",
+    "priceKind": "flat",
+    "amountUsd": 25,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "other",
+    "conditions": null,
+    "product": "Premier Money Market",
+    "audience": "unknown"
+   },
+   "evidence": "Features | Money Market | Premier Money Market\n\nMonthly service charge | $0 | $0/$251",
+   "why": "The second column's cell is \"$0/$25\" (the 1 is a footnote mark): two prices, $0 and $25. The key records only the $0 price; the $25 price is missing.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0006",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "nsf",
+    "quote": "$30.00",
+    "priceKind": "flat",
+    "amountUsd": 30
+   },
+   "change": {
+    "quote": "NSF/Courtesy Pay Per Item\n\n$30.00"
+   },
+   "add": null,
+   "evidence": "NSF/Courtesy Pay Per Item\n\n$30.00",
+   "why": "The key quote is only the price, \"$30.00\", which names no fee. The fee's name is printed just above the price.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0007",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "overdraft",
+    "quote": "$30.00",
+    "priceKind": "flat",
+    "amountUsd": 30
+   },
+   "change": {
+    "quote": "NSF/Courtesy Pay Per Item\n\n$30.00"
+   },
+   "add": null,
+   "evidence": "NSF/Courtesy Pay Per Item\n\n$30.00",
+   "why": "The key quote is only the price, \"$30.00\", which names no fee. The fee's name is printed just above the price.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0008",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "overdraft",
+    "quote": "$32.00 per item/Daily maximum $96.00. Overdraft charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
+    "priceKind": "flat",
+    "amountUsd": 32
+   },
+   "change": {
+    "quote": "Overdraft Charge each item paid (Created by Check, ACH Debit, Internet or Online Debit, Bank Fee, In Person Withdrawal, Phone Debit) | $32.00 per item/Daily maximum $96.00. Overdraft charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day)."
+   },
+   "add": null,
+   "evidence": "Overdraft Charge each item paid (Created by Check, ACH Debit, Internet or Online Debit, Bank Fee, In Person Withdrawal, Phone Debit) | $32.00 per item/Daily maximum $96.00. Overdraft charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
+   "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0009",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "nsf",
+    "quote": "$32.00 per item/Daily maximum $96.00. Return Item charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
+    "priceKind": "flat",
+    "amountUsd": 32
+   },
+   "change": {
+    "quote": "Return Item Charge (Created by Check, ACH Debit, Internet or Online Debit, Bank Fee, In Person Withdrawal, Phone Debit) | $32.00 per item/Daily maximum $96.00. Return Item charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day)."
+   },
+   "add": null,
+   "evidence": "Return Item Charge (Created by Check, ACH Debit, Internet or Online Debit, Bank Fee, In Person Withdrawal, Phone Debit) | $32.00 per item/Daily maximum $96.00. Return Item charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
+   "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0010",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "continuous od",
+    "quote": "$5.00 per day/Maximum 20 consecutive business days/$100.00. Daily Overdraft fees will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Daily Overdraft Fee - Fee begins on 4th business day after initial overdraft | $5.00 per day/Maximum 20 consecutive business days/$100.00. Daily Overdraft fees will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day)."
+   },
+   "add": null,
+   "evidence": "Daily Overdraft Fee - Fee begins on 4th business day after initial overdraft | $5.00 per day/Maximum 20 consecutive business days/$100.00. Daily Overdraft fees will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
+   "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0011",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "od protection transfer",
+    "quote": "$5.00 per transfer",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Account Protection Transfer Fee | $5.00 per transfer"
+   },
+   "add": null,
+   "evidence": "Account Protection Transfer Fee | $5.00 per transfer",
+   "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
+   "decision": null,
+   "decidedBy": null
+  }
+ ]
+}
