@@ -9,6 +9,8 @@ SET lock_timeout = '5s';
 
 CREATE TABLE IF NOT EXISTS backup_institution_names_20261129 AS
   SELECT id, institution_name, NOW() AS backed_up_at FROM institution_sources WHERE false;
+ALTER TABLE public.backup_institution_names_20261129 ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.backup_institution_names_20261129 FROM PUBLIC, anon, authenticated;
 
 WITH fix(id, old_name, new_name) AS (VALUES
   (7048, 'Members Federal Credit Union', 'Members Credit Union'),
