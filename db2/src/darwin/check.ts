@@ -159,7 +159,7 @@ export interface StoredInput {
  * text, a spent run budget, or a throw each become a rejection with a note, never a lost fee. */
 export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdict[]; document: Record<string, unknown> }> {
   const { docId, fees, text } = input;
-  const base = { textId: docId, institutionId: text?.institutionId ?? fees[0]?.record.institutionId, fees: fees.length };
+  const base = { textId: docId, institutionId: text?.institutionId ?? fees[0]?.record?.institutionId, fees: fees.length };
   if (!text) return { verdicts: unchecked(fees, 'no_stored_text', `no stored text for document ${docId}`), document: { ...base, note: 'no stored text' } };
   if (input.budgetSpent) return { verdicts: unchecked(fees, 'not_checked', 'the run budget is spent'), document: { ...base, note: 'run budget spent' } };
   try {
