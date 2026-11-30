@@ -32,16 +32,16 @@ none is invented. The 23 families group those names:
 | `card_replacement` | card replacement, rush card | 103 | 101 | 56 |
 | `foreign_transaction` | card foreign txn | 37 | 0 | 27 |
 | `deposited_item_return` | deposited item return | 69 | 67 | 54 |
-| `research_copy` | account research, document reproduction, check image, account verification | 320 | 319 | 61 |
+| `research_copy` | account research, document reproduction, check image, account verification, returned mail | 322 | 321 | 61 |
 | `safe_deposit_box` | safe deposit box | 182 | 171 | 30 |
 | `check_cashing` | check cashing | 53 | 40 | 34 |
 | `legal_process` | garnishment levy, legal process | 75 | 74 | 51 |
 | `notary` | notary fee | 40 | 40 | 31 |
 | `bill_pay` | bill pay | 50 | 48 | 28 |
 | `coin_counting` | coin counting | 24 | 4 | 15 |
-| **all families** | | **2,023** | **1,889** | 62 |
+| **all families** | | **2,025** | **1,891** | 62 |
 
-So 1,889 of the key's 2,147 priced lines (88%) are in a family. Recall on the whole key cannot
+So 1,891 of the key's 2,147 priced lines (88%) are in a family. Recall on the whole key cannot
 pass 88% while the rest stay out.
 
 Milestone 2's three families are now five ids: `overdraft`, `nsf`, `od_transfer` (was part of
@@ -58,7 +58,7 @@ same six key names as before. The three-family key is unchanged, byte for byte.
 - **Small or mixed groups** kept out for now so the list stays small: unmapped (29, mostly night
   depository bags), ach origination (17, business), ira termination, distribution and
   administration (18), ach return (11), mobile deposit (8), courier delivery (9), night deposit
-  (5), zelle fee (4), card dispute (2), returned mail (2), excess withdrawal (1). Adding one is a
+  (5), zelle fee (4), card dispute (2), excess withdrawal (1). Adding one is a
   change to `families.ts`, `KEY_NAMES_BY_FAMILY` and the tests, with its key count here.
 
 ## Known scoring gaps (not changed here: #3041 is James's call)
@@ -71,6 +71,16 @@ same six key names as before. The three-family key is unchanged, byte for byte.
 ## Line picking
 Knox's first message holds the lines of each page that hold a family word (`FAMILY_WORDS`), with
 two lines either side, up to 60,000 characters; Knox can search for more. On the 62 practice
-texts this shows about 9,000 characters a document (of about 15,000); the lines holding an old
+texts this shows about 8,900 characters a document (of about 15,000); the lines holding an old
 three-family word, without their context lines, came to about 2,700. Two documents reach the
 60,000 limit.
+
+The words are fee context, not single broad words: "card" only near replace, rush, expedite,
+lost or stolen; "stop" only as a stop payment or a stop on a check, item or ACH; "close" only
+near a time or "early"; "statement" only as a paper, mailed, online or extra statement or a
+statement fee or copy; "protection" only as overdraft protection. Measured on the 62 practice
+texts against the key lines whose quote is in the text (1,496 lines, before returned mail joined
+research_copy): the first broad words put 1,462 of them in the excerpt at about 9,050 characters
+a document; the fee-context words put 1,471 in it at about 8,900. With returned mail, 1,472 of
+1,497. The 25 still outside are mostly safe deposit box sizes, ATM and monthly fee rows far from
+any family word, or past the 60,000 limit; Knox can search for them.

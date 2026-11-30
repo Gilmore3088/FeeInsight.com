@@ -242,14 +242,16 @@ Darwin checks, 23 families taken from the practice key's own categories (`docs/f
 overdraft, nsf, od_transfer, monthly_maintenance, minimum_balance, dormant, early_closure,
 paper_statement, stop_payment, atm, wire, official_check, counter_check, card_replacement,
 foreign_transaction, deposited_item_return, research_copy, safe_deposit_box, check_cashing,
-legal_process, notary, bill_pay, coin_counting. They hold 1,889 of the key's 2,147 priced lines
+legal_process, notary, bill_pay, coin_counting. They hold 1,891 of the key's 2,147 priced lines
 (88%); the rest are loans, daily caps, card purchases and small groups, listed in the doc.
 
 - One list, `src/fees/families.ts`: each family's meaning, shared by Knox's prompt (prompt 6)
   and Darwin's type meanings (prompt 4), like the shared quote check.
 - Knox: a definition per family in the prompt; the quote check, product, tier and audience and
-  percent fees as rates are unchanged. Its line picker has words for every family
-  (`FAMILY_WORDS`). A fee handed in under a family not on the list is sent back, no longer filed
+  percent fees as rates are unchanged. Its line picker has fee-context words for every family
+  (`FAMILY_WORDS`; on the practice texts 1,472 of 1,497 key lines found in the text land in the
+  first message, `docs/families.md`). A fee printed as "varies" or "at cost" is handed in as
+  priceKind `varies`, no longer left out (Deming does not score those for recall). A fee handed in under a family not on the list is sent back, no longer filed
   as overdraft. The call budget stays 5 calls a document. The reply size goes from 6,000 to
   16,000 tokens, because every submit is the whole list and a document holds up to about 70 key
   lines (about 100 tokens each); fields that are null may now be left out of a fee.
@@ -268,11 +270,11 @@ precision on today's scorer.
 
 Practice key files (outside the repo, `~/Code/active/feeinsight-db2-runs/`): `practice-key.json`
 (the whole key, 2,305 lines, copied from an earlier worktree's `out/`), `practice-key-families.json`
-(all families, 2,023 lines), `practice-key-knox.json` (three families, 349 lines, unchanged).
+(all families, 2,025 lines), `practice-key-knox.json` (three families, 349 lines, unchanged).
 
 Expected cost of one whole-key Atlas run (estimate, not measured): about $12 (range $8 to $18).
 From the ledger, a Knox call has cost $0.0144 on average (3,600 tokens in, 720 out, at $2 and $10
-per million) and a Darwin call $0.0133. With every family the first message is about 9,000
+per million) and a Darwin call $0.0133. With every family the first message is about 8,900
 characters a document instead of the three-family excerpt, the prompt about 2,000 tokens, and a
 submit about 3,000 tokens out: about $0.045 a Knox call, about 3 calls for each of 65 documents
 ($9), plus about 150 Darwin calls for about 2,000 fees ($2 to $3). A three-family run cost $3.33.

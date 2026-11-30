@@ -29,7 +29,7 @@ export const FAMILY_DEFS = [
   { id: 'official_check', accountFee: false, meaning: "a fee for a cashier's check, official check, teller check, bank check or money order" },
   { id: 'counter_check', accountFee: false, meaning: 'a fee for counter checks, temporary or starter checks, or printed checks and check orders' },
   { id: 'card_replacement', accountFee: false, meaning: 'a fee to replace a lost or stolen debit or ATM card or its PIN, or to rush, expedite or issue a card at once' },
-  { id: 'foreign_transaction', accountFee: false, meaning: 'a fee on a debit or ATM card transaction made in a foreign currency or outside the country (foreign transaction, currency conversion or cross-border fee), usually a percent' },
+  { id: 'foreign_transaction', accountFee: false, meaning: 'a fee on a debit or ATM card transaction made in a foreign currency or outside the country (foreign transaction, currency conversion or cross-border fee), usually a percent. Not an ATM withdrawal abroad (that is atm)' },
   { id: 'deposited_item_return', accountFee: false, meaning: 'a fee when a check or item the customer deposited or cashed is returned unpaid (deposited item return, returned deposit item, chargeback)' },
   { id: 'research_copy', accountFee: false, meaning: 'a fee for account research or reconciliation, copies of statements, checks, check images or documents, printouts, faxes, an account verification or audit confirmation letter, and returned mail or a bad address' },
   { id: 'safe_deposit_box', accountFee: false, meaning: 'the rent of a safe deposit box by size, and its key, drilling, late payment and other box fees' },

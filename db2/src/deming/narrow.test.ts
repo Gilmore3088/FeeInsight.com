@@ -34,6 +34,7 @@ test('should_map_every_family_to_key_names_with_no_name_in_two_families', () => 
   for (const f of FAMILIES) assert.ok(KEY_NAMES_BY_FAMILY[f].length > 0, f);
   for (const n of ['od daily cap', 'nsf daily cap', 'other lending fee', 'late payment', 'gift card purchase']) assert.equal(familyOfKeyName(n), null, n);
   assert.equal(familyOfKeyName('Safe Deposit Box'), 'safe_deposit_box');
+  assert.equal(familyOfKeyName('returned mail'), 'research_copy', 'printed fee text the key records');
 });
 
 test('should_keep_the_three_family_key_the_same_as_milestone_2', () => {

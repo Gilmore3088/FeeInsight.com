@@ -35,7 +35,8 @@ const SAMPLES: Record<Family, { line: string; feeName: string; priceKind: string
   bill_pay: { line: 'Bill Pay Service $4.95 per month', feeName: 'Bill Pay Service', priceKind: 'flat', amountUsd: 4.95 },
   coin_counting: { line: 'Coin Counting 5% of the total', feeName: 'Coin Counting', priceKind: 'rate', ratePct: 5 },
 };
-const FILLER = ['Welcome to our branches', 'Lobby hours are posted', 'Thank you for banking with us', 'Equal Housing Lender'];
+const FILLER = ['Welcome to our branches', 'Lobby hours are posted', 'Thank you for banking with us', 'Equal Housing Lender',
+  'We are closed on holidays', 'Your card is accepted worldwide', 'Bus stop nearby', 'Identity protection tips', 'Statements are read with care'];
 
 test('should_define_every_family_in_knoxs_prompt', () => {
   assert.equal(FAMILIES.length, 23);
@@ -44,6 +45,21 @@ test('should_define_every_family_in_knoxs_prompt', () => {
     assert.ok(d.meaning.length > 20, `${d.id} has a real definition`);
   }
   assert.deepEqual(Object.keys(SAMPLES).sort(), [...FAMILIES].sort(), 'every family has a sample line here');
+  assert.match(SYSTEM_PROMPT, /foreign_transaction: [^\n]*Not an ATM withdrawal abroad \(that is atm\)/);
+  assert.match(SYSTEM_PROMPT, /"varies" or "at cost" with no figure is priceKind "varies"/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /at cost" with no figure is left out/);
+});
+
+test('should_pick_fee_lines_the_broad_words_used_to_catch_by_their_fee_context', () => {
+  const lines: [string, Family][] = [
+    ['Visa CHECKCARD Replacement | $20.00', 'card_replacement'], ['Rush Card Delivery $60.00', 'card_replacement'],
+    ['Stop Payment Request $30.00', 'stop_payment'], ['ACH Stop $25.00 per item', 'stop_payment'],
+    ['Account Closed within 90 Days of Opening $25.00', 'early_closure'], ['Cancel Membership < 180 days | $20.00', 'early_closure'],
+    ['Mailed Statement Fee $2.00', 'paper_statement'], ['Online bank statements $0', 'paper_statement'],
+    ['Overdraft Protection Transfer $10.00', 'od_transfer'], ['$10.01 - $20.00:  $10.00 fee', 'overdraft'],
+    ['Incorrect Address | $5.00/Month', 'research_copy'], ['Returned mail $5.00', 'research_copy'],
+  ];
+  for (const [l, f] of lines) assert.ok(familiesIn(l).includes(f), `${f}: "${l}"`);
 });
 
 test('should_have_line_picking_words_for_every_family_that_find_its_sample_line', () => {

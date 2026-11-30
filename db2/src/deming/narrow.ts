@@ -25,7 +25,7 @@ export const KEY_NAMES_BY_FAMILY: Record<Family, readonly string[]> = {
   card_replacement: ['card replacement', 'rush card'],
   foreign_transaction: ['card foreign txn'],
   deposited_item_return: ['deposited item return'],
-  research_copy: ['account research', 'document reproduction', 'check image', 'account verification'],
+  research_copy: ['account research', 'document reproduction', 'check image', 'account verification', 'returned mail'],
   safe_deposit_box: ['safe deposit box'],
   check_cashing: ['check cashing'],
   legal_process: ['garnishment levy', 'legal process'],

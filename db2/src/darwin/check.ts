@@ -8,9 +8,9 @@ import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
 import { twinsOf } from '../fees/twins.ts';
-import { ACCOUNT_FEE_FAMILIES, type Family } from '../fees/families.ts';
+import { ACCOUNT_FEE_FAMILIES, isFamily, type Family } from '../fees/families.ts';
 import type { FeeLine } from '../deming/score.ts';
-import { FAMILY_MEANING, KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
+import { KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
 
 export const MAX_TURNS = 3;        // model calls per group of fees
@@ -88,7 +88,7 @@ export function misfit(v: ModelVerdict, fee: FeeToCheck): string | null {
  * line is a real fee that fits that type (disputed_type) or a fee outside every type. */
 export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
   const f = v.correction?.family;
-  return v.reason === 'wrong_fee_type' && f != null && f in FAMILY_MEANING && f !== fee.family;
+  return v.reason === 'wrong_fee_type' && isFamily(f) && f !== fee.family;
 }
 
 const CARD = /\bcards?\b/i;

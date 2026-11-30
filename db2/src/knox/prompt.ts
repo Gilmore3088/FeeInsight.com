@@ -16,7 +16,7 @@ ${familyLines()}
 
 Rules:
 1. Only what the text prints. Never guess, round or fill in a price. If no price is printed, leave
-   the fee out.
+   the fee out, unless the text says the price varies or is at cost (rule 5).
 2. "quote" is copied character for character from the text: one contiguous run of words, usually
    the one line or table row that holds the fee's name and its price, from the start of the name
    to the price. When the name wraps onto the next line, the quote runs across the line break, so
@@ -35,7 +35,7 @@ Rules:
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
    A fee printed as free, none, waived or $0 is priceKind "free". Two prices in one cell split by
    a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range: one row per price,
-   with the same quote. "Varies" or "at cost" with no figure is left out.
+   with the same quote. A fee printed as "varies" or "at cost" with no figure is priceKind "varies".
 6. In a list or table of accounts with their monthly fee (or a "no monthly fee" / "free" entry),
    each account's entry is one monthly_maintenance row: "product" is the account, "feeName" is the
    fee as the heading or column names it, and "quote" is that account's own line or row. When a
