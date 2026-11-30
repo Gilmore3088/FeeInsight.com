@@ -2,8 +2,8 @@
 // reprints). An account has one monthly maintenance fee at one price: when one institution's kept
 // fees hold two monthly_maintenance rows that record the same account at the same price, it is
 // one fee printed twice (on the account's own page and again in the fee table), not two fees.
-// Only a recorded account joins rows; rows with no product are never joined. Two rows that each
-// name a different audience are never joined. Other families are left alone: one account can
+// Only a recorded account joins rows; rows with no product are never joined. A group never holds
+// two rows that name different audiences. Other families are left alone: one account can
 // carry two different overdraft or NSF fees at the same price.
 
 import type { FeeRecord } from './record.ts';
@@ -35,16 +35,17 @@ export function twinsOf<T>(items: T[], view: (t: T) => { family?: string; record
     const a = view(items[i])?.record.sourceDocumentId ?? 0, b = view(items[j])?.record.sourceDocumentId ?? 0;
     return a - b || i - j;
   });
-  const kept = new Map<string, number[]>();
+  // Each key holds groups of rows; a row joins a group only when it clashes with no member's
+  // named audience, else it starts a group of its own. The first row of a group is kept.
+  const groups = new Map<string, number[][]>();
   const out: (number | null)[] = items.map(() => null);
   for (const i of order) {
     const v = view(items[i]);
     const key = v && accountFeeKey(v.family, v.record);
     if (!v || key == null) continue;
-    const group = kept.get(key) ?? [];
-    const of = group.find((k) => sameAudience(view(items[k])!.record, v.record));
-    if (of === undefined) kept.set(key, [...group, i]);
-    else out[i] = of;
+    const list = groups.get(key) ?? [];
+    const group = list.find((g) => g.every((k) => sameAudience(view(items[k])!.record, v.record)));
+    if (group) { group.push(i); out[i] = group[0]; } else groups.set(key, [...list, [i]]);
   }
   return out;
 }

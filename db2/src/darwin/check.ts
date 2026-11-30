@@ -91,18 +91,18 @@ export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
 }
 
 const CARD = /\bcards?\b/i;
-const CARD_KIND = /\b(prepaid|gift|payroll|reloadable|travel)\b/i;
+const CARD_ONLY = /\b(prepaid|gift)\b/i;
 const DEPOSIT_ACCOUNT = /\b(checking|savings|share|shares|money market|account|club)\b/i;
 
 /** The card a monthly_maintenance fee's recorded product names, or null. A card is not a deposit
  * account, so its monthly fee is not monthly maintenance. Only the recorded product counts (never
- * a product the model suggested), and only a product that is plainly a card: a card word with a
- * kind of card (prepaid, gift, payroll, reloadable, travel), or "card" with no deposit-account
- * word. "Debit Card Rewards Checking" is a checking account and is left alone. */
+ * a product the model suggested). Any deposit-account word (checking, savings, share, money market,
+ * account, club) vetoes the rule unless the product also says prepaid or gift: "Travel Rewards
+ * Card Checking" and "Payroll Card Account" stay, "Prepaid Card Account" and "Gift Card" do not. */
 export function cardProduct(fee: FeeToCheck): string | null {
   const product = fee.record.product;
   if (fee.family !== 'monthly_maintenance' || !product || !CARD.test(product)) return null;
-  return CARD_KIND.test(product) || !DEPOSIT_ACCOUNT.test(product) ? product : null;
+  return CARD_ONLY.test(product) || !DEPOSIT_ACCOUNT.test(product) ? product : null;
 }
 
 /** The rule that a field left empty is never a rejection, in plain code. A rejection stands only

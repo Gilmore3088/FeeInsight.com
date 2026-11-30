@@ -298,12 +298,12 @@ const cardFee = (product: string | null): FeeToCheck => ({ family: 'monthly_main
 
 test('should_reject_a_monthly_fee_whose_recorded_product_is_plainly_a_card', () => {
   const kept = { id: 1, verdict: 'kept' as const, reason: 'confirmed' as const, note: '', correction: null };
-  for (const p of ['Gift Card', 'Prepaid Cards', 'Reloadable Card Account', 'Flash Card']) {
+  for (const p of ['Gift Card', 'Prepaid Cards', 'Prepaid Card Account', 'Gift Card Account', 'Flash Card', 'Reloadable Travel Card']) {
     const v = settle(kept, cardFee(p));
     assert.deepEqual([v.verdict, v.reason], ['rejected', 'wrong_fee_type'], p);
     assert.match(v.note, /a monthly fee on a card/);
   }
-  for (const p of ['Debit Card Rewards Checking', 'Checking with Debit Card', 'Regular Checking', 'Cardinal Checking', 'Card Club Savings']) {
+  for (const p of ['Debit Card Rewards Checking', 'Checking with Debit Card', 'Travel Rewards Card Checking', 'Payroll Card Account', 'Regular Checking', 'Cardinal Checking', 'Card Club Savings']) {
     assert.equal(settle(kept, cardFee(p)).verdict, 'kept', p);
   }
   assert.equal(cardProduct({ ...nsf, record: rec({ product: 'Gift Card' }) }), null, 'only monthly maintenance');

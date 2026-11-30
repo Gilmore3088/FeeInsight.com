@@ -400,5 +400,8 @@ test('should_keep_the_first_twin_in_document_order_whatever_order_rows_arrive_in
   assert.deepEqual(twinsOf(rows, (r) => r), [1, null, 1], 'document 3 is kept');
   assert.deepEqual(twinsOf([rows[2], rows[0], rows[1]], (r) => r), [2, 2, null], 'the same row is kept in another order');
   assert.deepEqual(twinsOf([m(3, 'consumer'), m(4, 'business')], (r) => r), [null, null], 'a consumer and a business account fee are two fees');
+  assert.deepEqual(twinsOf([m(3, 'unknown'), m(4, 'consumer'), m(5, 'business')], (r) => r), [null, 0, null],
+    'unknown joins consumer; business clashes with the consumer row in that group, so it starts its own');
+  assert.deepEqual(twinsOf([m(3, 'unknown'), m(4, 'consumer'), m(5, 'business'), m(6, 'business')], (r) => r), [null, 0, null, 2]);
   assert.deepEqual(twinsOf([m(3), null, m(4)], (r) => r), [null, null, 0], 'a row with no view is skipped');
 });

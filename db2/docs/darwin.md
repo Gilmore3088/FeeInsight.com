@@ -86,13 +86,14 @@ disputed type.
 Two rules in plain code, applied to every verdict whatever the model said:
 - **A card is not a deposit account.** A monthly_maintenance fee whose *recorded* product is plainly
   a card is rejected as `wrong_fee_type` (`cardProduct` and `settle` in `check.ts`). Plainly a card
-  means a card word with a kind of card (prepaid, gift, payroll, reloadable, travel), or "card"
-  with no deposit-account word (checking, savings, share, money market, account, club): "Debit
-  Card Rewards Checking" stays. A product the model only suggested never triggers it. The prompt
+  means the product says "card" and either says prepaid or gift, or holds no deposit-account word
+  (checking, savings, share, money market, account, club). So "Gift Card" and "Prepaid Card
+  Account" are rejected; "Debit Card Rewards Checking", "Travel Rewards Card Checking" and
+  "Payroll Card Account" stay (a payroll card named as an account is left to the model). A product the model only suggested never triggers it. The prompt
   says the same, so the model can reject such a fee itself.
 - **One account, one monthly fee at one price.** After every document is checked, a kept
   monthly_maintenance fee that records the same account at the same price as another kept fee of
-  the institution, and does not name a different audience, is rejected as `twin`, with a note
+  the institution, and names no audience that clashes with a row already in its group, is rejected as `twin`, with a note
   naming the one kept (`markTwins` in `check.ts`, the rule in `src/fees/twins.ts`). Only a
   recorded product joins rows, never a suggested one. The kept row is the first in document
   order, so the result does not depend on which document finished first. Other types are left
