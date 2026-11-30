@@ -15,12 +15,12 @@ code in `db2/src/<name>/`, one job each (plain-code checks such as the quote che
 
 | Agent | Job | State |
 |---|---|---|
-| Atlas | Runs the weekly cycle under the spend cap; writes an issue draft when a gate or stage fails | built (`src/atlas`), plain code; Magellan and casebook slots wired once they merge |
+| Atlas | Runs the weekly cycle under the spend cap; writes an issue draft when a gate or stage fails | built (`src/atlas`), plain code; casebook wired; Magellan slot wired once it merges |
 | Magellan | Finds each institution's fee schedule, fetches it, stores it with a fetch date, re-fetches past 90 days | to build |
 | Rosetta | Turns every stored document into one standard text | built (`src/rosetta`) |
 | Knox | Reads fees with exact quote, product, tier and audience | built (`src/knox`) |
 | Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | built (`src/darwin`), not yet scored |
-| Deming | Owns the score and the casebook: every confirmed mistake becomes a permanent test | scorer built (`src/deming`); casebook to build |
+| Deming | Owns the score and the casebook: every confirmed mistake becomes a permanent test | scorer and casebook built (`src/deming`, `casebook/`) |
 | Hamilton | Publishes fees that pass every gate | milestone 5, needs James |
 | Hoovie | Loads public regulator and survey data | to build; timing not yet set |
 
@@ -140,18 +140,35 @@ Run (after a Knox run, which now also writes `<out>.records.json`):
 same key: Darwin earns its place only if precision rises beyond run-to-run noise without recall
 falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
 
+## Deming's casebook (2026-11-30, branch db2/deming-casebook)
+Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.
+A case holds its text (an excerpt, until DB2's stored texts are reachable), what the pipeline must
+or must not keep from that text, the agent that caused it, the cause, and who confirmed it and
+when. `casebook/INDEX.json` lists every id ever given, so no case is lost or renumbered. Cases are
+matched to a run by text id. `npm run casebook` checks the files (CI runs it); with `-- --fees <knox records.json> --report <report.json>` it checks a Knox run, and with
+`-- --verdicts <darwin verdicts.json>` a Darwin run; it exits 1 if any case fails. Plain code, no
+model (`docs/casebook.md`). A fee Darwin never checked fails its cases rather than passing.
+Seed cases, from the practice-key review above: C0001 (a "$0/$25" cell read as a range) and C0002
+(a dormant fee filed as monthly maintenance), both on repo fixture text. Paper statement, service
+or equipment fees and tail-only quotes are written down in the doc but wait for the practice
+document's text. Not yet run on a real Knox run of the casebook texts (that costs model calls).
+
 ## Atlas: the run orchestrator (2026-11-30, branch db2/atlas)
 Built in `src/atlas/` (plain code, no model call of its own; rules in `docs/atlas.md`), not yet
-run on a real model. One command runs Rosetta, Knox, Darwin and Deming's score on the practice key,
-through one capped wrapper and one ledger file, with a cycle budget that is a lower pause point on
-that wrapper. At the cap or pause it stops cleanly and records the stage it stopped in. It writes
-`out/atlas/runs/<run id>.json` (every stage, input, output, count, spend per stage, both scores and
-every failure), compares the final score with the gates (precision 97, recall 85, coverage 90) and
-with the last scored run on the same key (flags a drop of more than 1 point), and writes issue
-drafts to `out/atlas/issues/` when a stage fails or stops, a gate is not passed or the score drops.
-It never calls GitHub or any network; filing drafts is a later step. It refuses any key but a
-practice (`dev`) key. Magellan (PR #3046) and Deming's casebook (PR #3045) have typed slots
-(`FetchStage`, `CasebookStage` in `src/atlas/record.ts`) that a follow-up wires once they merge.
+run on a real model. One command runs Rosetta, Knox, Darwin, Deming's score on the practice key and
+Deming's casebook, through one capped wrapper and one ledger file, with a cycle budget that is a
+lower pause point on that wrapper. The casebook's own texts are read in the same cycle, so every
+case is tested every run. At the cap or pause it stops cleanly and records the stage it stopped in.
+It writes `out/atlas/runs/<run id>.json` (every stage, input, output, count, spend per stage, both
+scores and every failure), compares the final score with the gates (precision 97, recall 85,
+coverage 90; `gatesPassed`) and with the last complete run on the same key (a drop of more than 1
+point sets `barPassed` false), and writes issue drafts to `out/atlas/issues/` when a stage fails or
+stops, a gate is not passed, a case fails or the score drops. It never calls GitHub or any network;
+filing drafts is a later step. It refuses any key but a practice (`dev`) key. The command exits 1 on
+a stop, a failed stage or a failed gate; a drop alone does not fail it yet, because two runs of one
+version differ by about 2 points: James decides when a drop becomes a hard fail.
+Magellan (PR #3046) has a typed slot (`FetchStage` in `src/atlas/record.ts`), wired in a follow-up
+once it merges.
 
 Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger out/ledger.jsonl
 --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
