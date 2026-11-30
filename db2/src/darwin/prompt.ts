@@ -6,10 +6,11 @@
 export const DARWIN_PROMPT_VERSION = 'darwin-prompt-1';
 
 /** Every verdict carries exactly one of these. Plain code sets the first group; the model may
- * only use the second; `not_checked` is set when no verdict came back in the budget. */
-export const PLAIN_REASONS = ['quote_not_in_text', 'amount_not_in_quote', 'name_not_in_quote', 'bad_record'] as const;
+ * only use the second; `no_stored_text` and `not_checked` are set when the model could not be asked
+ * or gave no verdict in the budget. */
+export const PLAIN_REASONS = ['quote_not_in_text', 'amount_not_in_quote', 'quote_too_short', 'name_not_in_quote', 'bad_record'] as const;
 export const MODEL_REASONS = ['confirmed', 'wrong_fee_type', 'wrong_price', 'wrong_product', 'wrong_audience', 'not_a_fee'] as const;
-export const REASONS = [...PLAIN_REASONS, ...MODEL_REASONS, 'not_checked'] as const;
+export const REASONS = [...PLAIN_REASONS, ...MODEL_REASONS, 'no_stored_text', 'not_checked'] as const;
 export type Reason = (typeof REASONS)[number];
 export type ModelReason = (typeof MODEL_REASONS)[number];
 

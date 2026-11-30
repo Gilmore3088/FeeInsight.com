@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createModelClient, InMemoryLedger, type Transport, type TransportRequest } from '../model/wrapper.ts';
+import { createModelClient, InMemoryLedger, type LedgerEntry, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import type { FeeRecord } from '../fees/record.ts';
-import { checkDocument, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck } from './check.ts';
+import { checkDocument, checkStored, GROUP_SIZE, keptFeeLines, MAX_TURNS, parseReply, readVerdict, reasonCounts, unchecked, view, type FeeToCheck } from './check.ts';
+import type { ReadResult } from '../knox/read.ts';
+import { institutionFeeLines, institutionRecords } from '../knox/read.ts';
+import { toFeeLine } from '../fees/record.ts';
 import { checkCorrection, context, locate, plainCheck, reasonOf, search } from './tools.ts';
 import { REASONS, SYSTEM_PROMPT } from './prompt.ts';
 
@@ -118,7 +121,46 @@ test('should_turn_a_failed_model_call_into_not_checked_verdicts', async () => {
   const c = createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger: new InMemoryLedger(), now: () => T0, sleep: async () => {} });
   const r = await checkDocument(input(c, [nsf]));
   assert.equal(r.verdicts[0].reason, 'not_checked');
-  assert.match(r.notes[0], /ModelCallError/);
+  assert.match(r.notes[0], /ModelCallError: model call failed/);
+});
+
+test('should_reject_as_not_checked_when_the_spend_cap_or_pause_refuses_the_call', async () => {
+  const spent = (cost: number) => { const l = new InMemoryLedger(); l.record({ time: T0, agent: 'knox', runId: 'k', model: 'm', inputTokens: 0, outputTokens: 0, costUsd: cost, outcome: 'ok', note: '' } as LedgerEntry); return l; };
+  const transport: Transport = async () => ({ text: verdicts([kept(1)]), usage: { inputTokens: 1, outputTokens: 1 } });
+  const paused = createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger: spent(200), now: () => T0 });
+  const p = await checkDocument(input(paused, [nsf]));
+  assert.equal(p.verdicts[0].reason, 'not_checked');
+  assert.match(p.notes[0], /SpendPausedError: paused/);
+  const capped = createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 0.01, pauseAtUsd: 0.01, ledger: new InMemoryLedger(), now: () => T0 });
+  const c = await checkDocument(input(capped, [nsf]));
+  assert.equal(c.verdicts[0].reason, 'not_checked');
+  assert.match(c.notes[0], /SpendCapError: refused/);
+});
+
+test('should_give_a_verdict_to_every_fee_of_a_run_document_with_no_text_a_spent_budget_or_a_throw', async () => {
+  const { c, requests } = client([verdicts([kept(1)])]);
+  const base = { client: c, model: 'm', runId: 'darwin-r', docId: 7, fees: [nsf, od] };
+  const none = await checkStored({ ...base, text: undefined, budgetSpent: false });
+  assert.deepEqual(none.verdicts.map((v) => v.reason), ['no_stored_text', 'no_stored_text']);
+  assert.equal(none.document.note, 'no stored text');
+  const broke = await checkStored({ ...base, text: { institutionId: 100, text: 'x', pageStarts: null }, budgetSpent: true });
+  assert.deepEqual(broke.verdicts.map((v) => v.reason), ['not_checked', 'not_checked']);
+  assert.equal(broke.document.note, 'run budget spent');
+  assert.equal(requests.length, 0);
+  const thrown = await checkStored({ ...base, fees: [nsf, { family: 'nsf', record: null as unknown as FeeRecord }], text: { institutionId: 100, text: 'x', pageStarts: null }, budgetSpent: false });
+  assert.equal(thrown.verdicts.length, 2);
+  assert.ok(thrown.verdicts.every((v) => v.reason === 'not_checked'));
+  assert.match(String(thrown.document.note), /^not checked: TypeError/);
+  const ok = await checkStored({ ...base, fees: [nsf], text: { institutionId: 100, text: `${PAGE1}\n${PAGE2}`, pageStarts: [0, PAGE1.length + 1] }, budgetSpent: false });
+  assert.equal(ok.verdicts[0].verdict, 'kept');
+  assert.equal(ok.document.kept, 1);
+});
+
+test('should_write_knox_records_that_line_up_with_its_fee_lines', () => {
+  const r: ReadResult = { fees: [nsf.record, od.record, nsf.record], families: ['nsf', 'overdraft', 'nsf'], dropped: [], turns: 1, costUsd: 0, note: '' };
+  const records = institutionRecords([r, r]);
+  assert.deepEqual(records.map((x) => x.family), ['nsf', 'overdraft']);
+  assert.deepEqual(records.map(({ record }) => toFeeLine(record)), institutionFeeLines([r, r]));
 });
 
 test('should_check_many_fees_in_groups_and_keep_their_order', async () => {
@@ -157,6 +199,7 @@ test('should_read_replies_and_verdicts_strictly', () => {
   assert.match(readVerdict({ id: 1, verdict: 'maybe', reason: 'confirmed' }, source) as string, /must be "kept" or "rejected"/);
   assert.match(readVerdict({ verdict: 'kept' }, source) as string, /no id/);
   assert.equal(reasonOf(['the quote sits on a page marked for image reading; its text is not trusted']), 'quote_not_in_text');
+  assert.equal(reasonOf(['the quote for a fee that varies must be at least two words']), 'quote_too_short');
 });
 
 test('should_give_every_unreadable_fee_a_verdict_and_use_only_listed_reasons', () => {

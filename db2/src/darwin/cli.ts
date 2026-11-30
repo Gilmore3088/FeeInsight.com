@@ -12,8 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
-import { storedTextSource } from '../rosetta/stored-text.ts';
-import { checkDocument, keptFeeLines, reasonCounts, unchecked, type FeeToCheck, type Verdict } from './check.ts';
+import { checkStored, keptFeeLines, reasonCounts, type FeeToCheck, type StoredText, type Verdict } from './check.ts';
 import { DARWIN_PROMPT_VERSION } from './prompt.ts';
 
 // The same cap and pause James approved on 2026-11-29 for the wrapper (docs/model-wrapper.md).
@@ -21,8 +20,6 @@ import { DARWIN_PROMPT_VERSION } from './prompt.ts';
 const CAP_USD = 400;
 const PAUSE_AT_USD = 200;
 const PARALLEL = 4;
-
-interface StoredText { institutionId: number; text: string; pageStarts: number[] | null }
 
 const { values } = parseArgs({ options: {
   fees: { type: 'string' }, texts: { type: 'string' }, out: { type: 'string' }, ledger: { type: 'string' }, model: { type: 'string' },
@@ -51,23 +48,15 @@ for (const f of fees) byDocument.set(f.record.sourceDocumentId, [...(byDocument.
 const verdicts: Verdict[] = [];
 const documents: object[] = [];
 
+// The run budget is checked against the whole ledger (Knox's spending included) when a document
+// starts, so documents already running can take it a little past; the wrapper's cap still holds.
 async function one([docId, docFees]: [number, FeeToCheck[]]) {
-  const t = texts[String(docId)];
-  if (!t) {
-    verdicts.push(...unchecked(docFees, 'quote_not_in_text', `no stored text for document ${docId}`));
-    documents.push({ textId: docId, fees: docFees.length, note: 'no stored text' });
-    return;
-  }
-  if (ledger.total() >= budget) {
-    verdicts.push(...unchecked(docFees, 'not_checked', `the run budget of $${budget} is spent`));
-    documents.push({ textId: docId, fees: docFees.length, note: 'run budget spent' });
-    return;
-  }
-  const r = await checkDocument({ client, model: values.model!, runId, source: storedTextSource(docId, t.text, t.pageStarts), fees: docFees });
+  const r = await checkStored({
+    client, model: values.model!, runId, docId, fees: docFees, text: texts[String(docId)], budgetSpent: ledger.total() >= budget,
+  });
   verdicts.push(...r.verdicts);
-  const kept = r.verdicts.filter((v) => v.verdict === 'kept').length;
-  documents.push({ textId: docId, institutionId: t.institutionId, fees: docFees.length, kept, turns: r.turns, costUsd: r.costUsd, notes: r.notes });
-  console.error(`text ${docId}: kept ${kept} of ${docFees.length}, ${r.turns} turns, $${r.costUsd.toFixed(4)}`);
+  documents.push(r.document);
+  console.error(`text ${docId}: kept ${r.verdicts.filter((v) => v.verdict === 'kept').length} of ${docFees.length}${r.document.note ? ` (${r.document.note})` : ''}`);
 }
 
 const queue = [...byDocument.entries()];

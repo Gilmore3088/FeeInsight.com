@@ -25,14 +25,18 @@ name, the quote, the page, the price, the unit, the conditions, the product and 
 3. **Budget.** Up to 20 fees are checked in one conversation, with at most 3 model calls each.
    Every call goes through the one model wrapper, with the same $400 cap and $200 pause as Knox
    and the same ledger file, so the two together stay under the cap. A run also has its own
-   budget (`--budget-usd`); fees left when it is spent are rejected as `not_checked`.
+   budget (`--budget-usd`); fees left when it is spent are rejected as `not_checked`. The run
+   budget is compared with the whole ledger total, Knox's spending included, and only when a
+   document starts, so documents already running can take a run a little past it. The $400 cap
+   in the wrapper still holds for every call.
 
 ## The reasons
 | Reason | Verdict | Set by | Means |
 |---|---|---|---|
 | `confirmed` | kept | model | Every check holds. |
-| `quote_not_in_text` | rejected | plain code | The quote is not in the stored text, the page's text is not trusted, or there is no stored text. |
+| `quote_not_in_text` | rejected | plain code | The quote is not in the stored text, or the page's text is not trusted. |
 | `amount_not_in_quote` | rejected | plain code | The price is not inside the quote. |
+| `quote_too_short` | rejected | plain code | A fee that varies is quoted with fewer than two words. |
 | `name_not_in_quote` | rejected | plain code | No word of the fee name is in the quote. |
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
 | `wrong_fee_type` | rejected | model | The line names a different fee, or a fee outside the recorded type. |
@@ -40,7 +44,8 @@ name, the quote, the page, the price, the unit, the conditions, the product and 
 | `wrong_product` | rejected | model | The fee belongs to another account or tier. |
 | `wrong_audience` | rejected | model | The audience is plainly wrong. |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
-| `not_checked` | rejected | plain code | No usable verdict came back within the budget, or a model call failed. |
+| `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
+| `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 
 A model verdict is used only when it is well formed: `kept` goes only with `confirmed`, a
 rejection needs one of the model's other reasons. A verdict for a fee Darwin was not given is

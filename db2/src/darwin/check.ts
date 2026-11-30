@@ -5,6 +5,7 @@
 
 import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
+import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
 import type { FeeLine } from '../deming/score.ts';
 import { MODEL_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
@@ -88,7 +89,7 @@ async function checkGroup(input: CheckInput, group: FeeToCheck[], out: CheckResu
       out.costUsd += res.costUsd;
       text = res.text;
     } catch (err) {
-      out.notes.push(`a model call failed and the rest of a group was not checked: ${(err as Error).name}`);
+      out.notes.push(`a model call failed and the rest of a group was not checked: ${(err as Error).name}: ${(err as Error).message}`);
       break;
     }
     messages.push({ role: 'assistant', content: text });
@@ -142,8 +143,33 @@ export async function checkDocument(input: CheckInput): Promise<CheckResult> {
 
 /** Fees that cannot be read by the model (no stored text, or the run budget is spent) still each
  * get a verdict, so none is dropped silently. */
-export function unchecked(fees: FeeToCheck[], reason: 'quote_not_in_text' | 'not_checked', note: string): Verdict[] {
+export function unchecked(fees: FeeToCheck[], reason: 'no_stored_text' | 'not_checked', note: string): Verdict[] {
   return fees.map((f) => ({ ...f, verdict: 'rejected', reason, note, correction: null }));
+}
+
+/** A stored text as a run reads it: the same file Knox read. */
+export interface StoredText { institutionId: number; text: string; pageStarts: number[] | null }
+
+export interface StoredInput {
+  client: ModelClient; model: string; runId: string;
+  docId: number; fees: FeeToCheck[]; text: StoredText | undefined; budgetSpent: boolean;
+}
+
+/** One document of a run. Whatever happens, every fee comes back with a verdict: no stored
+ * text, a spent run budget, or a throw each become a rejection with a note, never a lost fee. */
+export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdict[]; document: Record<string, unknown> }> {
+  const { docId, fees, text } = input;
+  const base = { textId: docId, institutionId: text?.institutionId ?? fees[0]?.record.institutionId, fees: fees.length };
+  if (!text) return { verdicts: unchecked(fees, 'no_stored_text', `no stored text for document ${docId}`), document: { ...base, note: 'no stored text' } };
+  if (input.budgetSpent) return { verdicts: unchecked(fees, 'not_checked', 'the run budget is spent'), document: { ...base, note: 'run budget spent' } };
+  try {
+    const r = await checkDocument({ client: input.client, model: input.model, runId: input.runId, source: storedTextSource(docId, text.text, text.pageStarts), fees });
+    const kept = r.verdicts.filter((v) => v.verdict === 'kept').length;
+    return { verdicts: r.verdicts, document: { ...base, kept, turns: r.turns, costUsd: r.costUsd, notes: r.notes } };
+  } catch (err) {
+    const note = `not checked: ${(err as Error).name}: ${(err as Error).message}`;
+    return { verdicts: unchecked(fees, 'not_checked', note), document: { ...base, note } };
+  }
 }
 
 /** The fees Darwin kept, as the scorer reads them. */

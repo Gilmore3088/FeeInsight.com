@@ -14,7 +14,7 @@ import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine } from '../fees/record.ts';
-import { dedupe, readDocument, type ReadResult } from './read.ts';
+import { institutionRecords, readDocument, type ReadResult } from './read.ts';
 import { KNOX_PROMPT_VERSION } from './prompt.ts';
 
 // James approved these on 2026-11-29. Raising either needs his yes (docs/model-wrapper.md).
@@ -66,8 +66,7 @@ async function one([id, t]: [string, StoredText]) {
 const queue = [...texts];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
-// Kept once per institution, as the scorer reads them (the same rule as institutionFeeLines).
-const records = [...results.values()].flatMap((rs) => dedupe(rs.flatMap((r) => r.fees.map((record, i) => ({ family: r.families[i], record })))));
+const records = [...results.values()].flatMap(institutionRecords);
 const fees = records.map(({ record }) => toFeeLine(record));
 writeFileSync(values.out, JSON.stringify(fees, null, 1));
 writeFileSync(`${values.out}.records.json`, JSON.stringify(records, null, 1));
