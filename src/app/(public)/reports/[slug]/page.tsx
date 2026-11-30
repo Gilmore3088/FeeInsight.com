@@ -17,7 +17,7 @@ import { loadPublicReport } from "./load-report";
 import { RESEARCH_IMPRINT, SITE_NAME, SITE_URL } from "@/lib/constants";
 import { TrackLink } from "@/components/track-link";
 import { PAGE_CRUMBS, PAGE_H1, PAGE_HEADER } from "@/components/public/page-header";
-import { DEMO_REQUEST_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 
 export const revalidate = 86400;
 
@@ -138,8 +138,8 @@ export default async function ReportPage({
             >
               {PRO_PLANS_NAV.label}
             </TrackLink>
-            <Link href={DEMO_REQUEST_NAV.href} className="text-[14px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
-              {DEMO_REQUEST_NAV.label}
+            <Link href={SAMPLE_ANALYSIS_NAV.href} className="text-[14px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
+              {SAMPLE_ANALYSIS_NAV.label}
             </Link>
           </div>
         </div>

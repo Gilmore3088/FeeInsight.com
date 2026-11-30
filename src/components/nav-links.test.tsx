@@ -26,7 +26,7 @@ describe("NavLinks Product menu", () => {
     expect(screen.getByRole("link", { name: "For consumers" })).not.toHaveAttribute("aria-current");
   });
 
-  it("opens three cards with their links, the plans button on Hamilton's", () => {
+  it("opens three cards with their links, the access request on Hamilton's", () => {
     render(<NavLinks />);
     fireEvent.click(screen.getByRole("button", { name: "Product" }));
     const menu = screen.getByRole("link", { name: /Bank Fee Index/ }).closest("[id]") as HTMLElement;
@@ -38,8 +38,8 @@ describe("NavLinks Product menu", () => {
     expect(m.getByRole("link", { name: /Market Benchmarks/ })).toHaveAttribute("href", "/research");
     expect(m.getByRole("link", { name: /Reports/ })).toHaveAttribute("href", "/reports");
     expect(m.getByRole("link", { name: /^Hamilton/ })).toHaveAttribute("href", "/for-institutions#hamilton");
-    expect(m.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/subscribe");
-    expect(m.getByRole("link", { name: "Ask for a demo" })).toHaveAttribute("href", "/for-institutions#demo");
+    expect(m.getByRole("link", { name: "Request access" })).toHaveAttribute("href", "/for-institutions#demo");
+    expect(m.getByRole("link", { name: "View a sample analysis" })).toHaveAttribute("href", "/reports/sample-competitive-fee-position");
     expect(menu.textContent).not.toMatch(/every fee/i);
     expect(menu.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });

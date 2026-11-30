@@ -9,17 +9,16 @@ describe("navItemsFor", () => {
     expect(labels).not.toContain("Monitor");
   });
 
-  it("keeps Pricing in the menu for signed-in free users, who are the people upgrading", () => {
-    expect(navItemsFor({ signedIn: true }).map((i) => i.label)).toContain("Pricing");
-    expect(navItemsFor(null).map((i) => i.label)).toContain("Pricing");
+  it("shows no Pricing item to anyone: no plans or prices on the site (James, 2026-11-30)", () => {
+    expect(navItemsFor({ signedIn: true }).map((i) => i.label)).not.toContain("Pricing");
+    expect(navItemsFor(null).map((i) => i.label)).not.toContain("Pricing");
   });
 
   it("gives signed-out visitors a direct For consumers entry alongside the business navigation", () => {
     const items = navItemsFor(null);
-    expect(items.map((i) => i.label)).toEqual(["Product", "Reports", "Resources", "For consumers", "Pricing"]);
+    expect(items.map((i) => i.label)).toEqual(["Product", "Reports", "Resources", "For consumers"]);
     expect(items.find((i) => i.label === "For consumers")?.href).toBe("/for-consumers");
     expect(items.find((i) => i.label === "Reports")?.href).toBe("/reports");
-    expect(items.find((i) => i.label === "Pricing")?.href).toBe("/subscribe");
     expect(items.map((i) => i.label)).not.toContain("Request your report");
     expect(items.map((i) => i.label)).not.toContain("Explore data");
     expect(items.map((i) => i.label)).not.toContain("For Institutions");
@@ -30,7 +29,7 @@ describe("navItemsFor", () => {
     expect(PRODUCT_NAV_GROUPS.map((g) => [g.title?.href, ...g.items.map((i) => i.href)])).toEqual([
       ["/fees", "/institutions", "/research/national-fee-index"],
       ["/research", "/research", "/reports"],
-      ["/for-institutions#hamilton", "/subscribe", "/for-institutions#demo"],
+      ["/for-institutions#hamilton", "/for-institutions#demo", "/reports/sample-competitive-fee-position"],
     ]);
     expect(PRODUCT_NAV_GROUPS.filter((g) => g.feature).map((g) => g.title?.label)).toEqual(["Hamilton"]);
   });
@@ -51,22 +50,23 @@ describe("navItemsFor", () => {
 
   it("keeps every page the header linked before reachable from it", () => {
     const hrefs = navItemsFor(null).flatMap((i) => [i.href, ...menuLinks(i).map((x) => x.href)]);
-    for (const href of ["/institutions", "/fees", "/research", "/guides", "/for-institutions#hamilton", "/subscribe", "/reports"]) {
+    for (const href of ["/institutions", "/fees", "/research", "/guides", "/for-institutions#hamilton", "/reports"]) {
       expect(hrefs).toContain(href);
     }
+    expect(hrefs).not.toContain("/subscribe");
     expect(RESOURCES_NAV.map((i) => i.label)).toEqual(["Consumer guides", "Methodology", "Data sources", "API", "Submit a fee source"]);
   });
 
-  it("points the navy CTA at the institution search and the Pro button at the plans", () => {
+  it("points the navy CTA at the institution search and the Hamilton button at the access request", () => {
     expect(PRIMARY_CTA_NAV).toEqual({ label: "See where your fees stand", href: "/institutions" });
-    expect(HEADER_CTA_NAV).toEqual({ label: "See plans", href: "/subscribe" });
-    expect(PRO_PLANS_NAV).toEqual({ label: "See Hamilton plans", href: "/subscribe" });
+    expect(HEADER_CTA_NAV).toEqual({ label: "Request access", href: "/for-institutions#demo" });
+    expect(PRO_PLANS_NAV).toEqual({ label: "Request access", href: "/for-institutions#demo" });
   });
 
   it("gives the phone drawer the short grouped list", () => {
     expect(MOBILE_NAV_SECTIONS.map((s) => [s.heading ?? null, s.items.map((i) => i.label)])).toEqual([
       ["Product", ["Find your institution", "Bank Fee Index", "Market Benchmarks", "Hamilton"]],
-      [null, ["Reports", "Pricing"]],
+      [null, ["Reports"]],
       ["For consumers", ["Consumer home", "Consumer guides", "Find your bank or credit union"]],
       ["Resources", ["Methodology", "API"]],
     ]);

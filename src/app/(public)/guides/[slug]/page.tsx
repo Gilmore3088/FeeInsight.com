@@ -470,7 +470,7 @@ export default async function GuidePage({ params }: PageProps) {
                 />
                 <p className="mt-2 text-[11.5px] text-ink-muted">
                   For bank and credit union teams:{" "}
-                  <Link href="/subscribe" className="text-ink-muted underline underline-offset-2 hover:text-ink">
+                  <Link href="/for-institutions" className="text-ink-muted underline underline-offset-2 hover:text-ink">
                     Hamilton
                   </Link>
                 </p>

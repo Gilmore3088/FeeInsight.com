@@ -20,16 +20,15 @@ interface UpgradeGateProps {
    */
   audience?: "consumer" | "professional";
   /**
-   * The page the reader is on, so pricing can send them back after they subscribe.
-   * Defaults to the current request path, which the proxy stamps on every page request.
+   * The page the reader is on, for the gate's click event. Defaults to the current request path,
+   * which the proxy stamps on every page request.
    */
   from?: string;
   /** One sentence naming exactly what sits behind this gate; replaces the generic Pro pitch. */
   locked?: string;
   /**
-   * Where the plans button goes, when the caller knows more than the page path: the institution
-   * page passes its plans link, so /subscribe opens on that institution's tier (growth OS review N1).
-   * Internal paths only; anything else falls back to the default /subscribe link.
+   * Where the gate's button goes, when the caller knows better than the default access request.
+   * Internal paths only; anything else falls back to the access request.
    */
   href?: string;
 }
@@ -67,8 +66,8 @@ export async function UpgradeGate({
 }: UpgradeGateProps) {
   const summary = await getPublicStatsSummary();
   const returnPath = gateReturnPath(from ?? (await currentPath()));
-  const pricingHref =
-    gateReturnPath(href) ?? (returnPath ? `/subscribe?from=${encodeURIComponent(returnPath)}#pro` : "/subscribe#pro");
+  // No plans or prices on the site (James, 2026-11-30): every gate asks for access.
+  const pricingHref = gateReturnPath(href) ?? PRO_PLANS_NAV.href;
   const eventProps = { from: returnPath ?? "unknown", audience, compact };
   const moreCount = count && count > 0 ? Math.min(count, summary.categories) : 0;
   if (compact) {

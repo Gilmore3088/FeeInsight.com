@@ -95,7 +95,7 @@ export const ABOUT_PRODUCTS: readonly AboutProduct[] = [
     name: "Hamilton",
     kind: `The ${SITE_NAME} workspace`,
     role: "Bring fee comparisons, financial performance, market conditions and regulatory context into one analysis.",
-    link: { href: "/subscribe", label: "See Hamilton plans" },
+    link: { href: "/for-institutions#demo", label: "Request access" },
   },
 ];
 

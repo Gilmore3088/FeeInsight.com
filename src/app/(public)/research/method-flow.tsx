@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PRODUCT_NAME, REPORT_OFFER, REPORT_PRICE_INLINE, SITE_NAME } from "@/lib/constants";
+import { PRODUCT_NAME, REPORT_OFFER, SITE_NAME } from "@/lib/constants";
 import { PRO_PLANS_HREF } from "@/components/public/pro-next-step";
 import { UNAVAILABLE_LABEL, type PublicStatsSummary } from "@/lib/public-stats";
 import { REPORT_REQUEST_HREF } from "@/lib/report-request-href";
@@ -157,7 +157,7 @@ export function MethodFlow({
   );
 }
 
-/** The page's one paid-product band: Hamilton plans first, then the sample report (or the paid report while the sample is offline). */
+/** The page's one Hamilton band: the access request first, then the sample report (or the paid report while the sample is offline). */
 export function ProBand({ sampleLive }: { sampleLive: boolean }) {
   const secondary = sampleLive
     ? { href: "/reports/sample-competitive-fee-position", label: `See the sample ${REPORT_OFFER.name}` }
@@ -180,13 +180,13 @@ export function ProBand({ sampleLive }: { sampleLive: boolean }) {
       </div>
       <div className="flex flex-col gap-2 sm:flex-row lg:flex-col lg:items-stretch">
         <Link href={PRO_PLANS_HREF} className="inline-flex min-h-11 items-center justify-center rounded-full bg-brick px-5 text-[14px] font-semibold text-on-brick hover:bg-brick-ink">
-          See Hamilton plans
+          Request access
         </Link>
         <Link href={secondary.href} className="inline-flex min-h-11 items-center justify-center rounded-full border border-on-ink/30 px-5 text-[14px] font-semibold text-on-ink hover:bg-on-ink/10">
           {secondary.label}
         </Link>
         <p className="text-center text-[12px] text-on-ink/60">
-          {REPORT_OFFER.name}: one-time, quoted per institution, {REPORT_PRICE_INLINE}.
+          {REPORT_OFFER.name}: one report, prepared for one institution.
         </p>
       </div>
     </section>

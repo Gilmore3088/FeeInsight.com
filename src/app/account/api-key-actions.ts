@@ -23,7 +23,7 @@ export async function createAccountApiKey(): Promise<ApiKeyActionResult> {
   const billing = await getBillingSummary(payer.stripeCustomerId);
   if (!billing) return { error: "We couldn't check your plan just now. Try again in a minute." };
   if (!apiIncludedInTier(billing.tier)) {
-    return { error: `Your plan doesn't include the API. It comes with the ${API_PLANS_LABEL}.` };
+    return { error: `Your plan doesn't include the API. It comes with ${API_PLANS_LABEL}.` };
   }
   try {
     const { key } = await issueSubscriberKey({ userId: user.id, payer });

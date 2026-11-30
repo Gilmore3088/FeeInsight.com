@@ -7,7 +7,7 @@ import { BreadcrumbJsonLd } from "@/components/breadcrumb-jsonld";
 import { PAGE_CRUMBS, PAGE_H1, PAGE_HEADER, PAGE_LEDE } from "@/components/public/page-header";
 import { MIN_INSTITUTIONS_FOR_MEDIAN } from "@/lib/data-store/maturity";
 import { TrackLink } from "@/components/track-link";
-import { DEMO_REQUEST_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { SITE_NAME, SITE_URL } from "@/lib/constants";
 import { getCityMarketCached, getStateFeeIndexesCached } from "@/lib/data-store/public-cached-reads";
 import { shortenPageLife } from "@/lib/data-store/public-read-cache";
@@ -407,8 +407,8 @@ export async function CityReport({ state, city, area }: { state: string; city: s
               >
                 {PRO_PLANS_NAV.label}
               </TrackLink>
-              <TrackLink event="contact_sales" eventProps={{ placement: "city_staff_band_demo" }} href={DEMO_REQUEST_NAV.href} className={`inline-flex min-h-11 items-center text-[14px] ${LINK}`}>
-                {DEMO_REQUEST_NAV.label}
+              <TrackLink event="contact_sales" eventProps={{ placement: "city_staff_band_demo" }} href={SAMPLE_ANALYSIS_NAV.href} className={`inline-flex min-h-11 items-center text-[14px] ${LINK}`}>
+                {SAMPLE_ANALYSIS_NAV.label}
               </TrackLink>
             </div>
           </div>

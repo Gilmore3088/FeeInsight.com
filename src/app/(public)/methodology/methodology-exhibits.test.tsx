@@ -84,13 +84,13 @@ describe("Limits", () => {
 });
 
 describe("NextAction", () => {
-  it("offers one primary action and the demo second", () => {
+  it("offers one primary action and the sample analysis second", () => {
     render(<NextAction action={nextAction(false)} />);
     expect(screen.getByRole("link", { name: "Request your institution report" })).toHaveAttribute(
       "href",
       "/reports?report=institution&src=methodology#request",
     );
-    expect(screen.getByRole("link", { name: "Or ask for a demo" })).toHaveAttribute("href", "/for-institutions#demo");
+    expect(screen.getByRole("link", { name: "Or view a sample analysis" })).toHaveAttribute("href", "/reports/sample-competitive-fee-position");
     expect(screen.getByRole("link", { name: "Or look up your own institution" })).toHaveAttribute("href", "/institutions");
   });
 });

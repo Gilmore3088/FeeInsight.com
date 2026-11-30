@@ -36,7 +36,6 @@ import { LandingHero, LandingProof } from "./landing-hero";
 import { LandingHamilton } from "./landing-hamilton";
 import { LandingResearch } from "./landing-research-section";
 import { LandingDeliverable } from "./landing-deliverable";
-import { LandingPricing } from "./landing-pricing";
 import { buildIndexCard } from "./landing-index";
 import { HOME_READ_BUDGET_MS, homeReadsCacheable } from "./landing-shared";
 import { homeSerif } from "./landing-serif";
@@ -163,7 +162,7 @@ export default async function LandingPage() {
       <main id="main-content">
         {/* James's landing critique (Oct 17, §8), six sections: the hero, live data (the Index card
             and the proof strip), the Hamilton introduction, the One question demo (James's review, Oct 19:
-            the one interactive demonstration), the sample report's first page, the plans. */}
+            the one interactive demonstration), the sample report's first page. No plans or prices (James, 2026-11-30). */}
         <LandingHero index={index} freshness={summary.refreshedOn || summary.freshnessLabel} />
         <LandingProof summary={summary} feeTypes={publicKeys.size} />
         <LandingHamilton />
@@ -175,7 +174,6 @@ export default async function LandingPage() {
           branches={sampleRead.branches}
         />
         <LandingDeliverable report={sampleRead.report} preparedOn={new Date()} />
-        <LandingPricing />
       </main>
       <CustomerFooter />
       <SearchModal />

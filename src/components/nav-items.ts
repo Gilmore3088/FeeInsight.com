@@ -48,8 +48,12 @@ export const HAMILTON_PAGE_NAV = {
   description: "Your fees against your peers, with a source for every figure.",
 } as const;
 
-/** The Pro button everywhere outside the workspace: Hamilton is the workspace, Pro is the plan. */
-export const PRO_PLANS_NAV = { label: "See Hamilton plans", href: "/subscribe" } as const;
+/**
+ * The Hamilton button everywhere outside the workspace. No prices or plans on the public site
+ * (James, 2026-11-30: "remove all mention of pricing"); locked features ask for access instead,
+ * through the one request form on /for-institutions.
+ */
+export const PRO_PLANS_NAV = { label: "Request access", href: "/for-institutions#demo" } as const;
 
 /**
  * The Pro demo request: the demo form on /for-institutions, never a booking link (brief 03 §4). One
@@ -67,8 +71,17 @@ export const DEMO_REQUEST_NAV = {
 /** The institution search, the main action inside page bodies (brief 03, Q1 option B). */
 export const PRIMARY_CTA_NAV = { label: "See where your fees stand", href: "/institutions" } as const;
 
-/** The one navy header button for signed-out visitors: the plans (James, Oct 16), since the subscription is the goal. */
-export const HEADER_CTA_NAV = { label: "See plans", href: "/subscribe" } as const;
+/** The one navy header button for signed-out visitors: the access request (James, 2026-11-30: no pricing). */
+export const HEADER_CTA_NAV = { label: "Request access", href: "/for-institutions#demo" } as const;
+
+/**
+ * The quiet link beside a "Request access" button. Both used to sit beside the plans button and
+ * a demo link went to the same form, so the second link now opens the sample analysis instead.
+ */
+export const SAMPLE_ANALYSIS_NAV = {
+  label: "Or view a sample analysis",
+  href: "/reports/sample-competitive-fee-position",
+} as const;
 
 /**
  * Product menu: three cards, the free index, the market benchmarks and Hamilton (James, 2026-10-19).
@@ -93,7 +106,7 @@ export const PRODUCT_NAV_GROUPS: readonly NavGroup[] = [
     title: HAMILTON_PAGE_NAV,
     exhibit: "ask",
     feature: true,
-    items: [HEADER_CTA_NAV, { label: DEMO_REQUEST_NAV.standaloneLabel, href: DEMO_REQUEST_NAV.href }],
+    items: [HEADER_CTA_NAV, { label: "View a sample analysis", href: SAMPLE_ANALYSIS_NAV.href }],
   },
 ];
 
@@ -128,21 +141,18 @@ export const RESOURCES_NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-export const PRICING_NAV = { label: "Pricing", href: "/subscribe" } as const;
-
 /** The signed-out and free top level, with a direct home for consumers alongside the business product. */
 export const PUBLIC_NAV_ITEMS: readonly NavItem[] = [
   { label: "Product", href: "/for-institutions", groups: PRODUCT_NAV_GROUPS },
   REPORTS_NAV,
   { label: "Resources", href: "/guides", groups: RESOURCES_NAV_GROUPS },
   CONSUMERS_NAV,
-  PRICING_NAV,
 ];
 
 /** The phone drawer: a flat list under small headings, shorter than the desktop menus. */
 export const MOBILE_NAV_SECTIONS: readonly NavGroup[] = [
   { heading: "Product", items: [FIND_INSTITUTION_NAV, INDEX_NAV, MARKET_DATA_NAV, HAMILTON_PAGE_NAV] },
-  { items: [REPORTS_NAV, PRICING_NAV] },
+  { items: [REPORTS_NAV] },
   {
     heading: CONSUMERS_NAV.label,
     items: [
@@ -157,8 +167,8 @@ export const MOBILE_NAV_SECTIONS: readonly NavGroup[] = [
 export const PRO_NAV_ITEMS = [...HAMILTON_NAV.filter((item) => item.label !== "Admin"), HAMILTON_WIRE_NAV];
 
 /**
- * Which items the chrome shows. Signed-out and free users see the public items (Pricing
- * among them); Pro users see the Hamilton workspace items.
+ * Which items the chrome shows. Signed-out and free users see the public items; Pro users see
+ * the Hamilton workspace items.
  */
 export function navItemsFor(session: { signedIn: boolean; isPro?: boolean } | null): NavItem[] {
   if (session?.isPro) return [...PRO_NAV_ITEMS];
