@@ -6,6 +6,7 @@ import { createModelClient, InMemoryLedger, type Transport } from '../model/wrap
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { dedupe, readDocument, toRecord } from './read.ts';
 import { SYSTEM_PROMPT } from './prompt.ts';
+const ADD_NONE = JSON.stringify({ action: 'add', fees: [] });
 
 const TEXT = 'Check Cashing (non-customer) 2%, $5.00 minimum\nCoin Counting: greater of 5% or $3.00\nLevy (Minimum charge of $50.00, maximum charge of $100.00) 10% of amount';
 const T0 = new Date('2026-11-30T00:00:00Z');
@@ -43,8 +44,8 @@ test('should_keep_formula_prices_that_the_quote_holds', async () => {
 
 test('should_send_back_a_minimum_the_quote_does_not_print_as_a_minimum', async () => {
   const wrong = { ...cashing, rateMaxUsd: 5, rateMinUsd: undefined };
-  const r = await readDocument(input(client([submit([wrong]), submit([cashing])])));
-  assert.equal(r.turns, 2, 'the maximum that is really a minimum was sent back');
+  const r = await readDocument(input(client([submit([wrong]), submit([cashing]), ADD_NONE])));
+  assert.equal(r.turns, 3, 'the maximum that is really a minimum was sent back, then the second look');
   assert.deepEqual([r.fees[0].rateMinUsd, r.fees[0].rateMaxUsd], [5, null]);
 });
 

@@ -48,7 +48,7 @@ Build order: Darwin, then Deming's casebook and Atlas, then the sealed-key score
 |---|---|---|---|
 | 1 | The yardstick | `npm run score` prints precision, recall, coverage; sealed key drafted; DB1 baseline written down | merged (`src/deming`); sealed key waits on James's 20% check |
 | 2 | Fee reader, one family | overdraft, NSF and monthly maintenance read end to end, >= 97% precision on the sealed key | reader merged (`src/knox`, #3031); practice key 82 to 85% precision across runs (three families), sealed key not run |
-| 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | Knox and Darwin cover 29 families (23 from db2/all-families, 6 from db2/formulas-families); the 29 not yet run on a model |
+| 3 | All core families | >= 97% precision, >= 85% recall on the sealed key | Knox and Darwin cover 29 families; first 29-family run P 83.3%, R 76.7% on the practice key; Knox second look (db2/knox-misses) not yet run |
 | 4 | Scale and freshness | >= 90% of the universe, nothing older than 90 days | |
 | 5 | Cutover | the site reads DB2 and the score stays above the gate | needs James |
 
@@ -437,6 +437,107 @@ thresholds ("minimum $100 balance", "maximum of $2,500 per day", "up to $500") a
 (`knox-prompt-9`) reads them; Darwin (`darwin-prompt-7`) sees them and calls a misplaced one a
 wrong price. Hamilton holds fees checked under `quote-check-2` until they are checked again, and
 does not publish or diff the two limits yet (follow-up).
+
+## Why Knox misses fees in its documents (2026-11-30, branch db2/knox-misses)
+Atlas run `atlas-2026-11-30T22-09-37-702Z` (Knox prompt 9, 29 families) on the whole practice key:
+P 83.3%, R 76.7%, matched 1,647, wrong price 14, extra 317, missed 486. Of the 500 key lines not
+matched (missed plus wrong price), 135 are outside the 29 families. Each of the other 365 was traced
+by plain code (scratch script, no model) against the stored text, Knox's first message, Knox's kept
+fees, Darwin's verdicts and Deming's pairing; the 13 wrong prices were read by hand.
+
+| Family | (a) | (b) | (c) | (d) | (e) | (f) | (g) | (h) | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| research_copy | 0 | 8 | 0 | 10 | 1 | 6 | 15 | 7 | 47 |
+| monthly_maintenance | 4 | 30 | 0 | 2 | 0 | 7 | 3 | 0 | 46 |
+| official_check | 0 | 8 | 0 | 4 | 1 | 7 | 6 | 1 | 27 |
+| atm | 2 | 10 | 0 | 5 | 0 | 4 | 5 | 0 | 26 |
+| wire | 2 | 2 | 0 | 0 | 0 | 3 | 11 | 3 | 21 |
+| legal_process | 0 | 2 | 0 | 3 | 0 | 2 | 9 | 2 | 18 |
+| bill_pay | 0 | 8 | 0 | 2 | 0 | 0 | 8 | 0 | 18 |
+| paper_statement | 0 | 7 | 0 | 7 | 0 | 0 | 2 | 1 | 17 |
+| safe_deposit_box | 0 | 0 | 0 | 2 | 0 | 4 | 4 | 7 | 17 |
+| dormant | 0 | 0 | 0 | 5 | 0 | 4 | 2 | 4 | 15 |
+| card_replacement | 0 | 5 | 0 | 1 | 0 | 0 | 8 | 1 | 15 |
+| check_cashing | 0 | 10 | 0 | 0 | 0 | 1 | 1 | 2 | 14 |
+| deposited_item_return | 0 | 4 | 0 | 3 | 0 | 0 | 4 | 1 | 12 |
+| stop_payment | 0 | 2 | 0 | 0 | 0 | 3 | 4 | 1 | 10 |
+| overdraft | 0 | 0 | 0 | 1 | 0 | 3 | 3 | 2 | 9 |
+| early_closure | 0 | 2 | 0 | 4 | 0 | 0 | 2 | 1 | 9 |
+| nsf | 0 | 2 | 0 | 1 | 0 | 1 | 3 | 1 | 8 |
+| minimum_balance | 0 | 0 | 0 | 3 | 1 | 0 | 3 | 1 | 8 |
+| counter_check | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 1 | 5 |
+| notary | 0 | 2 | 0 | 1 | 0 | 1 | 1 | 0 | 5 |
+| ach | 0 | 3 | 0 | 0 | 0 | 0 | 1 | 0 | 4 |
+| od_transfer | 0 | 1 | 0 | 0 | 0 | 1 | 1 | 1 | 4 |
+| ira | 0 | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 3 |
+| mobile_deposit | 0 | 2 | 0 | 0 | 0 | 1 | 0 | 0 | 3 |
+| coin_counting | 0 | 0 | 0 | 1 | 0 | 1 | 0 | 0 | 2 |
+| gift_card | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 2 |
+| **all 29** | **8** | **108** | **0** | **61** | **3** | **51** | **97** | **37** | **365** |
+
+- (a) not in Knox's first message, and no fee of Knox's on it: 8 (account rows of a table with no
+  family word, "Check account balances ... FREE" under an online-services heading). Knox's searches
+  were not logged, so whether it searched is unknown; they are logged now.
+- (b) in the first message, and Knox reported nothing on that printed line: 108 (105, plus 3 wrong
+  prices that paired with a neighbour). Examples: a table of accounts each with "FREE" or "No
+  Maintenance Fee", "Lost Card | $10.00", "Rush Fee | $25.00 2nd day", "Return Check Fee | $25.00",
+  "Foreign Check/Item Deposit | $20.00 per item". About a third are free entries or balance tiers
+  ("Accounts w/average daily balance of $500 | Free") that the key records as their own line.
+- (c) dropped by the quote check: 0 on the final submit. A fee rejected earlier and then left off
+  the list was not recorded, so those would sit in (b); they are recorded now.
+- (d) reported on the same line but filed so it could not pair: 61. Unit 18 (an early closure,
+  escheat or IRA closing read `per_item` against the key's `one_time`; a paper statement fee
+  `per_statement` against `per_item`); family 21 (returned statement filed `research_copy` as our
+  family list says, the key says `paper_statement`; a balance-below fee filed `monthly_maintenance`;
+  an overnight bill payment filed `courier`); a free allowance or second price on the line
+  ("3 free per month, then $1.50") that Knox puts in conditions and the key records as a free line
+  20; price 2.
+- (e) Darwin rejected Knox's matching fee: 3 (a minimum charge read as a price, a product, a type).
+- (f) scorer: Knox's fee is the same fee at the same price on the same line but the 60% / name
+  rule does not pair it 37, or the key line's twin took it 12, or Knox quoted the same fee's other
+  printing 2.
+- (g) key: quote holds only a price or no fee name 44, a loan, mortgage or credit-card fee filed in
+  a deposit family 19 (subordination, lien release, loan document copies), quote not in the stored
+  text 15, quote joins separate cells 11, price from another version of the document 8.
+- (h) other: the stored text prints the names and the prices apart (columns split), so no quote
+  can hold both: 37.
+
+Changes, reader side only (scorer, keys and `src/rosetta` untouched; no model called):
+- **Second look** for (b) and (a): `src/knox/second-look.ts`, rules in `docs/families.md`. Once the
+  list passes the check, plain code shows Knox the priced lines near a family's words whose price
+  no kept quote covers, on every page, and Knox adds only what it left out (`"action":"add"`),
+  each through the same quote check. Budget unchanged (5 calls a document). Knox prompt 10.
+- **Whole tables** for (a): a family line that is a table row keeps its table (40 rows either side).
+- **Unit** for (d): an early closure or IRA fee whose words say the account is closed, cancelled
+  or terminated, or a dormant fee that also says escheat or unclaimed, read `per_item`, is
+  `one_time`, unless its words say it repeats or is charged per event (per item, each, per notice,
+  per transfer, a transaction...) (`settleUnit`, `docs/fee-record.md`); Knox's prompt says so too.
+  The prompt also asks for the fee table's row, not a sentence, when one fee is printed twice.
+- **Visible**: Knox's report now lists its searches, the second look (lines shown, fees added) and
+  every fee rejected and then left off the list.
+
+Not changed: a free allowance as its own line. Applied to the run's verdicts it gave 10 pairs and
+9 extras (19 added; 9 and 12 of 21 on run `21-21-01`): the key records allowances unevenly, so it
+waits on James's call on whether "first 3 free" is a fee line (with #3041's key corrections). A
+balance-below fee refiled as `minimum_balance` by plain code gained 2 on this run and lost 3 on
+`21-21-01`, so it is left to the family meanings.
+
+Effect without a model call: the unit rule on the run's own verdicts gives P 83.7%, R 77.1%,
+matched 1,655 (+8), extra 309 (-8), no pair lost (21 units changed; on `21-21-01` +7, on
+`19-55-38` +11). The second
+look can only be measured by a paid run. What plain code can say: it shows 79 of the 105 (b) lines
+and 2 of the 8 (a) lines; if Knox adds half to three quarters of them, recall rises by about 40 to
+60 lines (2 to 3 points, to about 79% to 80%), and precision moves by whatever else Knox adds from
+the roughly 1,600 characters a document it is shown (unknown until a run). Lines in (f), (g) and
+(h), 185 of the 365, are not reachable by the reader on today's key and scorer: with every (a) to
+(e) line found, recall would be (1,647 + 180) / 2,147 = 85.1%, just over the gate, so the key
+corrections (#3041, batches 1 and 2) matter as much as the reader from here.
+
+Cost: the second look is one more Knox call a document on the conversation it already has (the
+document, the passed list, about 450 tokens of lines). From the ledger's own token counts for this
+run (34 one-call documents matched exactly: 6,288 tokens in, 3,866 out on average; $2 and $10 per
+million), about $2.3 a run, plus about $0.2 for added fees sent back once and about $0.4 for Darwin
+to check the added fees: a whole-key run from $12.02 to about $14.9 (range about $14.3 to $15.6).
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate

@@ -67,21 +67,95 @@ test('a fee on the wrong page is placed on the page that holds its quote', () =>
   assert.equal(placed.page, 2);
 });
 
-test('fees that pass the quote check are kept, checked, after one model call', async () => {
-  const { c, requests } = client([submit([fee(), fee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee $32.00 per item' })])]);
+const ADD_NONE = JSON.stringify({ action: 'add', fees: [] });
+const add = (fees: object[]) => JSON.stringify({ action: 'add', fees });
+
+test('fees that pass the quote check are kept, checked, then the second look asks about the rest', async () => {
+  const { c, requests } = client([submit([fee(), fee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee $32.00 per item' })]), ADD_NONE]);
   const r = await readDocument(input(c));
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2);
   assert.equal(r.fees.length, 2);
   assert.ok(r.fees.every((f) => f.status === 'checked' && f.quoteCheckVersion));
   assert.deepEqual(r.families, ['nsf', 'overdraft']);
+  const look = requests[1].messages.at(-1)!.content;
+  assert.match(look, /Second look/);
+  assert.match(look, /Stop payment \$30\.00/);
+  assert.doesNotMatch(look, /NSF Fee \$32\.00/, 'a line a kept quote holds is not shown again');
+  assert.deepEqual(r.secondLook, { lines: 4, added: 0 });
+});
+
+test('should_keep_a_fee_added_in_the_second_look_once_it_passes_the_quote_check', async () => {
+  const stop = fee({ family: 'stop_payment', feeName: 'Stop payment', quote: 'Stop payment $30.00', page: 1, amountUsd: 30 });
+  const wrong = fee({ family: 'wire', feeName: 'Wire transfer', quote: 'Wire transfer $35.00', page: 1, amountUsd: 35 });
+  const { c, requests } = client([submit([fee()]), add([stop, wrong]), add([stop])]);
+  const r = await readDocument(input(c));
+  assert.equal(requests.length, 3, 'the rejected addition went back once');
+  assert.match(requests[2].messages.at(-1)!.content, /rejected 1/);
+  assert.deepEqual(r.families, ['nsf', 'stop_payment']);
+  assert.equal(r.secondLook!.added, 1);
+});
+
+test('should_not_ask_a_second_look_when_every_priced_line_is_quoted_or_no_turn_is_left', async () => {
+  const one = storedTextSource(7, 'Account Services\nNSF Fee $32.00 per item', null);
+  const { c, requests } = client([submit([fee({ page: null })])]);
+  const r = await readDocument({ ...input(c), source: one });
+  assert.equal(requests.length, 1);
+  assert.equal(r.secondLook, null);
+  const bad = fee({ quote: 'NSF Fee $35.00 per item', amountUsd: 35 });
+  const late = client([submit([bad]), submit([bad]), submit([bad]), submit([bad]), submit([fee()])]);
+  const s = await readDocument(input(late.c));
+  assert.equal(late.requests.length, MAX_TURNS);
+  assert.equal(s.secondLook, null, 'the list passed on the last turn, so there was none left');
+  assert.equal(s.fees.length, 1);
+});
+
+test('should_list_a_fee_knox_left_off_after_the_quote_check_rejected_it', async () => {
+  const wire = fee({ family: 'wire', feeName: 'Wire transfer', quote: 'Wire transfer $45.00', page: 1, amountUsd: 45 });
+  const { c } = client([submit([fee(), wire]), submit([fee()]), ADD_NONE]);
+  const r = await readDocument(input(c));
+  assert.deepEqual(r.fees.map((f) => f.feeName), ['NSF Fee']);
+  assert.equal(r.dropped.length, 1);
+  assert.equal(r.dropped[0].feeName, 'Wire transfer');
+  assert.match(r.dropped[0].problems.join('; '), /left off the list after the quote check rejected it/);
+  const fixed = client([submit([fee({ quote: 'NSF Fee: $32.00 per item' })]), submit([fee()]), ADD_NONE]);
+  assert.equal((await readDocument(input(fixed.c))).dropped.length, 0, 'a quote fixed at the same name and price is not dropped');
+});
+
+test('should_refuse_an_add_before_the_second_look_is_shown', async () => {
+  const { c, requests } = client([add([fee()]), submit([fee()]), ADD_NONE]);
+  const r = await readDocument(input(c));
+  assert.match(requests[1].messages.at(-1)!.content, /only for the second look, which has not been shown/);
+  assert.equal(requests.length, 3, 'refused, then the list, then the second look');
+  assert.deepEqual(r.fees.map((f) => f.feeName), ['NSF Fee']);
+  const only = client([add([fee()])]);
+  const s = await readDocument(input(only.c));
+  assert.equal(s.fees.length, 0, 'an add alone never becomes a list');
+  assert.equal(only.requests.length, MAX_TURNS);
+});
+
+test('should_log_a_dropped_fee_by_quote_and_price_not_by_name', async () => {
+  const wire25 = fee({ family: 'wire', feeName: 'Wire transfer', quote: 'Wire transfer $25.00', page: 1, amountUsd: 25 });
+  const wire45 = fee({ family: 'wire', feeName: 'Wire transfer', quote: 'Wire transfer $45.00', page: 1, amountUsd: 45 });
+  const { c } = client([submit([wire25, wire45]), submit([wire25]), ADD_NONE]);
+  const r = await readDocument(input(c));
+  assert.equal(r.dropped.length, 1, 'a kept fee of the same name at another price does not hide the dropped one');
+  assert.equal(r.dropped[0].quote, 'Wire transfer $45.00');
+});
+
+test('should_record_every_search_knox_makes', async () => {
+  const { c } = client(['{"action":"search","query":"wire"}', submit([fee()]), ADD_NONE]);
+  const r = await readDocument(input(c));
+  assert.deepEqual(r.searches, ['wire']);
 });
 
 test('a rejected fee goes back to the model with the reasons; a fee never fixed is dropped, not kept', async () => {
   const bad = fee({ quote: 'NSF Fee $35.00 per item', amountUsd: 35 });
-  const { c, requests } = client([submit([bad]), submit([fee()])]);
+  const { c, requests } = client([submit([bad]), submit([fee()]), ADD_NONE]);
   const r = await readDocument(input(c));
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   assert.match(requests[1].messages.at(-1)!.content, /not in the stored text/);
+  assert.equal(requests[2].messages.length, 3, 'the second look sends the document, the passed list and the lines');
+  assert.doesNotMatch(JSON.stringify(requests[2].messages), /NSF Fee \$35\.00/, 'not the rejected list');
   assert.equal(r.fees.length, 1);
   assert.equal(r.fees[0].amountUsd, 32);
 
@@ -176,9 +250,9 @@ test('should_leave_a_real_range_or_a_flat_fee_as_it_is', () => {
 });
 
 test('should_keep_both_prices_of_a_slash_cell_after_the_quote_check', async () => {
-  const { c, requests } = client([submit([slashFee])]);
+  const { c, requests } = client([submit([slashFee]), ADD_NONE]);
   const r = await readDocument(cellInput(c));
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2, 'the list, then the second look');
   assert.deepEqual(r.fees.map((f) => [f.priceKind, f.amountUsd]), [['free', null], ['flat', 25]]);
   assert.deepEqual(r.families, ['monthly_maintenance', 'monthly_maintenance']);
 });
@@ -198,9 +272,9 @@ test('should_send_back_a_quote_that_holds_only_the_tail_of_a_row', async () => {
   assert.equal(namePart('NSF Fee', 'NSF Fee $32.00 per item'), null);
   assert.equal(namePart('Fee', '$5.00'), null);
   const tail = fee({ feeName: 'Overdraft Protection Transfer', quote: '$32.00 per item' });
-  const { c, requests } = client([submit([tail]), submit([fee()])]);
+  const { c, requests } = client([submit([tail]), submit([fee()]), ADD_NONE]);
   const r = await readDocument(input(c));
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   assert.match(requests[1].messages.at(-1)!.content, /less than half of the fee name/);
   assert.equal(r.fees.length, 1);
 });
@@ -217,5 +291,5 @@ test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_dro
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
   assert.match(SYSTEM_PROMPT, /a monthly or inactivity fee on a gift, prepaid or travel card \(a card is not a\s+deposit account\)/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-9');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-10');
 });

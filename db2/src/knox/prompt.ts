@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-9';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-10';
 
 export { FAMILIES, type Family };
 
@@ -29,7 +29,7 @@ Rules:
    rows, one per fee, with the same quote. A line with two prices for two cases ("$25 first hour,
    $40 each hour after", "incoming $15, outgoing $25") is one row per price, with the same quote.
    The same fee at the same price printed again elsewhere in the document is one row: hand it in
-   once.
+   once, quoting the fee table's row that names it rather than a sentence that mentions it.
 4. A percentage fee is a rate: priceKind "rate", ratePct set, no amountUsd. A dollar minimum or
    maximum printed with the percent is part of the price: the minimum goes in "rateMinUsd"
    ("1.5%, $3 minimum", "$5 or 1%, whichever is greater", "greater of 2% or $15"), the maximum in
@@ -72,11 +72,16 @@ field left out is null).
 priceKind is one of flat, rate, range, free, varies. unit is how often the price is charged, one of:
 per_item (each time the service is used or the event happens: each check, item, transfer, wire,
 request, copy, page, card, key, drilling, late payment), one_time (only when the text says it is
-charged once: a one-time charge, at opening or closing), per_month, per_quarter, per_year,
+charged once: a one-time charge, at opening or closing; closing an account early, turning it over
+to the state, or closing or transferring an IRA happens once to an account), per_month, per_quarter, per_year,
 per_statement (each statement cycle; a copy of a statement is per_item), per_day, per_hour, other
 (only when none of these fits).
 After a submit, a plain-code quote check answers. Fix or drop each fee it rejects and submit the
-whole list again. A fee that fails the check is not kept. An empty list is a valid answer.`;
+whole list again. A fee that fails the check is not kept. An empty list is a valid answer.
+When every fee passes, plain code may show you the priced lines near a family's words that no
+quote on your list holds (a second look). Then reply with only the fees to add:
+  {"action":"add","fees":[...]}
+in the same shape, an empty list when none of those lines prints a fee missing from your list.`;
 
 /** The first message: the parts of the document that mention a fee family. */
 export function firstMessage(excerpt: string, shownChars: number, totalChars: number): string {

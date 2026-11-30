@@ -129,3 +129,22 @@ the 62 practice texts, counting a key line as shown when its whole quote is in t
 after, at about 9,660 characters a document instead of 9,340, still two documents at the limit.
 No key line that was shown before drops out; the 13 gained are 6 ACH lines, a card reload and 6 loan lines that sit
 next to them. Every key line of the six new families whose quote is in the text is shown.
+
+**Whole tables and the second look (2026-11-30, branch db2/knox-misses).** Two changes, both
+plain code, from the cause review of run `atlas-2026-11-30T22-09-37-702Z` (`PLAN.md`):
+- A family line that is a table row ("Stop Payment | FREE | $25") keeps the rest of its table, up
+  to 40 rows either side (`TABLE_ROWS`): a table under one heading lists accounts or sizes in rows
+  that never repeat the fee's words ("Teen Checking | FREE | FREE"). A prose family line does not
+  pull in a table. About 12 more characters a document (9,664 to 9,676); 2 of the 8 missed key
+  lines that were outside the first message are now in it (the key copies those rows without the
+  cell bars, so the whole-quote count above does not move: 1,706 of 1,719 before and after).
+- The second look (`src/knox/second-look.ts`). Once Knox's list passes the quote check and a turn
+  is left, plain code finds the priced lines among the lines the picker keeps, on every page (so a
+  long document's lines past the first message count too), whose price no kept quote covers
+  (matched by place in the text, the way the quote check reads it), and shows them to Knox once,
+  at most 6,000 characters, a bare price with the nearest line with words above it. Knox answers
+  with only the fees to add (`"action":"add"`); each passes the same quote check, and the call
+  budget stays 5 a document. The conversation sent is the document, the list that passed and the
+  lines, not the rejected lists before it. On the practice texts against that run's kept quotes:
+  every document has lines to show, about 1,600 characters each, and 79 of the 105 key lines
+  Knox had in its first message but did not report are among them.
