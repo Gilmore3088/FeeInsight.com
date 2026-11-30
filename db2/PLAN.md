@@ -15,7 +15,7 @@ code in `db2/src/<name>/`, one job each (plain-code checks such as the quote che
 
 | Agent | Job | State |
 |---|---|---|
-| Atlas | Runs the weekly cycle under the spend cap; opens an issue when a gate fails | to build |
+| Atlas | Runs the weekly cycle under the spend cap; writes an issue draft when a gate or stage fails | built (`src/atlas`), plain code; Magellan and casebook slots wired once they merge |
 | Magellan | Finds each institution's fee schedule, fetches it, stores it with a fetch date, re-fetches past 90 days | to build |
 | Rosetta | Turns every stored document into one standard text | built (`src/rosetta`) |
 | Knox | Reads fees with exact quote, product, tier and audience | built (`src/knox`) |
@@ -139,6 +139,22 @@ Run (after a Knox run, which now also writes `<out>.records.json`):
 `npm run score -- --key <practice key> --fees out/darwin-fees.json`. Compare with Knox's score on the
 same key: Darwin earns its place only if precision rises beyond run-to-run noise without recall
 falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming counts them.
+
+## Atlas: the run orchestrator (2026-11-30, branch db2/atlas)
+Built in `src/atlas/` (plain code, no model call of its own; rules in `docs/atlas.md`), not yet
+run on a real model. One command runs Rosetta, Knox, Darwin and Deming's score on the practice key,
+through one capped wrapper and one ledger file, with a cycle budget that is a lower pause point on
+that wrapper. At the cap or pause it stops cleanly and records the stage it stopped in. It writes
+`out/atlas/runs/<run id>.json` (every stage, input, output, count, spend per stage, both scores and
+every failure), compares the final score with the gates (precision 97, recall 85, coverage 90) and
+with the last scored run on the same key (flags a drop of more than 1 point), and writes issue
+drafts to `out/atlas/issues/` when a stage fails or stops, a gate is not passed or the score drops.
+It never calls GitHub or any network; filing drafts is a later step. It refuses any key but a
+practice (`dev`) key. Magellan (PR #3046) and Deming's casebook (PR #3045) have typed slots
+(`FetchStage`, `CasebookStage` in `src/atlas/record.ts`) that a follow-up wires once they merge.
+
+Run: `node src/atlas/cli.ts --texts <texts.json> --key <practice key> --ledger out/ledger.jsonl
+--model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
