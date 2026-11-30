@@ -22,7 +22,7 @@ export const FAMILY_WORDS: Record<Family, RegExp> = {
   wire: /\bwires?\b|wire transfer/i,
   official_check: /cashier|official check|teller check|bank check|money order/i,
   counter_check: /counter check|temporary check|starter check|check (order|printing)|checks? \(per/i,
-  card_replacement: /cards?\b.{0,40}(replac|reissu|rush|expedit|instant|emboss|lost|stolen|issue)|(replac|reissu|rush|expedit|instant|lost|stolen)\w*.{0,40}cards?\b|\bpin\b|\brush\b|expedit/i,
+  card_replacement: /cards?\b.{0,40}(replac|reissu|rush|expedit|instant|emboss|lost|stolen|issue)|(replac|reissu|rush|expedit|instant|lost|stolen)\w{0,20}.{0,40}cards?\b|\bpin\b|\brush\b|expedit/i,
   foreign_transaction: /foreign|international|currency|cross-?border/i,
   deposited_item_return: /deposit(ed)? item|returned deposit|charge-?back|cashed item/i,
   research_copy: /research|copy|copies|photocop|image|print ?out|fax|verification|confirmation|reconcil|returned mail|address|account history|\bpages?\b/i,
