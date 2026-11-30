@@ -259,9 +259,9 @@ export function summarize(key: KeyFile, fees: FeeLine[]): ScoreSummary {
   const { total } = score(keyFeeLines(key), fees);
   const cov = coverage(key, fees);
   return {
-    precision: total.precision, recall: total.recall, coverage: cov.share,
+    precision: total.precision, precisionWorstCase: total.precisionWorstCase, recall: total.recall, coverage: cov.share,
     precisionInterval: total.precisionInterval, recallInterval: total.recallInterval,
-    keyLines: total.keyLines, readerFees: total.readerFees, matched: total.matched,
+    keyLines: total.keyLines, readerFees: total.readerFees, againstUnscored: total.againstUnscored, matched: total.matched,
     wrongPrice: total.wrongPrice, extra: total.extra, missed: total.missed,
     covered: cov.covered, institutions: cov.institutions,
   };

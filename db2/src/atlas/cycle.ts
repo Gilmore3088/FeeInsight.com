@@ -277,6 +277,9 @@ export async function runCycle(
     s.counts = {
       keyLines: score.final.keyLines, knoxFees: score.knox.readerFees,
       finalFees: score.final.readerFees, matched: score.final.matched,
+      leftOutUnscored: score.final.againstUnscored ?? 0,
+      // Precision (percent) with every fee left out on an unscored key line counted as an error.
+      worstCasePrecisionPct: Math.round(1000 * (score.final.precisionWorstCase ?? 0)) / 10,
     };
     s.note = 'Gates are judged on the final fees (after Darwin); '
       + 'Knox\'s own score is kept beside it.';

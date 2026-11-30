@@ -39,7 +39,7 @@ test('a missed key line lowers recall only', () => {
   assert.equal(r.missed, 1);
 });
 
-test('key lines with no stated amount are not scored, but a reader fee is always counted', () => {
+test('key lines with no stated amount are not scored, and a reader fee on another line still counts', () => {
   const key = [line({}), line({ feeName: 'Early withdrawal penalty', quote: 'a penalty may apply', priceKind: 'varies', amountUsd: null })];
   const r = score(key, [line({})]).total;
   assert.equal(r.keyLines, 1);

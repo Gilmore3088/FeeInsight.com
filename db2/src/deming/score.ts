@@ -4,6 +4,7 @@
 
 import { isFamily, type Family } from '../fees/families.ts';
 import { familyOfKeyName, KEY_NAMES_BY_FAMILY } from './narrow.ts';
+import { innerQuote } from './same-line.ts';
 
 export type PriceKind = 'flat' | 'rate' | 'range' | 'free' | 'varies';
 
@@ -24,18 +25,20 @@ export interface FeeLine {
 export interface Counts {
   keyLines: number;      // key lines that are scored (priced lines; 'varies' is left out)
   readerFees: number;    // every fee the reader produced, 'varies' included
+  againstUnscored: number; // reader fees judged against a key line with no scorable price: left out of precision
   matched: number;       // one reader fee paired with one key line
   wrongPrice: number;    // same fee found, different price (counts against precision and recall)
-  extra: number;         // reader fees with no key line at all (duplicates land here)
+  extra: number;         // reader fees with no key line at all, scored or unscored (duplicates land here)
   missed: number;        // key lines no reader fee matched
   audienceMixUps: number; // matched pairs where one says consumer and the other business
   unitMismatches: number; // matched pairs with different units
 }
 
 export interface Score extends Counts {
-  precision: number | null; // matched / readerFees
+  precision: number | null; // matched / (readerFees - againstUnscored)
   recall: number | null;    // matched / keyLines
   precisionInterval: [number, number] | null; // 95% Wilson interval
+  precisionWorstCase: number | null; // matched / readerFees: every fee left out counted as an error
   recallInterval: [number, number] | null;
 }
 
@@ -155,6 +158,27 @@ function namePasses(a: FeeLine, b: FeeLine, family: Family, like: number): boole
   return specific.length >= NAME_MIN_WORDS || like >= NAME_MIN_LIKE;
 }
 
+/** True when a reader fee's name holds nothing but its family's words and filler ("NSF Fee",
+ * "Maintenance Fee", "Overdraft"): such a name never singles one fee of the family out. */
+export function genericName(r: FeeLine, family: Family): boolean {
+  const name = nameWords(r.feeName), own = familyWords(family);
+  return name.size > 0 && [...name].every((w) => own.has(w));
+}
+
+/** True when the reader fee and the key line are the same printed line: one quote sits inside the
+ * other from the start of a cell (`same-line.ts`), and the quote that sits inside holds every word
+ * of the reader's fee name, so it is the part of the line that names the fee, not just its price. A
+ * quote that is only a family label ("nsf": a DB1 live fee with no name, named from its fee key)
+ * was never printed and proves nothing. */
+export function quotedSameLine(r: FeeLine, k: FeeLine): boolean {
+  if (isLabel(r.quote) || isLabel(k.quote)) return false;
+  const name = nameWords(r.feeName);
+  const inner = name.size ? innerQuote(r.quote, k.quote) : null;
+  if (inner == null) return false;
+  const said = new Set(tokens(inner));
+  return [...name].every((w) => said.has(w));
+}
+
 export function samePrice(a: FeeLine, b: FeeLine): boolean {
   if (a.priceKind !== b.priceKind) return false;
   switch (a.priceKind) {
@@ -168,8 +192,9 @@ export function samePrice(a: FeeLine, b: FeeLine): boolean {
 
 /** Whether a key line and a reader fee may be paired, and how alike they are. Two known families
  * or two stated units that differ never pair. At the same price, either the descriptions are alike
- * (SAME_FEE) or one line's printed fee name sits in the other's quote and singles the fee out
- * (`named`), with both families known and equal and the products not different. At a different price, only alike descriptions
+ * (SAME_FEE) or one line's printed fee name sits in the other's quote and singles the fee out, or
+ * a generic reader name's quote is the same printed line as the key's (`named`), with both families
+ * known and equal and the products not different. At a different price, only alike descriptions
  * pair (a wrong price). Null when nothing ties them. */
 export type Judgement = { like: number; price: boolean; named: boolean } | null;
 
@@ -178,7 +203,7 @@ export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   if ((kf && rf && kf !== rf) || unitsClash(k, r)) return null;
   const like = sameFee(k, r), price = samePrice(k, r);
   const named = price && kf != null && kf === rf && !productsDiffer(k, r)
-    && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like));
+    && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like) || (genericName(r, kf) && quotedSameLine(r, k)));
   return like >= SAME_FEE || named ? { like, price, named } : null;
 }
 
@@ -193,15 +218,16 @@ function wilson(hits: number, n: number): [number, number] | null {
 function finish(c: Counts): Score {
   return {
     ...c,
-    precision: c.readerFees ? c.matched / c.readerFees : null,
+    precision: c.readerFees - c.againstUnscored ? c.matched / (c.readerFees - c.againstUnscored) : null,
     recall: c.keyLines ? c.matched / c.keyLines : null,
-    precisionInterval: wilson(c.matched, c.readerFees),
+    precisionInterval: wilson(c.matched, c.readerFees - c.againstUnscored),
+    precisionWorstCase: c.readerFees ? c.matched / c.readerFees : null,
     recallInterval: wilson(c.matched, c.keyLines),
   };
 }
 
 const empty = (): Counts => ({
-  keyLines: 0, readerFees: 0, matched: 0, wrongPrice: 0, extra: 0, missed: 0, audienceMixUps: 0, unitMismatches: 0,
+  keyLines: 0, readerFees: 0, againstUnscored: 0, matched: 0, wrongPrice: 0, extra: 0, missed: 0, audienceMixUps: 0, unitMismatches: 0,
 });
 
 /** The pairs the rule makes for one institution: indexes into `key` (scored lines only, no
@@ -225,12 +251,67 @@ export function pairUp(scoredKey: FeeLine[], reader: FeeLine[]): { k: number; r:
   return chosen;
 }
 
+/** The percentages printed in a quote, as numbers (".2%" is 0.2, "1.00%" is 1). */
+export function printedPercents(quote: string): number[] {
+  return [...quote.matchAll(/(\d+(?:\.\d+)?|\.\d+)\s*%/g)].map((m) => Number(m[1]));
+}
+
+/** True when the key could not have scored this reader fee's kind of price: the reader also says
+ * the price varies, or it is a percent fee whose percentage is printed in the key line's own quote
+ * (the DB1 key records every percent fee as varies). A flat, free or range price facing a varies
+ * key line is an answer the key cannot confirm, so it stays an extra. */
+export function keyCannotScore(k: FeeLine, r: FeeLine): boolean {
+  if (r.priceKind === 'varies') return true;
+  return r.priceKind === 'rate' && r.ratePct != null
+    && printedPercents(k.quote).some((p) => cents(p) === cents(r.ratePct));
+}
+
+/** Whether a reader fee is the same printed line as a key line with no scorable price ('varies'),
+ * and its own price is one the key cannot score (`keyCannotScore`): same family (both known), no
+ * clash of stated unit or product, and the quotes are the same line (`quotedSameLine`) or the
+ * fee-name test passes. */
+export function judgeUnscored(k: FeeLine, r: FeeLine): number | null {
+  const kf = familyOf(k, true), rf = familyOf(r, false);
+  if (kf == null || kf !== rf || unitsClash(k, r) || productsDiffer(k, r) || !keyCannotScore(k, r)) return null;
+  const like = sameFee(k, r);
+  return quotedSameLine(r, k) || namePasses(r, k, kf, like) || namePasses(k, r, kf, like) ? like : null;
+}
+
+/** Every judgement for one institution, so a person can see which line each fee took. `pairs` are
+ * pairs with scored key lines (`pairUp`). `unscored` are reader fees left over from those pairs
+ * that are the same printed line as a key line with no scorable price: neither a match nor an
+ * extra, left out of precision. One to one, the most alike first, ties in key then reader order. */
+export function judgeInstitution(key: FeeLine[], reader: FeeLine[]): {
+  scoredKey: FeeLine[]; pairs: { k: number; r: number }[]; unscoredKey: FeeLine[]; unscored: { k: number; r: number }[];
+} {
+  const scoredKey = key.filter((k) => k.priceKind !== 'varies');
+  const unscoredKey = key.filter((k) => k.priceKind === 'varies');
+  const pairs = pairUp(scoredKey, reader);
+  const taken = new Set(pairs.map((p) => p.r));
+  const candidates: { k: number; r: number; like: number }[] = [];
+  unscoredKey.forEach((k, ki) => reader.forEach((r, ri) => {
+    if (taken.has(ri)) return;
+    const like = judgeUnscored(k, r);
+    if (like != null) candidates.push({ k: ki, r: ri, like });
+  }));
+  candidates.sort((a, b) => b.like - a.like || a.k - b.k || a.r - b.r);
+  const keyUsed = new Set<number>();
+  const unscored: { k: number; r: number }[] = [];
+  for (const c of candidates) {
+    if (keyUsed.has(c.k) || taken.has(c.r)) continue;
+    keyUsed.add(c.k); taken.add(c.r);
+    unscored.push({ k: c.k, r: c.r });
+  }
+  return { scoredKey, pairs, unscoredKey, unscored };
+}
+
 function scoreInstitution(key: FeeLine[], reader: FeeLine[]): Counts {
   const c = empty();
-  const scoredKey = key.filter((k) => k.priceKind !== 'varies');
+  const { scoredKey, pairs, unscored } = judgeInstitution(key, reader);
   c.keyLines = scoredKey.length;
   c.readerFees = reader.length;
-  for (const p of pairUp(scoredKey, reader)) {
+  c.againstUnscored = unscored.length;
+  for (const p of pairs) {
     const k = scoredKey[p.k], r = reader[p.r];
     if (!samePrice(k, r)) { c.wrongPrice++; continue; }
     c.matched++;
@@ -239,7 +320,7 @@ function scoreInstitution(key: FeeLine[], reader: FeeLine[]): Counts {
     if ((k.unit ?? 'other') !== (r.unit ?? 'other')) c.unitMismatches++;
   }
   c.missed = c.keyLines - c.matched - c.wrongPrice;
-  c.extra = c.readerFees - c.matched - c.wrongPrice;
+  c.extra = c.readerFees - c.againstUnscored - c.matched - c.wrongPrice;
   return c;
 }
 

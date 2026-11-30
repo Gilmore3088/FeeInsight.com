@@ -44,6 +44,8 @@ export interface ScoreSummary {
   recallInterval: [number, number] | null;
   keyLines: number;
   readerFees: number;
+  againstUnscored?: number; // reader fees on key lines with no scorable price, left out of precision
+  precisionWorstCase?: number | null; // precision with every left-out fee counted as an error
   matched: number;
   wrongPrice: number;
   extra: number;
