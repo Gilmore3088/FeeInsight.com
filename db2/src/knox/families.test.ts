@@ -104,3 +104,45 @@ test('should_send_back_a_fee_whose_family_is_not_on_the_list_instead_of_filing_i
   assert.equal(r.turns, 2, 'the stray family was sent back');
   assert.deepEqual(r.families, ['wire']);
 });
+
+test('should_record_a_drilled_box_read_as_one_time_as_per_item', async () => {
+  const box = { ...handIn('safe_deposit_box'), unit: 'one_time' };
+  const r = await readDocument(readInput(client([JSON.stringify({ action: 'submit', fees: [box] })])));
+  assert.equal(r.fees[0].unit, 'per_item');
+});
+
+test('should_keep_a_price_that_sits_past_blank_lines_in_the_excerpt', () => {
+  const text = ['Welcome', '', 'Fee Description', '', 'Copy of Check', '', 'Fee Amount', '', '$2.00', '', 'Thank you for banking with us'].join('\n');
+  const ex = excerpt(storedTextSource(9, text, null));
+  assert.match(ex.text, /Copy of Check\n\nFee Amount\n\n\$2\.00/);
+});
+
+test('should_show_the_priced_fee_table_first_when_a_long_document_passes_the_limit', () => {
+  const prose = Array.from({ length: 400 }, (_, i) => `Overdraft rules paragraph ${i} explains how items are presented.`).join('\n');
+  const table = ['FEE SCHEDULE', 'Stop Payment | $30.00', 'Wire Transfer (Outgoing) | $25.00', 'Notary Service | Free'].join('\n');
+  const text = `${prose}\n${'Filler line\n'.repeat(10)}${table}`;
+  const ex = excerpt(storedTextSource(10, text, null), 2_000);
+  assert.ok(ex.shownChars <= 2_000);
+  assert.match(ex.text, /Stop Payment \| \$30\.00/);
+  assert.match(ex.text, /Notary Service \| Free/);
+});
+
+test('should_pick_box_sizes_escheat_and_club_withdrawal_lines', () => {
+  const lines: [string, Family][] = [
+    ['Annual Rent Size 3×5 | $25.00', 'safe_deposit_box'], ['05″x10″x22″ | $60.00 per year', 'safe_deposit_box'],
+    ['Escheatment Processing | $100', 'dormant'], ['Unclaimed property fee $25', 'dormant'],
+    ['Holiday Club Withdrawal | $3', 'early_closure'],
+  ];
+  for (const [l, f] of lines) assert.ok(familiesIn(l).includes(f), `${f}: "${l}"`);
+});
+
+test('should_define_paid_nsf_escheat_club_and_interim_statements_in_one_family_each', () => {
+  const meaning = Object.fromEntries(FAMILY_DEFS.map((d) => [d.id, d.meaning]));
+  assert.match(meaning.overdraft, /paid NSF/);
+  assert.match(meaning.nsf, /Not an item the line says was paid \(overdraft\)/);
+  assert.match(meaning.dormant, /escheat/);
+  assert.match(meaning.early_closure, /club account/);
+  assert.match(meaning.paper_statement, /interim, additional, special statement\), is research_copy/);
+  assert.match(meaning.research_copy, /interim or extra statement/);
+  assert.match(SYSTEM_PROMPT, /per_statement \(each statement cycle; a copy of a statement is per_item\)/);
+});

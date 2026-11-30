@@ -279,6 +279,44 @@ characters a document instead of the three-family excerpt, the prompt about 2,00
 submit about 3,000 tokens out: about $0.045 a Knox call, about 3 calls for each of 65 documents
 ($9), plus about 150 Darwin calls for about 2,000 fees ($2 to $3). A three-family run cost $3.33.
 
+## Whole-key extras, wrong prices and misses (2026-11-30, branch db2/allfam-extras)
+Atlas run `atlas-2026-11-30T19-00-34-246Z` (Knox prompt 6, all families), scored on the whole
+practice key: P 79.1%, R 65.6%, matched 1,408, wrong price 14, extra 357, missed 725. Every extra
+and wrong price, and 182 of the 474 misses in a family (spread across families), were traced to
+the text with Deming's pairing rule. The other 251 misses are key lines outside the 23 families.
+
+| Cause | Extras | Wrong price | Misses (sample of 182) |
+|---|---|---|---|
+| (a) scorer: key quote runs on or a generic name (41), Knox "varies" fees against unscored key lines (42), percent fees the key records as varies (56) | 139 | 5 | 18 |
+| (b) key: quote with no fee name or only a price (63), fee in the text the key leaves out (83), key's family (8), key's unit (1) | 155 | 9 | 47 |
+| (c) twin: business row the key leaves out, product rows, key lines repeated | 13 | 0 | 5 |
+| (d) Knox's family ("paid NSF" as nsf, interim statement as paper_statement) 4; outside the families (own-network or non-customer ATM, card dispute) 7 | 11 | 0 | 3 |
+| (e) Knox misread: unit (one_time for a drilled box or replacement card, per_statement for a statement copy) blocks the pair; price misreads none | 33 | 0 | 11 |
+| (f) Knox missed a fee in its excerpt (escheat, club withdrawal, free entries, business monthly fees) | 0 | 0 | 34 |
+| (g) fee not in Knox's excerpt (price past blank lines, past 60,000 characters, box sizes with "×") | 0 | 0 | 33 |
+| (h) other: stored text with columns split apart, so no quote holds name and price (21); free allowances ("first 3 free") the key records as their own line (13); 3 unclear | 6 | 0 | 31 |
+
+"Unit differences 612": 553 are a key line with unit `other` (not stated) against a stated Knox
+unit, which the scorer counts but never uses; 59 are a key unit against Knox's `other`. The unit
+rule matters elsewhere: 39 same-fee pairs never form because the units clash, and in about 31
+Knox is wrong (a fee charged each time read as `one_time`, a statement copy read as
+`per_statement`). Fixed on principle (`docs/fee-record.md`, `src/fees/units.ts`).
+
+Changes, reader side only (scorer and keys untouched): Knox prompt 7 defines each unit, and plain
+code settles `one_time` without a word of "once" and a statement copy at `per_statement` to
+`per_item`; the line picker counts only lines with words as context, ranks priced parts first past
+the limit, and knows "×"/"″" sizes, escheat and club withdrawals (`docs/families.md`: key lines
+shown with name and price 1,329 to 1,397 of 1,403); family meanings (shared by Knox and Darwin
+prompt 5): a paid NSF item is overdraft, escheat is dormant, a club early withdrawal is
+early_closure, an interim or extra statement is research_copy.
+
+Effect without a model call: the unit rule applied to the run's own verdicts gives P 80.7% (78.8
+to 82.4), R 66.8%, matched 1,435, extra 330 (56 units changed). Inside run-to-run noise (about 2
+points) but the same verdicts, so the 27 added pairs are the rule alone. The prompt, family and
+line-picking changes can only be measured by a paid run; the misses they address are at most
+about 34 (f) and 33 (g) in the sample of 182, so roughly 80 to 150 key lines on the whole key if
+Knox reads them. No casebook case: no repo fixture holds these texts (`docs/casebook.md`).
+
 ## Hamilton: the publisher (2026-11-30, branch db2/hamilton)
 Built in `src/hamilton/` (plain code, no model, no database, no network; rules in
 `docs/hamilton.md`). Atlas's last stage, skipped with a reason unless the run is complete and its

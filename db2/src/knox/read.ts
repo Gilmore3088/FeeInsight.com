@@ -8,6 +8,7 @@ import { applyCheck } from '../fees/publish.ts';
 import { AUDIENCES, PRICE_KINDS, UNITS, toFeeLine, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
 import type { FeeLine, PriceKind } from '../deming/score.ts';
 import { isFamily } from '../fees/families.ts';
+import { settleUnit } from '../fees/units.ts';
 import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
 
@@ -72,6 +73,7 @@ export function toRecord(raw: any, input: ReadInput): { record: FeeRecord; famil
     quoteCheckedAt: null, quoteCheckVersion: null,
   };
   if (priceKind === 'free' && record.amountUsd === 0) record.amountUsd = null;
+  record.unit = settleUnit(record);
   return { record, family: isFamily(raw?.family) ? raw.family : null };
 }
 
