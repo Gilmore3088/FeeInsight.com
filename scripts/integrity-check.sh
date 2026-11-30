@@ -33,6 +33,7 @@ check "null-amount flat published rows" "$(psql "$DB" -tAc "select count(*) from
 check "registry rows missing state/charter/tier" "$(psql "$DB" -tAc "select count(*) from institution_sources where state_code is null or charter_type is null or asset_size_tier is null")"
 
 echo "── integrity: provenance & freshness (warnings) ──"
+check "state-chartered credit unions named Federal" "$(psql "$DB" -tAc "select count(*) from institution_sources where regulatory_status='active' and charter_type='credit_union' and cu_charter_type='state' and institution_name ilike '%federal credit union%'")" soft
 check "published rows w/o any source link" "$(psql "$DB" -tAc "select count(*) from published_fee_records where rolled_back_at is null and source_url is null and document_r2_key is null")" soft
 check "institutions fully unsourced" "$(psql "$DB" -tAc "select count(*) from (select institution_id from published_fee_records where rolled_back_at is null group by 1 having count(*) filter (where source_url is not null or document_r2_key is not null)=0) x")" soft
 check "sources failing 5+ consecutive" "$(psql "$DB" -tAc "select count(*) from institution_sources where consecutive_failures >= 5")" soft
