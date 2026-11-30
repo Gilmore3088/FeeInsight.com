@@ -17,7 +17,6 @@ A document line that holds two prices (a consumer price and a business price, sa
 | Category | no | From one fixed list. Empty means "not yet sorted". It is never a guess. Not set yet: Knox and Darwin carry each fee's family (`docs/families.md`) beside the record; making it the category is a later piece. |
 | Price kind | yes | `flat`, `rate`, `range`, `free` or `varies`. |
 | Amount, highest amount, percent | by kind | As printed. See the rules below. |
-| Minimum and maximum charge | no | A rate's dollar minimum and maximum, as printed ("1.5%, $3 minimum", "greater of 2% or $15", "1%, $25 maximum"). Only a rate has them. Added by `0005_rate_limits.sql`. |
 | Unit | yes | `per_item`, `per_day`, `per_month`, `per_quarter`, `per_year`, `per_statement`, `one_time`, `per_hour` or `other`. |
 | Conditions | no | Tiers, waivers, limits and minimums, as written. |
 | Product | no | The account the fee applies to, if the document names one. |
@@ -31,12 +30,8 @@ The table also keeps when the quote check last passed and which version of the c
 ### Rules for the numbers
 - **Flat** needs an amount.
 - **Range** needs a lowest and a highest amount, and the highest cannot be below the lowest.
-- **Rate** needs a percent, and holds no dollar amount. A dollar minimum or maximum that comes
-  with the percent is part of the price: `rateMinUsd` ("3%, $10 minimum", "$5 or 1%, whichever is
-  greater", "greater of 2% or $15") and `rateMaxUsd` ("1%, $25 maximum", "lesser of 3% or $10").
-  The maximum cannot be below the minimum. Only a rate holds them; a dollar fee's minimum stays in
-  the conditions. The percent stays the price the scorer compares: the scorer is unchanged and
-  does not read the two limits.
+- **Rate** needs a percent, and holds no dollar amount. A minimum or a cap that comes with a
+  percent ("3%, $10 minimum") goes in the conditions.
 - **Free** has an amount of zero or none.
 - **Varies** needs no number.
 - A percent fee is never mixed with dollar fees: only a rate row holds a percent.
@@ -84,7 +79,7 @@ names the page the quote was found on. It passes only when **all** of these hold
    quote, ignoring case. The words "fee", "charge", "the", "and", "for", "per" and "each" do not
    count, unless the name has no other word. A name with no word that long ("PO") must appear whole.
 
-The check has a version, `quote-check-3` (it added a rate's minimum and maximum). It changes whenever the same fee and text could get a
+The check has a version, `quote-check-2`. It changes whenever the same fee and text could get a
 different answer.
 
 ### What counts as the price being in the quote
@@ -115,23 +110,6 @@ Some cases worth knowing:
   zero ("up to $20") need not show the zero, when the quote or the conditions say "up to", "not to
   exceed", "no more than", "maximum" or "max". The top end must still be found.
 - **Rate**: the percent must be in the quote as a percent: `1.5%`, `1.50 %`, `1.5 percent`.
-  A recorded minimum or maximum must be in the quote as a dollar figure, and the word that makes
-  it one must be tied to that figure (`src/fees/rate-limits.ts`), in the same clause (a comma,
-  bracket, bar, colon, semicolon or full stop ends a clause):
-  - next to it: "$3 minimum", "minimum $3", "min $3", "minimum charge of $3"; "$25 maximum",
-    "max $25", "capped at $25". A word before the figure counts only when the figure is not
-    followed by the other side's word ("$3 minimum $25 maximum" gives $3 as the minimum, never $25);
-  - or a formula that sets the figure against the percent, in the same sentence: "greater of 2%
-    or $15", "$5 or 1%, whichever is greater" (minimum); "lesser of 3% or $10", "$10 or 3%,
-    whichever is less" (maximum).
-  An amount the percent applies to is a threshold, not a limit: "greater than $100", "over $100",
-  "up to $500", "at least $1,000 balance". So "1.5%, $3 minimum, $25 maximum" cannot store $25 as
-  the minimum, "1.5% (min $3); wire $25" cannot store $25 as the minimum, and "$3 min. Max check
-  $5,000" cannot store $5,000 as the maximum (`quote-check-3`).
-- **Stored runs checked before `quote-check-3`** (every run so far passed `quote-check-2`) are held
-  by Hamilton (`quote_check_not_current`) until their fees are checked again under this version.
-- **Not yet published:** Hamilton does not publish or diff a rate's minimum and maximum. That is a
-  follow-up; today a published rate shows its percent only.
 - **Free**: the quote must say so, as a whole word: free, no charge, no fee, n/c, waived, included,
   complimentary, none, or a dollar figure of zero (`$0`, `$0.00`). "Freedom" and `$0.50` do not count.
 - **Varies**: no number is needed, but the quote must be at least two words. If a number is stored

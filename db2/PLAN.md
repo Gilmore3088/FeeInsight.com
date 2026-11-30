@@ -416,18 +416,11 @@ key-corrections batch: inst 69 "Rushed Debit Card Request | $30", inst 69 "Perso
 inst 7526 "Foreign Item Returned | $40–$100/item". The PR lists every new pair and every fee left out with its key line.
 DB1's baseline (70.3% / 59.2%) is not rescored: its live fees are not in any local file.
 
-## Formula prices and six more families (2026-11-30, branch db2/formulas-families)
-Reader side only; the scorer and the keys are unchanged, and no model was called.
-- **Formula prices.** A percent fee keeps its dollar minimum and maximum as part of its price,
-  `rateMinUsd` and `rateMaxUsd` ("1.5%, $3 minimum", "greater of 2% or $15", "1%, $25 maximum"),
-  instead of losing them to the conditions. Only a rate holds them. The quote check
-  (`quote-check-3`) needs each in the quote as a dollar figure with a word that makes it a minimum
-  or a maximum. Knox's prompt (`knox-prompt-8`) says so; Darwin sees both fields and its prompt
-  (`darwin-prompt-6`) calls a swapped or misplaced one a wrong price. Table columns:
-  `0005_rate_limits.sql`. The word must be tied to its own figure in the same clause ("$3
-  minimum", "min $3") or a formula ("greater of 2% or $15"); a threshold ("greater than $100",
-  "up to $500") is not a limit. Hamilton does not publish or diff the two limits yet (follow-up),
-  and holds fees from runs checked under `quote-check-2` until they are checked again.
+## Six more families (2026-11-30, branch db2/formulas-families)
+Reader side only; the scorer and the keys are unchanged, and no model was called. Knox's prompt
+(`knox-prompt-8`) and Darwin's (`darwin-prompt-6`) read the new meanings and no longer call IRA,
+night deposit or buying a gift card "in no family". A rate's minimum and maximum charge are a
+separate piece (branch db2/rate-limits); the quote check stays `quote-check-2`.
 - **29 families.** `ira` (18 key lines), `ach` (28), `night_deposit` (5, plus 29 bags DB1 filed
   as "unmapped"), `gift_card` (26), `courier` (9, 7 priced), `mobile_deposit` (8). Recall ceiling
   on the practice key: 1,891 to 1,983 of 2,147 priced lines (88.1% to 92.4%; 93.7% counting the

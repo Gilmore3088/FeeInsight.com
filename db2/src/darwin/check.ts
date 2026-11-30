@@ -131,8 +131,7 @@ export function view(id: number, f: FeeToCheck): FeeView {
   const r = f.record;
   return {
     id, family: f.family, feeName: r.feeName, quote: r.quote, page: r.page, priceKind: r.priceKind,
-    amountUsd: r.amountUsd, amountMaxUsd: r.amountMaxUsd, ratePct: r.ratePct,
-    rateMinUsd: r.rateMinUsd ?? null, rateMaxUsd: r.rateMaxUsd ?? null, unit: r.unit,
+    amountUsd: r.amountUsd, amountMaxUsd: r.amountMaxUsd, ratePct: r.ratePct, unit: r.unit,
     conditions: r.conditions, product: r.product, audience: r.audience,
   };
 }

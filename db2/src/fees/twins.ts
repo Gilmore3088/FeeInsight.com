@@ -6,7 +6,7 @@
 // two rows that name different audiences. Other families are left alone: one account can
 // carry two different overdraft or NSF fees at the same price.
 
-import { priceKey, type FeeRecord } from './record.ts';
+import type { FeeRecord } from './record.ts';
 
 export const TWIN_FAMILY = 'monthly_maintenance';
 const NAMED_AUDIENCES = new Set(['consumer', 'business', 'both']);
@@ -17,7 +17,8 @@ const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export function accountFeeKey(family: string | undefined, record: FeeRecord): string | null {
   const product = record.product;
   if (family !== TWIN_FAMILY || !product || !plain(product)) return null;
-  return [record.institutionId, priceKey(record), plain(product)].join('|');
+  const price = [record.priceKind, record.amountUsd, record.amountMaxUsd, record.ratePct].join('|');
+  return [record.institutionId, price, plain(product)].join('|');
 }
 
 /** Two rows can be one fee only when they do not name different audiences. */

@@ -19,7 +19,7 @@ function rec(over: Partial<FeeRecord>): FeeRecord {
     institutionId: 900000003, sourceDocumentId: 900000003, page: null, quote: '', feeName: '', category: null,
     priceKind: 'flat', amountUsd: null, amountMaxUsd: null, ratePct: null, unit: 'per_item', conditions: null, product: null,
     audience: 'consumer', documentDate: null, readAt: T0.toISOString(), runId: 'knox-r', status: 'checked',
-    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-3', ...over,
+    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-2', ...over,
   };
 }
 const statement: FeeToCheck = { family: 'paper_statement', record: rec({ quote: 'Copy of Statement $5.00', feeName: 'Copy of Statement', amountUsd: 5 }) };
