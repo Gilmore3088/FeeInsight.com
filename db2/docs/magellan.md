@@ -1,0 +1,151 @@
+# Magellan: find and fetch each institution's fee sources
+
+Code: `src/magellan/`. Tests beside it (run with `npm test`; they use a fake web and a fake model,
+so no real site is fetched and no money is spent). Labels: `docs/sources.md`. Output feeds Rosetta
+(`docs/converter.md`).
+
+## One job
+For each institution (id, name, home page address, given as data), find its current consumer fee
+schedule and its other public fee sources, fetch them, and store each one with its fetch date,
+content hash (SHA-256), address, content type and labels. Anything fetched more than 90 days ago is
+fetched again.
+
+## Who does what
+| Part | Plain code or model | File |
+|---|---|---|
+| Choosing which links are fee sources, opening pages to look further, and labelling each source (content kind, role, printed date) | the model, through the one capped wrapper | `find.ts`, `prompt.ts` |
+| Fetching, robots.txt, refusals, spacing requests, following redirects | plain code | `fetcher.ts`, `robots.ts` |
+| Reading links and site maps, ranking links by generic fee words, the format label | plain code | `links.ts` |
+| Storing files and rows, one primary per institution, freshness, the review list | plain code | `store.ts` |
+| Status and find tier of the institution | plain code, from what was stored | `find.ts` (`finish`) |
+
+Budgets per institution: 6 model calls (`MAX_TURNS`), 25 page and file requests (`MAX_FETCHES`;
+robots.txt reads are not counted), 3 site map files. The run's spend is held by the wrapper's cap
+($400) and a run budget (`--budget-usd`, at most the $200 pause point) set as the wrapper's pause
+point. Every call is in the ledger with agent `magellan`.
+
+## How it finds (the tiers in `docs/sources.md`)
+1. Fetch the home page and rank its links (anchors, frames and embedded files) by generic fee
+   words. Sign-in, apply, enroll and contact links are never candidates.
+2. Read the site maps named in robots.txt and `/sitemap.xml` (zipped `.xml.gz` ones are opened;
+   one that cannot be opened is noted); addresses with fee words become candidates too.
+3. The model sees the best 40 candidates, and may open up to 3 pages a turn (a disclosures or
+   forms page) to see their text and links, store up to 5 sources a turn, or say done.
+
+The institution's status is then set in plain code:
+| Outcome | `source_status` | `find_tier` |
+|---|---|---|
+| A consumer or combined fee schedule stored, linked from the home page | `found` | 1 |
+| The same, reached by opening pages or from the site map | `found` | 2 |
+| Only partial sources (product, FAQ, overdraft, Truth in Savings and so on) | `assembled` | 4 |
+| Nothing found | `not_published` | 5 |
+| The institution's own site refused; or robots.txt forbids the home page; or nothing was stored and robots.txt forbade an address the model chose | `blocked_for_automation` | none |
+| The home page could not be fetched, or the own site went down or busy before a schedule was stored | `not_searched` (searched again next run) | none |
+
+Tier 3 (a real browser) is not built. A page with almost no text without its scripts is labelled
+`js_page` and its row says it needs a real browser.
+
+## Labels set on every stored row
+The rows have the columns of `source_documents` (migrations 0001 and 0002): `url`, `fetchedAt`,
+`contentSha256`, `mimeType`, `storagePath`, `format`, `contentKind`, `role`, `linkStatus`
+(`linked` when a page links to it, `unknown` when only the site map lists it), `fetchedVia`
+(`plain`), `printedDate`, `clickPath` (for example "home page > Disclosures > Fee Schedule"),
+`labelledBy` (the run) and `notes`.
+- `format` comes from the file's first bytes and shape, not from the model: a PDF with fonts is
+  `text_pdf`, without is `image_pdf`; pages are `web_page`, `js_page`, `tabbed_page` or
+  `embedded_viewer`. Rosetta still checks the first bytes against the label.
+- `contentKind` comes from the model; an unknown label becomes `other`.
+- At most one `primary` per institution, and only a consumer or combined fee schedule can be
+  primary. A second one is kept as `supporting`, with a note. `out_of_scope` material is kept
+  with role `out_of_scope`, so it is not fetched again.
+- The same file reached by two links in one search is stored once. A file stored before and found
+  again takes the role it is given now, so an old `superseded` row only comes back if labelled so.
+- A page or file that asks not to be indexed (`noindex` or `none` in an `X-Robots-Tag` header or a
+  robots meta tag, for every crawler or for ours by name) is not stored, on a find or a re-fetch;
+  the report says so. A page that says `nofollow` (or `none`) gives no links to follow.
+
+## Being a polite, honest visitor
+- **User-Agent**: `FeeInsightDB2-Magellan/1.0 (fee schedule research; public pages only; obeys
+  robots.txt; contact <contact>)`. The contact is required (`--contact`), so the address is not
+  kept in code.
+- **robots.txt** is read once per host before any page of it. The group that names
+  `FeeInsightDB2-Magellan` exactly (any case) is used, else the `*` group; longest rule wins, a tie
+  goes to Allow. Lines may end in CR, LF or both. Redirects of robots.txt are followed (at most 5)
+  and the file they end at is used. Each hop's host is checked against hosts already refused or
+  busy in the run, and a refusal or outage on a hop is recorded under that hop's host. A chain
+  ending in a 4xx means there is no file, so no rules (RFC 9309); a 401, 403 or 429 on any hop is
+  a refusal. No answer, a 5xx, a loop or a redirect to nothing means nothing on that host is
+  fetched in the run. A Crawl-delay over 60 seconds is treated as a refusal.
+- **A refusal** is a 401, 403 or 429, a bot challenge header (`cf-mitigated`,
+  `x-amzn-waf-action`), or a short page asking to prove the visitor is human ("captcha", "verify
+  you are human"). Weaker words ("access denied", "unusual traffic") count only on a page that did
+  not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
+  (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
+  again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
+  - Magellan remembers the hosts each institution was seen on (`seenHosts`: its home page host,
+    where the home page landed, and the hosts of its stored sources; subdomains count). When any
+    of them refuses, or anything on the way to the home page does, all work on the institution
+    stops and it is marked `blocked_for_automation`. Later runs skip it: a person clears it by
+    supplying the source by hand (`fetched_via = 'manual'`). Nothing is retried around a refusal.
+  - When an unrelated host refuses: during a search, only that source is skipped, with a note;
+    during a re-fetch (a stored address now redirects there), the row is marked with the host and
+    time (`refusedHost`, `refusedAt`), is never fetched again, and the institution goes on the
+    review list (`source_host_refused`). A search that keeps nothing because other sites refused
+    is also listed as `source_host_refused` (`refusedElsewhere`), not as not published.
+  - The own-host test is deliberately broad: any stored source's host counts as the institution's
+    own. A document host shared by many institutions that refuses therefore blocks each
+    institution that stored a source there. That errs on the side of asking a person, which the
+    hard rules prefer; it is the reviewer-accepted design (review of #3046).
+- **Busy or down**: a 5xx or no answer leaves that host alone for the rest of the run. It is not a
+  refusal and blocks nothing; stored rows are left as they are and the next run tries again. An
+  institution whose own site is down or busy three runs in a row (`busyRuns`) goes on the review
+  list (`site_down_or_busy`). A stale source on a host other than the home page's that is busy, or
+  that robots.txt now forbids, is counted per row (`unavailableRuns`); after three runs in a row it
+  is no longer retried and the institution goes on the review list (`source_host_unavailable`). A
+  successful fetch starts the count over.
+- **Spacing**: at least 2 seconds between requests to one host, or the Crawl-delay when longer,
+  counted from the robots.txt request too. Institutions are visited one at a time.
+- **Only GET**, no cookies, no forms, no sign-in. An address carrying a user name or password is
+  not fetched. Redirects are followed by hand (at most 5), and each new host's robots.txt is obeyed.
+  Files over 25 MB are not stored; the limit holds while reading, even with no stated length.
+
+## Freshness
+| State | What a run does |
+|---|---|
+| Never searched | Find |
+| `found` or `assembled`, every source fetched within 90 days | Nothing |
+| A source fetched over 90 days ago | Re-fetch each such source; fresher ones are left alone. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410), or that now says noindex, is marked `superseded`, and the institution is searched again. A refusal by a host the institution was seen on blocks it; by an unrelated host, marks the row (see above). Anything else (busy, forbidden, out of fetch budget) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
+| `not_published`, checked within 90 days | Nothing; after 90 days, find again |
+| `blocked_for_automation` | Nothing, ever, until a person clears it |
+
+`seenHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
+database columns; the loader will put them in the notes.
+
+## Nothing dropped silently
+Every request is in the run file with its address, status and outcome. The state, the review list
+and the run file are written together after every institution. Every failed or forbidden
+fetch is in that institution's `problems`. Blocked and not published institutions are on the review
+list with the reason and what was checked. An institution the run did not finish, or did not reach
+because the spend cap stopped it, is listed with the reason and keeps no status, so the next run
+searches it.
+
+## Run it
+```
+node src/magellan/cli.ts --institutions <list.json> --out out/magellan --ledger out/ledger.jsonl \
+  --contact <operator email or web address> --model <id> --input-price <usd per million> \
+  --output-price <usd per million> --budget-usd <n>
+```
+`list.json` is `[{ "id": 1, "name": "...", "homeUrl": "https://..." }]`. `ANTHROPIC_API_KEY` is read
+from the environment. `out/` is gitignored. It writes:
+- `out/magellan/state.json`: the `source_documents` rows and the source columns of `institutions`.
+- `out/magellan/files/<sha256>.<ext>`: each file, once.
+- `out/magellan/review-list.json`: what the `source_review_list` view shows, plus `site_down_or_busy`, `source_host_refused` and `source_host_unavailable`.
+- `out/magellan/runs/<run id>.json`: what happened to each institution, the spend, and every request.
+
+To read a stored file: `node src/rosetta/convert-cli.ts out/magellan/<storagePath> <format>`.
+
+## Not built yet
+- Loading `state.json` into the DB2 database. The rows already fit the existing tables, so no
+  migration is needed; the loader waits on access to the DB2 project.
+- Tier 3, a real browser for pages built by scripts.
+- No real site has been fetched and no model money spent: the find rate is unknown.
