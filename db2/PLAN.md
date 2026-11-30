@@ -370,6 +370,13 @@ Practice-key corrections (separate commit): 11 proposed in `docs/practice-key-co
 words, applied only when James accepts it line by line (`npm run key:correct`). With all 11, on
 the runs' own families: 91.3% / 62.4%, 89.4% / 71.8%, 91.4% (87.5 to 94.2) / 72.6%.
 
+Batch 2 (`docs/practice-key-corrections-2.md`, K0012 to K0162, same JSON file): 151 more, found
+from the key-caused extras and misses of `atlas-2026-11-30T19-55-38-139Z` on the whole key. 60
+quotes extended to the fee's printed name, 14 fees the key leaves out, 5 wrong prices, 58 percent
+prices the key records as "varies", 14 units or families against the key's own rules. All decisions
+empty. If all were accepted (scratch copy only): P 79.7% to 86.5%, R 71.0% to 74.5% on that run;
+with batch 1 too, 86.9% / 74.9%. Same-run numbers, so a new run will gain less.
+
 DB1's baseline must be rescored by the same rule before any comparison: DB1's live fees
 (`node src/copy/db1-cli.ts live-fees <export>`) are not in any local file, so that number is
 not yet known. Waiting on James's decision.

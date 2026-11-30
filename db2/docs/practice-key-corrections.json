@@ -1,7 +1,7 @@
 {
  "name": "practice-key-corrections-2026-11-30",
  "forKey": "db1-practice-confirmed",
- "proposedBy": "Deming scoring session (Claude), 2026-11-30, from the stored texts in db1-practice-texts.json",
+ "proposedBy": "Deming scoring session (Claude), 2026-11-30, from the stored texts in db1-practice-texts.json. K0001-K0011: batch 1 (docs/practice-key-corrections.md). K0012 onward: batch 2 (docs/practice-key-corrections-2.md), each marked \"batch\": 2 with its \"category\".",
  "rule": "A correction is applied only when a person sets decision to \"accept\" and names themselves in decidedBy.",
  "corrections": [
   {
@@ -248,6 +248,3782 @@
    "add": null,
    "evidence": "Account Protection Transfer Fee | $5.00 per transfer",
    "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0012",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 160,
+   "textId": 13,
+   "line": {
+    "institutionId": 160,
+    "feeName": "cashiers check",
+    "quote": "Customers ................................................................................$10.00 ea.",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Cashier's Checks:\nCustomers ................................................................................$10.00 ea."
+   },
+   "add": null,
+   "evidence": "Cashier's Checks:\nCustomers ................................................................................$10.00 ea.",
+   "why": "The key quote \"Customers ............................................................\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0013",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "wire domestic incoming",
+    "quote": "$15 per wire",
+    "priceKind": "flat",
+    "amountUsd": 15
+   },
+   "change": {
+    "quote": "Incoming Domestic Wire Transfer\n\n(Fee shown when charged as Incoming Wire Fee)\n\n$15 per wire"
+   },
+   "add": null,
+   "evidence": "Incoming Domestic Wire Transfer\n\n(Fee shown when charged as Incoming Wire Fee)\n\n$15 per wire",
+   "why": "The key quote \"$15 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0014",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "wire intl incoming",
+    "quote": "$15 per wire",
+    "priceKind": "flat",
+    "amountUsd": 15
+   },
+   "change": {
+    "quote": "Incoming International Wire Transfers\n\n(Fee shown when charged as Int’l Wire In Fee)\n\n$15 per wire"
+   },
+   "add": null,
+   "evidence": "Incoming International Wire Transfers\n\n(Fee shown when charged as Int’l Wire In Fee)\n\n$15 per wire",
+   "why": "The key quote \"$15 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0015",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "wire domestic outgoing",
+    "quote": "$35 per wire",
+    "priceKind": "flat",
+    "amountUsd": 35
+   },
+   "change": {
+    "quote": "Outgoing Domestic Wire Transfer\n\n(Fee shown when charged as Wire Fee Out)\n\n$35 per wire"
+   },
+   "add": null,
+   "evidence": "Outgoing Domestic Wire Transfer\n\n(Fee shown when charged as Wire Fee Out)\n\n$35 per wire",
+   "why": "The key quote \"$35 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0016",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "wire intl outgoing",
+    "quote": "$45 per wire",
+    "priceKind": "flat",
+    "amountUsd": 45
+   },
+   "change": {
+    "quote": "Outgoing International Wire Transfer sent in U.S. Dollars\n\n(Fee shown when charged as Int’l Wire Fee Out)\n\n$45 per wire"
+   },
+   "add": null,
+   "evidence": "Outgoing International Wire Transfer sent in U.S. Dollars\n\n(Fee shown when charged as Int’l Wire Fee Out)\n\n$45 per wire",
+   "why": "The key quote \"$45 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0017",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "atm international",
+    "quote": "$2.50 per withdrawal, inquiry or transfers at ATMs outside of the U.S., including foreign currency transactions performed in Puerto Rico, and the U.S. Virgin Islands.",
+    "priceKind": "flat",
+    "amountUsd": 2.5
+   },
+   "change": {
+    "quote": "Foreign Country ATM Cash Withdrawal Activity\n\n(Fee shown as Direct S/C – ATM Foreign WD Fee)\n\n$2.50 per withdrawal, inquiry or transfers at ATMs outside of the U.S., including foreign currency transactions performed in Puerto Rico, and the U.S. Virgin Islands."
+   },
+   "add": null,
+   "evidence": "Foreign Country ATM Cash Withdrawal Activity\n\n(Fee shown as Direct S/C – ATM Foreign WD Fee)\n\n$2.50 per withdrawal, inquiry or transfers at ATMs outside of the U.S., including foreign currency transactions performed in Puerto Rico, and the U.S. Virgin Islands.",
+   "why": "The key quote \"$2.50 per withdrawal, inquiry or transfers at ATMs outside of the U.S.\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0018",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "bill pay",
+    "quote": "$30.00 for each paper check sent via overnight delivery",
+    "priceKind": "flat",
+    "amountUsd": 30
+   },
+   "change": {
+    "quote": "Expedited Bill Payment Request\n\nYou enter a Bill Payment request into your RCB Consumer Online Banking service and request the payment to be sent immediately (Fees will show as Exp Bill Pymt Fee)\n\n$6.95 for each expedited electronic payment delivered\n\n$30.00 for each paper check sent via overnight delivery"
+   },
+   "add": null,
+   "evidence": "Expedited Bill Payment Request\n\nYou enter a Bill Payment request into your RCB Consumer Online Banking service and request the payment to be sent immediately (Fees will show as Exp Bill Pymt Fee)\n\n$6.95 for each expedited electronic payment delivered\n\n$30.00 for each paper check sent via overnight delivery",
+   "why": "The key quote \"$30.00 for each paper check sent via overnight delivery\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0019",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 458,
+   "textId": 24,
+   "line": {
+    "institutionId": 458,
+    "feeName": "cashiers check",
+    "quote": "Customer | $10.00 | Internal Transfer | $10.00",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00"
+   },
+   "add": null,
+   "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00",
+   "why": "The key quote \"Customer | $10.00 | Internal Transfer | $10.00\" holds no fee name and runs into the next column (\"Internal Transfer\"). The row above names the fee, \"Cashier’s Check\"; the quote now runs from that name to this price and stops there.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0020",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 458,
+   "textId": 24,
+   "line": {
+    "institutionId": 458,
+    "feeName": "cashiers check",
+    "quote": "Non-Customer | $35.00 | Charge Back Check (loan payment) | $25.00",
+    "priceKind": "flat",
+    "amountUsd": 35
+   },
+   "change": {
+    "quote": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00"
+   },
+   "add": null,
+   "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00",
+   "why": "The key quote \"Non-Customer | $35.00 | Charge Back Check ...\" holds no fee name and runs into the next column. Two rows above, the table names the fee, \"Cashier’s Check\"; the quote now runs from that name to this price and stops there.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0021",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "safe deposit box",
+    "quote": "$35.00",
+    "priceKind": "flat",
+    "amountUsd": 35
+   },
+   "change": {
+    "quote": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00"
+   },
+   "add": null,
+   "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00",
+   "why": "The key quote is the price alone (\"$35.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0022",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "safe deposit box",
+    "quote": "$50.00",
+    "priceKind": "flat",
+    "amountUsd": 50
+   },
+   "change": {
+    "quote": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00"
+   },
+   "add": null,
+   "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00",
+   "why": "The key quote is the price alone (\"$50.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0023",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "safe deposit box",
+    "quote": "$75.00",
+    "priceKind": "flat",
+    "amountUsd": 75
+   },
+   "change": {
+    "quote": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00\n\n5\" x 10\" | $75.00"
+   },
+   "add": null,
+   "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00\n\n5\" x 10\" | $75.00",
+   "why": "The key quote is the price alone (\"$75.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0024",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "safe deposit box",
+    "quote": "$125.00",
+    "priceKind": "flat",
+    "amountUsd": 125
+   },
+   "change": {
+    "quote": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00\n\n5\" x 10\" | $75.00\n\n10\" x 10\" | $125.00"
+   },
+   "add": null,
+   "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00\n\n5\" x 10\" | $75.00\n\n10\" x 10\" | $125.00",
+   "why": "The key quote is the price alone (\"$125.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0025",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "safe deposit box",
+    "quote": "$10.00 - If both keys are lost, the box must be drilled open at a cost determined at opening.",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Replace Lost Key | $10.00 - If both keys are lost, the box must be drilled open at a cost determined at opening."
+   },
+   "add": null,
+   "evidence": "Replace Lost Key | $10.00 - If both keys are lost, the box must be drilled open at a cost determined at opening.",
+   "why": "The key quote \"$10.00 - If both keys are lost, the box must be drilled open at a cost\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0026",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "wire intl outgoing",
+    "quote": "$25.00 per transfer and $30.00 additional",
+    "priceKind": "flat",
+    "amountUsd": 25
+   },
+   "change": {
+    "quote": "Wire Transfers Customer (outgoing) - Foreign | $25.00 per transfer and $30.00 additional"
+   },
+   "add": null,
+   "evidence": "Wire Transfers Customer (outgoing) - Foreign | $25.00 per transfer and $30.00 additional",
+   "why": "The key quote \"$25.00 per transfer and $30.00 additional\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0027",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "money order",
+    "quote": "$3.00 - *No charge to Senior Citizens age 65+, Croix Club members and First Class account holders",
+    "priceKind": "flat",
+    "amountUsd": 3
+   },
+   "change": {
+    "quote": "Money Orders Customer* | $3.00 - *No charge to Senior Citizens age 65+, Croix Club members and First Class account holders"
+   },
+   "add": null,
+   "evidence": "Money Orders Customer* | $3.00 - *No charge to Senior Citizens age 65+, Croix Club members and First Class account holders",
+   "why": "The key quote \"$3.00 - *No charge to Senior Citizens age 65+, Croix Club members and \" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0028",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "cashiers check",
+    "quote": "$4.00 - *No charge to Senior Citizens 65+, Croix Club and First Class account holders",
+    "priceKind": "flat",
+    "amountUsd": 4
+   },
+   "change": {
+    "quote": "Cashier's Check Customer* | $4.00 - *No charge to Senior Citizens 65+, Croix Club and First Class account holders"
+   },
+   "add": null,
+   "evidence": "Cashier's Check Customer* | $4.00 - *No charge to Senior Citizens 65+, Croix Club and First Class account holders",
+   "why": "The key quote \"$4.00 - *No charge to Senior Citizens 65+, Croix Club and First Class \" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0029",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "deposited item return",
+    "quote": "$4.00 per item",
+    "priceKind": "flat",
+    "amountUsd": 4
+   },
+   "change": {
+    "quote": "Return Deposit Item | $4.00 per item"
+   },
+   "add": null,
+   "evidence": "Return Deposit Item | $4.00 per item",
+   "why": "The key quote \"$4.00 per item\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0030",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "document reproduction",
+    "quote": "$2.00",
+    "priceKind": "flat",
+    "amountUsd": 2
+   },
+   "change": {
+    "quote": "Duplicate Statement Copy | $2.00"
+   },
+   "add": null,
+   "evidence": "Duplicate Statement Copy | $2.00",
+   "why": "The key quote \"$2.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0031",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "deposited item return",
+    "quote": "$20.00 per check",
+    "priceKind": "flat",
+    "amountUsd": 20
+   },
+   "change": {
+    "quote": "Collection Item | $20.00 per check"
+   },
+   "add": null,
+   "evidence": "Collection Item | $20.00 per check",
+   "why": "The key quote \"$20.00 per check\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0032",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "coin counting",
+    "quote": "No Charge",
+    "priceKind": "free",
+    "amountUsd": null
+   },
+   "change": {
+    "quote": "Coin Counting - Customer | No Charge"
+   },
+   "add": null,
+   "evidence": "Coin Counting - Customer | No Charge",
+   "why": "The key quote \"No Charge\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0033",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "notary fee",
+    "quote": "No Charge",
+    "priceKind": "free",
+    "amountUsd": null
+   },
+   "change": {
+    "quote": "Notary Public Service - Customer | No Charge"
+   },
+   "add": null,
+   "evidence": "Notary Public Service - Customer | No Charge",
+   "why": "The key quote \"No Charge\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0034",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "notary fee",
+    "quote": "$5.00",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Notary Public Service - Non-Customers | $5.00"
+   },
+   "add": null,
+   "evidence": "Notary Public Service - Non-Customers | $5.00",
+   "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0035",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "account research",
+    "quote": "$2.00 per page",
+    "priceKind": "flat",
+    "amountUsd": 2
+   },
+   "change": {
+    "quote": "FAX Machine - Local | $2.00 per page"
+   },
+   "add": null,
+   "evidence": "FAX Machine - Local | $2.00 per page",
+   "why": "The key quote \"$2.00 per page\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0036",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "account research",
+    "quote": "$3.00 per page",
+    "priceKind": "flat",
+    "amountUsd": 3
+   },
+   "change": {
+    "quote": "FAX Machine - Long Distance | $3.00 per page"
+   },
+   "add": null,
+   "evidence": "FAX Machine - Long Distance | $3.00 per page",
+   "why": "The key quote \"$3.00 per page\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0037",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "account research",
+    "quote": "$5.00 per page",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "FAX Machine - International | $5.00 per page"
+   },
+   "add": null,
+   "evidence": "FAX Machine - International | $5.00 per page",
+   "why": "The key quote \"$5.00 per page\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0038",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "garnishment levy",
+    "quote": "$100.00",
+    "priceKind": "flat",
+    "amountUsd": 100
+   },
+   "change": {
+    "quote": "Levy/Garnishment | $100.00"
+   },
+   "add": null,
+   "evidence": "Levy/Garnishment | $100.00",
+   "why": "The key quote \"$100.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0039",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "card replacement",
+    "quote": "$7.50",
+    "priceKind": "flat",
+    "amountUsd": 7.5
+   },
+   "change": {
+    "quote": "Debit/ATM Card - Replace Card | $7.50"
+   },
+   "add": null,
+   "evidence": "Debit/ATM Card - Replace Card | $7.50",
+   "why": "The key quote \"$7.50\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0040",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "dormant account",
+    "quote": "Checking and Money Market $5.00 per month (if your balance is $500 or less)",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Dormant Account Fee: Accounts become dormant when there is no customer driven deposit or withdrawal for a period of 12 months | Checking and Money Market $5.00 per month (if your balance is $500 or less)"
+   },
+   "add": null,
+   "evidence": "Dormant Account Fee: Accounts become dormant when there is no customer driven deposit or withdrawal for a period of 12 months | Checking and Money Market $5.00 per month (if your balance is $500 or less)",
+   "why": "The key quote \"Checking and Money Market $5.00 per month (if your balance is $500 or \" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0041",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "dormant account",
+    "quote": "Savings $5.00 per month (if your balance is $200 or less).",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Dormant Account Fee: Accounts with statements returned for 2 consecutive months will be deemed dormant for monitoring purposes | Savings $5.00 per month (if your balance is $200 or less)."
+   },
+   "add": null,
+   "evidence": "Dormant Account Fee: Accounts with statements returned for 2 consecutive months will be deemed dormant for monitoring purposes | Savings $5.00 per month (if your balance is $200 or less).",
+   "why": "The key quote \"Savings $5.00 per month (if your balance is $200 or less).\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0042",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "bill pay",
+    "quote": "$19.95",
+    "priceKind": "flat",
+    "amountUsd": 19.95
+   },
+   "change": {
+    "quote": "BillPay: Overnight Rush Check Payment | $19.95"
+   },
+   "add": null,
+   "evidence": "BillPay: Overnight Rush Check Payment | $19.95",
+   "why": "The key quote \"$19.95\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0043",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "bill pay",
+    "quote": "$14.95",
+    "priceKind": "flat",
+    "amountUsd": 14.95
+   },
+   "change": {
+    "quote": "BillPay: Second Day Rush Check Payment | $14.95"
+   },
+   "add": null,
+   "evidence": "BillPay: Second Day Rush Check Payment | $14.95",
+   "why": "The key quote \"$14.95\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0044",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "bill pay",
+    "quote": "$4.95",
+    "priceKind": "flat",
+    "amountUsd": 4.95
+   },
+   "change": {
+    "quote": "BillPay: Second Day Rush Electronic Payment | $4.95"
+   },
+   "add": null,
+   "evidence": "BillPay: Second Day Rush Electronic Payment | $4.95",
+   "why": "The key quote \"$4.95\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0045",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "bill pay",
+    "quote": "$2.99",
+    "priceKind": "flat",
+    "amountUsd": 2.99
+   },
+   "change": {
+    "quote": "BillPay: Gift payment by check | $2.99"
+   },
+   "add": null,
+   "evidence": "BillPay: Gift payment by check | $2.99",
+   "why": "The key quote \"$2.99\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0046",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "bill pay",
+    "quote": "$1.99",
+    "priceKind": "flat",
+    "amountUsd": 1.99
+   },
+   "change": {
+    "quote": "BillPay: Donation payment by check | $1.99"
+   },
+   "add": null,
+   "evidence": "BillPay: Donation payment by check | $1.99",
+   "why": "The key quote \"$1.99\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0047",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 4248,
+   "textId": 49,
+   "line": {
+    "institutionId": 4248,
+    "feeName": "cashiers check",
+    "quote": "Non-customers – $10.00",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Cashier’s check Customers – $3.00 Non-customers – $10.00"
+   },
+   "add": null,
+   "evidence": "Cashier’s check Customers – $3.00 Non-customers – $10.00",
+   "why": "The key quote \"Non-customers – $10.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0048",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 4248,
+   "textId": 49,
+   "line": {
+    "institutionId": 4248,
+    "feeName": "wire intl outgoing",
+    "quote": "Foreign – $35.00",
+    "priceKind": "flat",
+    "amountUsd": 35
+   },
+   "change": {
+    "quote": "Wire transfer Outgoing – $15.00 Foreign – $35.00"
+   },
+   "add": null,
+   "evidence": "Wire transfer Outgoing – $15.00 Foreign – $35.00",
+   "why": "The key quote \"Foreign – $35.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0049",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "card replacement",
+    "quote": "Debit or Credit Card $10.00 per card | with NYS Unclaimed Property Law will be assessed a",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Replacement Mailed Debit or Credit Card | $10.00 per card"
+   },
+   "add": null,
+   "evidence": "Replacement Mailed Debit or Credit Card | $10.00 per card",
+   "why": "The key quote (\"Debit or Credit Card $10.00 per card | with NYS Unclaimed Property Law ...\") is not in the stored text; the text prints the line with its fee name.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0050",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "rush card",
+    "quote": "Debit or Credit Card $50.00 per card | Percentage Method. This will vary based on our publication",
+    "priceKind": "flat",
+    "amountUsd": 50
+   },
+   "change": {
+    "quote": "Rushed Delivery Debit or Credit Card | $50.00 per card"
+   },
+   "add": null,
+   "evidence": "Rushed Delivery Debit or Credit Card | $50.00 per card",
+   "why": "The key quote (\"Debit or Credit Card $50.00 per card | Percentage Method ...\") is not in the stored text; the text prints the line with its fee name.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0051",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7170,
+   "textId": 83,
+   "line": {
+    "institutionId": 7170,
+    "feeName": "check cashing",
+    "quote": "Checks less than $100: $5.00 each",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Check Cashing | Checks less than $100: $5.00 each"
+   },
+   "add": null,
+   "evidence": "Check Cashing | Checks less than $100: $5.00 each",
+   "why": "The key quote \"Checks less than $100: $5.00 each\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0052",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7170,
+   "textId": 83,
+   "line": {
+    "institutionId": 7170,
+    "feeName": "check cashing",
+    "quote": "Checks $101 to $5,000: $10.00 each",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Check Cashing | Checks less than $100: $5.00 each Checks $101 to $5,000: $10.00 each"
+   },
+   "add": null,
+   "evidence": "Check Cashing | Checks less than $100: $5.00 each Checks $101 to $5,000: $10.00 each",
+   "why": "The key quote \"Checks $101 to $5,000: $10.00 each\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0053",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7170,
+   "textId": 83,
+   "line": {
+    "institutionId": 7170,
+    "feeName": "check cashing",
+    "quote": "Checks greater than $5,000: $7.00 each",
+    "priceKind": "flat",
+    "amountUsd": 7
+   },
+   "change": {
+    "quote": "Check Cashing | Checks less than $100: $5.00 each Checks $101 to $5,000: $10.00 each Checks greater than $5,000: $7.00 each"
+   },
+   "add": null,
+   "evidence": "Check Cashing | Checks less than $100: $5.00 each Checks $101 to $5,000: $10.00 each Checks greater than $5,000: $7.00 each",
+   "why": "The key quote \"Checks greater than $5,000: $7.00 each\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0054",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7229,
+   "textId": 85,
+   "line": {
+    "institutionId": 7229,
+    "feeName": "wire domestic outgoing",
+    "quote": "Check printing…………………………………………………......…...…(varies by style) | Domestic......................................................................................................$20.00",
+    "priceKind": "flat",
+    "amountUsd": 20
+   },
+   "change": {
+    "quote": "Wire transfers (outgoing)\nCheck printing…………………………………………………......…...…(varies by style) | Domestic......................................................................................................$20.00"
+   },
+   "add": null,
+   "evidence": "Wire transfers (outgoing)\nCheck printing…………………………………………………......…...…(varies by style) | Domestic......................................................................................................$20.00",
+   "why": "The key quote starts with another fee (\"Check printing ... | Domestic ... $20.00\"); the fee's heading, \"Wire transfers (outgoing)\", is printed on the line before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0055",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "card replacement",
+    "quote": "$10.00",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "quote": "Card Replacement\n\n$10.00"
+   },
+   "add": null,
+   "evidence": "Card Replacement\n\n$10.00",
+   "why": "The key quote \"$10.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0056",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "rush card",
+    "quote": "$32.00",
+    "priceKind": "flat",
+    "amountUsd": 32
+   },
+   "change": {
+    "quote": "Card Rush Order\n\n$32.00"
+   },
+   "add": null,
+   "evidence": "Card Rush Order\n\n$32.00",
+   "why": "The key quote \"$32.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0057",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "check image",
+    "quote": "$3.00",
+    "priceKind": "flat",
+    "amountUsd": 3
+   },
+   "change": {
+    "quote": "Check Copy (per item) (>30 Days)\n\n$3.00"
+   },
+   "add": null,
+   "evidence": "Check Copy (per item) (>30 Days)\n\n$3.00",
+   "why": "The key quote \"$3.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0058",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "early closure",
+    "quote": "$5.00",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Closing Membership w/in 30 days\n\n$5.00"
+   },
+   "add": null,
+   "evidence": "Closing Membership w/in 30 days\n\n$5.00",
+   "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0059",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "deposited item return",
+    "quote": "$20.00",
+    "priceKind": "flat",
+    "amountUsd": 20
+   },
+   "change": {
+    "quote": "Deposited or Cashed Item Returned Unpaid\n\n$20.00"
+   },
+   "add": null,
+   "evidence": "Deposited or Cashed Item Returned Unpaid\n\n$20.00",
+   "why": "The key quote \"$20.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0060",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "account research",
+    "quote": "$6.00",
+    "priceKind": "flat",
+    "amountUsd": 6
+   },
+   "change": {
+    "quote": "Mail Returned Undeliverable\n\n$6.00"
+   },
+   "add": null,
+   "evidence": "Mail Returned Undeliverable\n\n$6.00",
+   "why": "The key quote \"$6.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0061",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "money order",
+    "quote": "$2.00",
+    "priceKind": "flat",
+    "amountUsd": 2
+   },
+   "change": {
+    "quote": "Money Orders\n\n$2.00"
+   },
+   "add": null,
+   "evidence": "Money Orders\n\n$2.00",
+   "why": "The key quote \"$2.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0062",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "cashiers check",
+    "quote": "$5.00",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "NCCYou Corporate Check (under $1000.00, not payable to member)\n\n$5.00"
+   },
+   "add": null,
+   "evidence": "NCCYou Corporate Check (under $1000.00, not payable to member)\n\n$5.00",
+   "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0063",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "account research",
+    "quote": "$30.00",
+    "priceKind": "flat",
+    "amountUsd": 30
+   },
+   "change": {
+    "quote": "Record Research (per hour-1 hour minimum)\n\n$30.00"
+   },
+   "add": null,
+   "evidence": "Record Research (per hour-1 hour minimum)\n\n$30.00",
+   "why": "The key quote \"$30.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0064",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "document reproduction",
+    "quote": "$3.00",
+    "priceKind": "flat",
+    "amountUsd": 3
+   },
+   "change": {
+    "quote": "Statement Copies (per month) (>30 Days)\n\n$3.00"
+   },
+   "add": null,
+   "evidence": "Statement Copies (per month) (>30 Days)\n\n$3.00",
+   "why": "The key quote \"$3.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0065",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "stop payment",
+    "quote": "$30.00",
+    "priceKind": "flat",
+    "amountUsd": 30
+   },
+   "change": {
+    "quote": "Stop Payment (personal checks)\n\n$30.00"
+   },
+   "add": null,
+   "evidence": "Stop Payment (personal checks)\n\n$30.00",
+   "why": "The key quote \"$30.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0066",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "wire intl outgoing",
+    "quote": "$60.00",
+    "priceKind": "flat",
+    "amountUsd": 60
+   },
+   "change": {
+    "quote": "Wire Fee Foreign\n\n$60.00"
+   },
+   "add": null,
+   "evidence": "Wire Fee Foreign\n\n$60.00",
+   "why": "The key quote \"$60.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0067",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "wire domestic incoming",
+    "quote": "$20.00",
+    "priceKind": "flat",
+    "amountUsd": 20
+   },
+   "change": {
+    "quote": "Wire Fee Incoming\n\n$20.00"
+   },
+   "add": null,
+   "evidence": "Wire Fee Incoming\n\n$20.00",
+   "why": "The key quote \"$20.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0068",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "wire domestic outgoing",
+    "quote": "$30.00",
+    "priceKind": "flat",
+    "amountUsd": 30
+   },
+   "change": {
+    "quote": "Wire Fee Outgoing\n\n$30.00"
+   },
+   "add": null,
+   "evidence": "Wire Fee Outgoing\n\n$30.00",
+   "why": "The key quote \"$30.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0069",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "dormant account",
+    "quote": "$15.00",
+    "priceKind": "flat",
+    "amountUsd": 15
+   },
+   "change": {
+    "quote": "Dormant Account Fee\n\n$15.00"
+   },
+   "add": null,
+   "evidence": "Dormant Account Fee\n\n$15.00",
+   "why": "The key quote \"$15.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0070",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "dormant account",
+    "quote": "$5.00",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "quote": "Inactive Account Maintenance Fee\n\n$5.00"
+   },
+   "add": null,
+   "evidence": "Inactive Account Maintenance Fee\n\n$5.00",
+   "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0071",
+   "batch": 2,
+   "category": "1 quote names the fee",
+   "kind": "quote",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "paper statement",
+    "quote": "$4.00",
+    "priceKind": "flat",
+    "amountUsd": 4
+   },
+   "change": {
+    "quote": "Paper Statement\n\n$4.00"
+   },
+   "add": null,
+   "evidence": "Paper Statement\n\n$4.00",
+   "why": "The key quote \"$4.00\" holds no fee name; the stored text prints the fee's name right before it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0072",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 61,
+   "textId": 5,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 61,
+    "textId": 5,
+    "page": null,
+    "quote": "Return Mail ..........................................................................................................................................................$15",
+    "feeName": "returned mail",
+    "priceKind": "flat",
+    "amountUsd": 15,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Return Mail ..........................................................................................................................................................$15",
+   "why": "The text prints \"Return Mail ... $15\". The key has no returned-mail line for this institution.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0073",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 69,
+   "textId": 6,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 69,
+    "textId": 6,
+    "page": null,
+    "quote": "Re-clear Returned Deposit Item | $7 | $7",
+    "feeName": "deposited item return",
+    "priceKind": "flat",
+    "amountUsd": 7,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Re-clear Returned Deposit Item | $7 | $7",
+   "why": "The fee table prints \"Re-clear Returned Deposit Item | $7 | $7\" ($7 in both columns). The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0074",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 69,
+   "textId": 6,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 69,
+    "textId": 6,
+    "page": null,
+    "quote": "Replacement Debit Card | $0 | $0",
+    "feeName": "card replacement",
+    "priceKind": "free",
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Replacement Debit Card | $0 | $0",
+   "why": "The fee table prints \"Replacement Debit Card | $0 | $0\": free in both columns. The key has no card-replacement line for this institution.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0075",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 69,
+   "textId": 6,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 69,
+    "textId": 6,
+    "page": null,
+    "quote": "Check Copies | $3 | $3",
+    "feeName": "check image",
+    "priceKind": "flat",
+    "amountUsd": 3,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Check Copies | $3 | $3",
+   "why": "The fee table prints \"Check Copies | $3 | $3\". The key has no check-copy line for this institution.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0076",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 69,
+   "textId": 6,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 69,
+    "textId": 6,
+    "page": null,
+    "quote": "Account History (Instant Statement) | $3 | $3",
+    "feeName": "account research",
+    "priceKind": "flat",
+    "amountUsd": 3,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Account History (Instant Statement) | $3 | $3",
+   "why": "The fee table prints \"Account History (Instant Statement) | $3 | $3\", a printout (research_copy). The key has no line for it. (\"account research\" is the DB1 research_copy name whose word is in the quote; the quote check needs one.)",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0077",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 268,
+   "textId": 15,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 268,
+    "textId": 15,
+    "page": null,
+    "quote": "Replacement Key\n\nYou will be issued two Safe Deposit Box entrance keys. If you lose one key, or close your box and only return one key, you will be charged a Replacement Key Fee.\n\n$20 per replacement key",
+    "feeName": "safe deposit box",
+    "priceKind": "flat",
+    "amountUsd": 20,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Replacement Key\n\nYou will be issued two Safe Deposit Box entrance keys. If you lose one key, or close your box and only return one key, you will be charged a Replacement Key Fee.\n\n$20 per replacement key",
+   "why": "The safe deposit box section prints the Replacement Key Fee, \"$20 per replacement key\". The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0078",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 268,
+   "textId": 15,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 268,
+    "textId": 15,
+    "page": null,
+    "quote": "Drilling Fee\n\nIf the safe deposit box must be opened and the customer’s key is not available for use. This could occur, for example, if both customer keys have been lost, or if a box is drilled for non-payment of rent.\n\n$125 per drilled Safe Deposit Box",
+    "feeName": "safe deposit box",
+    "priceKind": "flat",
+    "amountUsd": 125,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Drilling Fee\n\nIf the safe deposit box must be opened and the customer’s key is not available for use. This could occur, for example, if both customer keys have been lost, or if a box is drilled for non-payment of rent.\n\n$125 per drilled Safe Deposit Box",
+   "why": "The safe deposit box section prints the Drilling Fee, \"$125 per drilled Safe Deposit Box\". The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0079",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 734,
+   "textId": 26,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 734,
+    "textId": 26,
+    "page": null,
+    "quote": "Undeliverable Mail Fee7 (each statement cycle) | $5.00",
+    "feeName": "returned mail",
+    "priceKind": "flat",
+    "amountUsd": 5,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_statement",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Undeliverable Mail Fee7 (each statement cycle) | $5.00",
+   "why": "The text prints \"Undeliverable Mail Fee7 (each statement cycle) | $5.00\". The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0080",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 734,
+   "textId": 26,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 734,
+    "textId": 26,
+    "page": null,
+    "quote": "Safe Deposit Box Drilling Fee | $200.00",
+    "feeName": "safe deposit box",
+    "priceKind": "flat",
+    "amountUsd": 200,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Safe Deposit Box Drilling Fee | $200.00",
+   "why": "The text prints \"Safe Deposit Box Drilling Fee | $200.00\". The key has no safe deposit box line for this institution.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0081",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 734,
+   "textId": 26,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 734,
+    "textId": 26,
+    "page": null,
+    "quote": "Safe Deposit Box Lost Key Fee | $25",
+    "feeName": "safe deposit box",
+    "priceKind": "flat",
+    "amountUsd": 25,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Safe Deposit Box Lost Key Fee | $25",
+   "why": "The text prints \"Safe Deposit Box Lost Key Fee | $25\". The key has no safe deposit box line for this institution.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0082",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 4600,
+   "textId": 51,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 4600,
+    "textId": 51,
+    "page": null,
+    "quote": "Returned Mail Fee | $5.00 per item",
+    "feeName": "returned mail",
+    "priceKind": "flat",
+    "amountUsd": 5,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Returned Mail Fee | $5.00 per item",
+   "why": "The text prints \"Returned Mail Fee | $5.00 per item\". The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0083",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 4888,
+   "textId": 59,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 4888,
+    "textId": 59,
+    "page": null,
+    "quote": "Return Mail Fee | $2.00",
+    "feeName": "returned mail",
+    "priceKind": "flat",
+    "amountUsd": 2,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Return Mail Fee | $2.00",
+   "why": "The text prints \"Return Mail Fee | $2.00\". The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0084",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 5643,
+   "textId": 69,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 5643,
+    "textId": 69,
+    "page": null,
+    "quote": "Bad Address $3.00/Returned Statement",
+    "feeName": "returned mail",
+    "priceKind": "flat",
+    "amountUsd": 3,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Bad Address $3.00/Returned Statement",
+   "why": "The text prints \"Bad Address $3.00/Returned Statement\" (returned mail is research_copy). The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0085",
+   "batch": 2,
+   "category": "2 fee the key left out",
+   "kind": "missing_line",
+   "institutionId": 5824,
+   "textId": 70,
+   "line": null,
+   "change": null,
+   "add": {
+    "institutionId": 5824,
+    "textId": 70,
+    "page": null,
+    "quote": "Debit PIN Replacement | $2",
+    "feeName": "card replacement",
+    "priceKind": "flat",
+    "amountUsd": 2,
+    "amountMaxUsd": null,
+    "ratePct": null,
+    "unit": "per_item",
+    "conditions": null,
+    "product": null,
+    "audience": "unknown"
+   },
+   "evidence": "Debit PIN Replacement | $2",
+   "why": "The text prints \"Debit PIN Replacement | $2\" (a PIN replacement is card_replacement). The key has no line for it.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0086",
+   "batch": 2,
+   "category": "3 price",
+   "kind": "price",
+   "institutionId": 69,
+   "textId": 6,
+   "line": {
+    "institutionId": 69,
+    "feeName": "wire intl outgoing",
+    "quote": "International Outbound Wires (Online/Manual) | $35/$75 | $35/$75",
+    "priceKind": "flat",
+    "amountUsd": 12
+   },
+   "change": {
+    "amountUsd": 35
+   },
+   "add": null,
+   "evidence": "International Outbound Wires (Online/Manual) | $35/$75 | $35/$75",
+   "why": "The text prints $35/$75 (online/manual) for international outgoing wires. The key has $12 and $45, and neither is on the line. This line becomes the $35 (online) price.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0087",
+   "batch": 2,
+   "category": "3 price",
+   "kind": "price",
+   "institutionId": 69,
+   "textId": 6,
+   "line": {
+    "institutionId": 69,
+    "feeName": "wire intl outgoing",
+    "quote": "International Outbound Wires (Online/Manual) | $35/$75 | $35/$75",
+    "priceKind": "flat",
+    "amountUsd": 45
+   },
+   "change": {
+    "amountUsd": 75
+   },
+   "add": null,
+   "evidence": "International Outbound Wires (Online/Manual) | $35/$75 | $35/$75",
+   "why": "The text prints $35/$75 (online/manual). The key's $45 is not on the line. This line becomes the $75 (manual) price.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0088",
+   "batch": 2,
+   "category": "3 price",
+   "kind": "price",
+   "institutionId": 69,
+   "textId": 6,
+   "line": {
+    "institutionId": 69,
+    "feeName": "wire domestic outgoing",
+    "quote": "Domestic Outbound Wires (Online/Manual) | $35/$60 | $35/$60",
+    "priceKind": "flat",
+    "amountUsd": 12
+   },
+   "change": {
+    "amountUsd": 60
+   },
+   "add": null,
+   "evidence": "Domestic Outbound Wires (Online/Manual) | $35/$60 | $35/$60",
+   "why": "The text prints $35/$60 (online/manual) for domestic outgoing wires. The key has $12 and $35; $12 is not on the line. The $35 line stays; this one becomes the $60 (manual) price.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0089",
+   "batch": 2,
+   "category": "3 price",
+   "kind": "price",
+   "institutionId": 69,
+   "textId": 6,
+   "line": {
+    "institutionId": 69,
+    "feeName": "deposited item return",
+    "quote": "Deposited Item Chargeback | $12 | $12",
+    "priceKind": "free",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "flat",
+    "amountUsd": 12
+   },
+   "add": null,
+   "evidence": "Deposited Item Chargeback | $12 | $12",
+   "why": "The text prints $12 in both columns. The key records the fee as free.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0090",
+   "batch": 2,
+   "category": "3 price",
+   "kind": "price",
+   "institutionId": 7288,
+   "textId": 87,
+   "line": {
+    "institutionId": 7288,
+    "feeName": "paper statement",
+    "quote": "Paper Statement (Mailed) | $2.50 (waived for those age 60+; under age 25)",
+    "priceKind": "flat",
+    "amountUsd": 2.5
+   },
+   "change": {
+    "quote": "Paper Statement (Mailed) | $3 (waived for those age 60+)",
+    "amountUsd": 3
+   },
+   "add": null,
+   "evidence": "Paper Statement (Mailed) | $3 (waived for those age 60+)",
+   "why": "The key quote (\"$2.50 (waived for those age 60+; under age 25)\") is not in the stored text. The stored text prints $3, waived for those age 60+.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0091",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 61,
+   "textId": 5,
+   "line": {
+    "institutionId": 61,
+    "feeName": "check cashing",
+    "quote": "Non Customer Check Cashing......... 1.5% of check amount, $3 minimum",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1.5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "$3 minimum",
+    "quote": "Non Customer Check Cashing .................................................. 1.5% of check amount, $3 minimum"
+   },
+   "add": null,
+   "evidence": "Non Customer Check Cashing .................................................. 1.5% of check amount, $3 minimum",
+   "why": "The stored text prints the price as 1.5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1.5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0092",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 80,
+   "textId": 8,
+   "line": {
+    "institutionId": 80,
+    "feeName": "coin counting",
+    "quote": "Dormant Account Fee | $5.00 | Coin Counter Fee per use – Amount over $100 | 10%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 10,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "amount over $100"
+   },
+   "add": null,
+   "evidence": "Dormant Account Fee | $5.00 | Coin Counter Fee per use – Amount over $100 | 10%",
+   "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0093",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 80,
+   "textId": 8,
+   "line": {
+    "institutionId": 80,
+    "feeName": "coin counting",
+    "quote": "ATM Withdrawal or Transfer5 | $3.00 | Coin Counter Fee per use – Total amount in coin | 10%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 10,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "ATM Withdrawal or Transfer5 | $3.00 | Coin Counter Fee per use – Total amount in coin | 10%",
+   "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0094",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 115,
+   "textId": 10,
+   "line": {
+    "institutionId": 115,
+    "feeName": "card foreign txn",
+    "quote": "Foreign Transaction Fee2 | 1.00%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Foreign Transaction Fee2 | 1.00%",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0095",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 115,
+   "textId": 10,
+   "line": {
+    "institutionId": 115,
+    "feeName": "check cashing",
+    "quote": "Check Cashing (Non-Customer >= $2,500) | 3%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 3,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "non-customer, checks of $2,500 or more"
+   },
+   "add": null,
+   "evidence": "Check Cashing (Non-Customer >= $2,500) | 3%",
+   "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0096",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 160,
+   "textId": 13,
+   "line": {
+    "institutionId": 160,
+    "feeName": "card foreign txn",
+    "quote": "Foreign Debit/ATM Transaction fee...................... 3% of transaction amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 3,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Foreign Debit/ATM Transaction fee...................... 3% of transaction amount",
+   "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0097",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 268,
+   "textId": 15,
+   "line": {
+    "institutionId": 268,
+    "feeName": "card foreign txn",
+    "quote": "1% of transaction amount after conversion to U.S. Dollars.",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Foreign Country Purchases, cash transactions in a currency other than U.S. dollars\n\n(Fee shown EFT Service Charge – SVC CHG Intrntl Tr An)\n\n1% of transaction amount after conversion to U.S. Dollars."
+   },
+   "add": null,
+   "evidence": "Foreign Country Purchases, cash transactions in a currency other than U.S. dollars\n\n(Fee shown EFT Service Charge – SVC CHG Intrntl Tr An)\n\n1% of transaction amount after conversion to U.S. Dollars.",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0098",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 316,
+   "textId": 18,
+   "line": {
+    "institutionId": 316,
+    "feeName": "card foreign txn",
+    "quote": "Foreign Transaction Fee: 1.0% of transaction amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Foreign Transaction Fee: 1.0% of transaction amount",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0099",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 359,
+   "textId": 20,
+   "line": {
+    "institutionId": 359,
+    "feeName": "card foreign txn",
+    "quote": "International purchase transaction fee 3% of U.S. dollar amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 3,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "International purchase transaction fee 3% of U.S. dollar amount",
+   "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0100",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 395,
+   "textId": 22,
+   "line": {
+    "institutionId": 395,
+    "feeName": "check cashing",
+    "quote": "Check Cashing (non-customer)..... Greater of 2% or $15.00",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "greater of 2% or $15.00",
+    "quote": "Check Cashing (non-customer).................... Greater of 2% or $15.00"
+   },
+   "add": null,
+   "evidence": "Check Cashing (non-customer).................... Greater of 2% or $15.00",
+   "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0101",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 395,
+   "textId": 22,
+   "line": {
+    "institutionId": 395,
+    "feeName": "coin counting",
+    "quote": "Coin - loose counting..... Greater of 10% or $5.00",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 10,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "greater of 10% or $5.00",
+    "quote": "Coin - loose counting ...............................................Greater of 10% or $5.00"
+   },
+   "add": null,
+   "evidence": "Coin - loose counting ...............................................Greater of 10% or $5.00",
+   "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0102",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 734,
+   "textId": 26,
+   "line": {
+    "institutionId": 734,
+    "feeName": "card foreign txn",
+    "quote": "International Point of Sale Fee | 1% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "International Point of Sale Fee | 1% of purchase",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0103",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1175,
+   "textId": 30,
+   "line": {
+    "institutionId": 1175,
+    "feeName": "card foreign txn",
+    "quote": "Multi currency 1% of transaction amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Multi currency 1% of transaction amount",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0104",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1175,
+   "textId": 30,
+   "line": {
+    "institutionId": 1175,
+    "feeName": "card foreign txn",
+    "quote": "Single currency 1% of transaction amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Single currency 1% of transaction amount",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0105",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1175,
+   "textId": 30,
+   "line": {
+    "institutionId": 1175,
+    "feeName": "coin counting",
+    "quote": "Loose coin counting (Free up to $250 per day) If over $250, 1% of total counted",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "free up to $250 per day; 1% of the total if over $250"
+   },
+   "add": null,
+   "evidence": "Loose coin counting (Free up to $250 per day) If over $250, 1% of total counted",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0106",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1390,
+   "textId": 32,
+   "line": {
+    "institutionId": 1390,
+    "feeName": "coin counting",
+    "quote": "Count and roll coins - Noncustomer.......10% of amount ($1.00 minimum)",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 10,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "$1.00 minimum",
+    "quote": "Count and roll coins - Noncustomer ...........10% of amount ($1.00 minimum)"
+   },
+   "add": null,
+   "evidence": "Count and roll coins - Noncustomer ...........10% of amount ($1.00 minimum)",
+   "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0107",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1552,
+   "textId": 34,
+   "line": {
+    "institutionId": 1552,
+    "feeName": "garnishment levy",
+    "quote": "Garnishments (Minimum charge of $50.00, maximum charge of $100.00) 10.000% of Amount Paid to Court",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 10,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "minimum $50.00, maximum $100.00"
+   },
+   "add": null,
+   "evidence": "Garnishments (Minimum charge of $50.00, maximum charge of $100.00) 10.000% of Amount Paid to Court",
+   "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0108",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "coin counting",
+    "quote": "5% with $3.00 minimum* - *Exception: Minors under age 18",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "$3.00 minimum; minors under 18 exempt",
+    "quote": "Coin Counting - Non-Customer | 5% with $3.00 minimum* - *Exception: Minors under age 18"
+   },
+   "add": null,
+   "evidence": "Coin Counting - Non-Customer | 5% with $3.00 minimum* - *Exception: Minors under age 18",
+   "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0109",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "atm international",
+    "quote": "0.2% of transaction/Currency Conversion Assessment",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.2,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "0.2% of transaction/Currency Conversion Assessment",
+   "why": "The stored text prints the price as 0.2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0110",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 1987,
+   "textId": 39,
+   "line": {
+    "institutionId": 1987,
+    "feeName": "atm international",
+    "quote": "0.9% of the transaction/Cross-Border Assessment",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.9,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "0.9% of the transaction/Cross-Border Assessment",
+   "why": "The stored text prints the price as 0.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.9% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0111",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 2694,
+   "textId": 43,
+   "line": {
+    "institutionId": 2694,
+    "feeName": "check cashing",
+    "quote": "Check Cashing Fee (Non-Customers) | $5 or 1% which ever is greater",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "$5 or 1%, whichever is greater"
+   },
+   "add": null,
+   "evidence": "Check Cashing Fee (Non-Customers) | $5 or 1% which ever is greater",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0112",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "card foreign txn",
+    "quote": "Late Fees: | Debit & credit chip card 1% of each",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Debit & credit chip card foreign transaction fee | 1% of each transaction in U.S. dollars"
+   },
+   "add": null,
+   "evidence": "Debit & credit chip card foreign transaction fee | 1% of each transaction in U.S. dollars",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0113",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "coin counting",
+    "quote": "Member 5%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Coin counting machine-percentage of total coin\nMember | 5%"
+   },
+   "add": null,
+   "evidence": "Coin counting machine-percentage of total coin\nMember | 5%",
+   "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0114",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "coin counting",
+    "quote": "Non-member 12%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 12,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Coin counting machine-percentage of total coin\nMember | 5%\nNon-member | 12%"
+   },
+   "add": null,
+   "evidence": "Coin counting machine-percentage of total coin\nMember | 5%\nNon-member | 12%",
+   "why": "The stored text prints the price as 12%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 12% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0115",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5226,
+   "textId": 64,
+   "line": {
+    "institutionId": 5226,
+    "feeName": "coin counting",
+    "quote": "Loose Coin (member) | 5% on amounts over $100.00",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "on amounts over $100.00"
+   },
+   "add": null,
+   "evidence": "Loose Coin (member) | 5% on amounts over $100.00",
+   "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0116",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5226,
+   "textId": 64,
+   "line": {
+    "institutionId": 5226,
+    "feeName": "coin counting",
+    "quote": "Loose Coin (non-member) | 15%",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 15,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Loose Coin (non-member) | 15%",
+   "why": "The stored text prints the price as 15%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 15% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0117",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5594,
+   "textId": 68,
+   "line": {
+    "institutionId": 5594,
+    "feeName": "card foreign txn",
+    "quote": "| ·Currency Conversion Assessment | .2% of the transaction amount |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Currency Conversion Assessment | .2% of the transaction amount"
+   },
+   "add": null,
+   "evidence": "Currency Conversion Assessment | .2% of the transaction amount",
+   "why": "The stored text prints the price as 0.2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0118",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5594,
+   "textId": 68,
+   "line": {
+    "institutionId": 5594,
+    "feeName": "card foreign txn",
+    "quote": "| ·Cross-Border Transaction | .9% of the transaction amount |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.9,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Cross-Border Transaction | .9% of the transaction amount"
+   },
+   "add": null,
+   "evidence": "Cross-Border Transaction | .9% of the transaction amount",
+   "why": "The stored text prints the price as 0.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.9% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0119",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5643,
+   "textId": 69,
+   "line": {
+    "institutionId": 5643,
+    "feeName": "card foreign txn",
+    "quote": "A fee of 3.00% will be charged on all foreign transactions.",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 3,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "A fee of 3.00% will be charged on all foreign transactions.",
+   "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0120",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5643,
+   "textId": 69,
+   "line": {
+    "institutionId": 5643,
+    "feeName": "card foreign txn",
+    "quote": "A fee of 3.00% will also be charged on all transactions completed in a foreign currency.",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 3,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "A fee of 3.00% will also be charged on all transactions completed in a foreign currency.",
+   "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0121",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5824,
+   "textId": 70,
+   "line": {
+    "institutionId": 5824,
+    "feeName": "check cashing",
+    "quote": "| Check Cashing | 1% per check, if less than $100 on deposit and more than 50% of check is cashed, for ages 19 and older |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "if less than $100 on deposit and more than 50% of the check is cashed, ages 19 and older",
+    "quote": "Check Cashing | 1% per check, if less than $100 on deposit and more than 50% of check is cashed, for ages 19 and older"
+   },
+   "add": null,
+   "evidence": "Check Cashing | 1% per check, if less than $100 on deposit and more than 50% of check is cashed, for ages 19 and older",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0122",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 5824,
+   "textId": 70,
+   "line": {
+    "institutionId": 5824,
+    "feeName": "check cashing",
+    "quote": "| Check Cashing Third Party | 2% |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Check Cashing Third Party | 2%"
+   },
+   "add": null,
+   "evidence": "Check Cashing Third Party | 2%",
+   "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0123",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 6109,
+   "textId": 74,
+   "line": {
+    "institutionId": 6109,
+    "feeName": "card foreign txn",
+    "quote": "VISA Foreign Transaction .......... Up to 1% of transaction",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "up to 1%"
+   },
+   "add": null,
+   "evidence": "VISA Foreign Transaction .......... Up to 1% of transaction",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0124",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 6808,
+   "textId": 79,
+   "line": {
+    "institutionId": 6808,
+    "feeName": "card foreign txn",
+    "quote": "| Foreign Currency Conversion Fee | 1% of Transaction Amount |  |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Foreign Currency Conversion Fee | 1% of Transaction Amount"
+   },
+   "add": null,
+   "evidence": "Foreign Currency Conversion Fee | 1% of Transaction Amount",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0125",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 6834,
+   "textId": 80,
+   "line": {
+    "institutionId": 6834,
+    "feeName": "card foreign txn",
+    "quote": "Debit Card Foreign Transaction Fee | 1% of U.S. Dollar Amount | Copy of Transactions (2 free check copies per month) | $2.00",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Debit Card Foreign Transaction Fee | 1% of U.S. Dollar Amount | Copy of Transactions (2 free check copies per month) | $2.00",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0126",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 6834,
+   "textId": 80,
+   "line": {
+    "institutionId": 6834,
+    "feeName": "card foreign txn",
+    "quote": "Debit Card U.S. Dollar Transaction Fee in Foreign Country 0.8% of U.S. Dollar Amount Escheat Notice | $2.00",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.8,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Debit Card U.S. Dollar Transaction Fee in Foreign Country 0.8% of U.S. Dollar Amount Escheat Notice | $2.00",
+   "why": "The stored text prints the price as 0.8%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.8% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0127",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7088,
+   "textId": 81,
+   "line": {
+    "institutionId": 7088,
+    "feeName": "coin counting",
+    "quote": "Coin Counting | 1% of coin total",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Coin Counting | 1% of coin total",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0128",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7088,
+   "textId": 81,
+   "line": {
+    "institutionId": 7088,
+    "feeName": "check cashing",
+    "quote": "Check Cashing (combined balances under $50) | 1% of check amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "combined balances under $50"
+   },
+   "add": null,
+   "evidence": "Check Cashing (combined balances under $50) | 1% of check amount",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0129",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7088,
+   "textId": 81,
+   "line": {
+    "institutionId": 7088,
+    "feeName": "coin counting",
+    "quote": "Coin Counting (combined balances under $50) | 1% of coin total",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "combined balances under $50"
+   },
+   "add": null,
+   "evidence": "Coin Counting (combined balances under $50) | 1% of coin total",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0130",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7114,
+   "textId": 82,
+   "line": {
+    "institutionId": 7114,
+    "feeName": "coin counting",
+    "quote": "Coinstar Coin Machine......................................................... 4.9% | Business Dividend Checking Account .............. $10.00 per month",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 4.9,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Coinstar Coin Machine | 4.9%"
+   },
+   "add": null,
+   "evidence": "Coinstar Coin Machine | 4.9%",
+   "why": "The stored text prints the price as 4.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 4.9% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0131",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7114,
+   "textId": 82,
+   "line": {
+    "institutionId": 7114,
+    "feeName": "card foreign txn",
+    "quote": "Mastercard Currency Conversion Fee .................... 0.2% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Mastercard Currency Conversion Fee | 0.2% of purchase"
+   },
+   "add": null,
+   "evidence": "Mastercard Currency Conversion Fee | 0.2% of purchase",
+   "why": "The stored text prints the price as 0.2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0132",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7114,
+   "textId": 82,
+   "line": {
+    "institutionId": 7114,
+    "feeName": "card foreign txn",
+    "quote": "Verification of Deposit ....................................$25.00 per request | Mastercard Cross Border Fee .............................. 0.9% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.9,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Mastercard Cross Border Fee | 0.9% of purchase"
+   },
+   "add": null,
+   "evidence": "Mastercard Cross Border Fee | 0.9% of purchase",
+   "why": "The stored text prints the price as 0.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.9% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0133",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7114,
+   "textId": 82,
+   "line": {
+    "institutionId": 7114,
+    "feeName": "card foreign txn",
+    "quote": "Online and Mobile Banking Fees | VISA Foreign Debit Transactions in US Currency ........... 0.8% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 0.8,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "VISA Foreign Debit Transactions in US Currency | 0.8% of purchase"
+   },
+   "add": null,
+   "evidence": "VISA Foreign Debit Transactions in US Currency | 0.8% of purchase",
+   "why": "The stored text prints the price as 0.8%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.8% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0134",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7114,
+   "textId": 82,
+   "line": {
+    "institutionId": 7114,
+    "feeName": "card foreign txn",
+    "quote": "VISA Foreign Transactions in Foreign Currency ............ 1.0% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1.0,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "VISA Foreign Transactions in Foreign Currency | 1.0% of purchase"
+   },
+   "add": null,
+   "evidence": "VISA Foreign Transactions in Foreign Currency | 1.0% of purchase",
+   "why": "The stored text prints the price as 1.0%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1.0% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0135",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7526,
+   "textId": 90,
+   "line": {
+    "institutionId": 7526,
+    "feeName": "card foreign txn",
+    "quote": "International Currency Fee | 1% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "International Currency Fee | 1% of purchase",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0136",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "coin counting",
+    "quote": "5% of total",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Coin (non-members only)\n\n5% of total"
+   },
+   "add": null,
+   "evidence": "Coin (non-members only)\n\n5% of total",
+   "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0137",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7723,
+   "textId": 96,
+   "line": {
+    "institutionId": 7723,
+    "feeName": "card foreign txn",
+    "quote": "1% of purchase",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "International Fee (debit/credit purchases made outside of U.S.)\n\n1% of purchase"
+   },
+   "add": null,
+   "evidence": "International Fee (debit/credit purchases made outside of U.S.)\n\n1% of purchase",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0138",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7902,
+   "textId": 101,
+   "line": {
+    "institutionId": 7902,
+    "feeName": "coin counting",
+    "quote": "| COIN MACHINE PROCESSING FEE (Non-Members) | 5% of Coin Amount |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "COIN MACHINE PROCESSING FEE (Non-Members) | 5% of Coin Amount"
+   },
+   "add": null,
+   "evidence": "COIN MACHINE PROCESSING FEE (Non-Members) | 5% of Coin Amount",
+   "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0139",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 7902,
+   "textId": 101,
+   "line": {
+    "institutionId": 7902,
+    "feeName": "check cashing",
+    "quote": "| All other Qualifying | 2% of Check |",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "All other Qualifying | 2% of Check"
+   },
+   "add": null,
+   "evidence": "All other Qualifying | 2% of Check",
+   "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0140",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8162,
+   "textId": 103,
+   "line": {
+    "institutionId": 8162,
+    "feeName": "check cashing",
+    "quote": "Check Cashing Fee (If there is no other checking account, loan or compensating balance) | 1% of check being cashed, $3 min",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "$3 minimum"
+   },
+   "add": null,
+   "evidence": "Check Cashing Fee (If there is no other checking account, loan or compensating balance) | 1% of check being cashed, $3 min",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0141",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8162,
+   "textId": 103,
+   "line": {
+    "institutionId": 8162,
+    "feeName": "coin counting",
+    "quote": "Coin Processing (members under 18 exempt) | 5% of total",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Coin Processing (members under 18 exempt) | 5% of total",
+   "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0142",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8162,
+   "textId": 103,
+   "line": {
+    "institutionId": 8162,
+    "feeName": "coin counting",
+    "quote": "Non-Member coin processing | 8% of total",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 8,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Non-Member coin processing | 8% of total",
+   "why": "The stored text prints the price as 8%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 8% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0143",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8299,
+   "textId": 105,
+   "line": {
+    "institutionId": 8299,
+    "feeName": "check cashing",
+    "quote": "Check-Cashing Fee**** | 1.00%/item",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "Check-Cashing Fee**** | 1.00%/item",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0144",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8448,
+   "textId": 107,
+   "line": {
+    "institutionId": 8448,
+    "feeName": "card foreign txn",
+    "quote": "ATM/Debit Card International/Foreign Transaction Fee | 1% of transaction amount",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "ATM/Debit Card International/Foreign Transaction Fee | 1% of transaction amount",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0145",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8448,
+   "textId": 107,
+   "line": {
+    "institutionId": 8448,
+    "feeName": "check cashing",
+    "quote": "Check Cashing fee for Payroll Checks | 1% of the check or $2.00 (Whichever is greater)",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 1,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "conditions": "1% of the check or $2.00, whichever is greater"
+   },
+   "add": null,
+   "evidence": "Check Cashing fee for Payroll Checks | 1% of the check or $2.00 (Whichever is greater)",
+   "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0146",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 8594,
+   "textId": 114,
+   "line": {
+    "institutionId": 8594,
+    "feeName": "card foreign txn",
+    "quote": "International Service Assessment (ISA) 2% of US dollar | CO-OP shared branch transaction $3.00 each",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 2,
+    "amountUsd": null,
+    "amountMaxUsd": null
+   },
+   "add": null,
+   "evidence": "International Service Assessment (ISA) 2% of US dollar | CO-OP shared branch transaction $3.00 each",
+   "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0147",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 4888,
+   "textId": 59,
+   "line": {
+    "institutionId": 4888,
+    "feeName": "paper statement",
+    "quote": "Statement Fee | $2.00 per mailing (E-Statements are FREE)",
+    "priceKind": "flat",
+    "amountUsd": 2
+   },
+   "change": {
+    "unit": "per_statement"
+   },
+   "add": null,
+   "evidence": "Statement Fee | $2.00 per mailing (E-Statements are FREE)",
+   "why": "A paper statement fee charged for each statement mailed is charged each statement cycle: per_statement (docs/fee-record.md, \"The unit\"). The key says per_item, which is for a service used or an event.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0148",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 5107,
+   "textId": 63,
+   "line": {
+    "institutionId": 5107,
+    "feeName": "paper statement",
+    "quote": "Paper Statement Fee | $1.00 per statement",
+    "priceKind": "flat",
+    "amountUsd": 1
+   },
+   "change": {
+    "unit": "per_statement"
+   },
+   "add": null,
+   "evidence": "Paper Statement Fee | $1.00 per statement",
+   "why": "A paper statement fee \"per statement\" is charged each statement cycle: per_statement (docs/fee-record.md). The key says per_item.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0149",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 5975,
+   "textId": 73,
+   "line": {
+    "institutionId": 5975,
+    "feeName": "paper statement",
+    "quote": "Mailed Monthly OR Quarterly Statement Fee",
+    "priceKind": "flat",
+    "amountUsd": 4
+   },
+   "change": {
+    "unit": "per_statement",
+    "quote": "Mailed Monthly OR Quarterly Statement Fee\n\nFee Amount\n\n$4.00"
+   },
+   "add": null,
+   "evidence": "Mailed Monthly OR Quarterly Statement Fee\n\nFee Amount\n\n$4.00",
+   "why": "Two fixes on one line. The key quote (\"Mailed Monthly OR Quarterly Statement Fee\") holds no price, so it fails the quote check; the text prints the amount two lines below. And a fee for each mailed monthly or quarterly statement is per_statement (docs/fee-record.md), not per_item.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0150",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 7526,
+   "textId": 90,
+   "line": {
+    "institutionId": 7526,
+    "feeName": "paper statement",
+    "quote": "Returned Statement fee | $10/each",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "feeName": "returned mail"
+   },
+   "add": null,
+   "evidence": "Returned Statement fee | $10/each",
+   "why": "A fee for a statement returned to the bank (bad address) is returned mail, research_copy in the shared family list. The key files it as \"paper statement\", which is the fee for receiving a paper statement.",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0151",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 8625,
+   "textId": 117,
+   "line": {
+    "institutionId": 8625,
+    "feeName": "paper statement",
+    "quote": "Returned Statement Fee (avoid fee by notifying the credit union immediately of all address changes) | $5.00",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "feeName": "returned mail"
+   },
+   "add": null,
+   "evidence": "Returned Statement Fee (avoid fee by notifying the credit union immediately of all address changes) | $5.00",
+   "why": "A fee for a statement returned for a bad address is returned mail (research_copy). The key files it as \"paper statement\".",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0152",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 115,
+   "textId": 10,
+   "line": {
+    "institutionId": 115,
+    "feeName": "legal process",
+    "quote": "Interim statement (ATM/Branch) | $ | 2.00 | Subordination Agreement | $ 195.00",
+    "priceKind": "flat",
+    "amountUsd": 195
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Subordination Agreement | $ 195.00",
+   "why": "A loan or mortgage fee (\"Subordination Agreement\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0153",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 4875,
+   "textId": 58,
+   "line": {
+    "institutionId": 4875,
+    "feeName": "legal process",
+    "quote": "(Note: there is a maximum of five (5) Courtesy Pay fees that the | Mortgage Subordination Fee................................$125",
+    "priceKind": "flat",
+    "amountUsd": 125
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Mortgage Subordination Fee",
+   "why": "A loan or mortgage fee (\"Mortgage Subordination Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0154",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 4937,
+   "textId": 60,
+   "line": {
+    "institutionId": 4937,
+    "feeName": "legal process",
+    "quote": "Subordination Fee | $50",
+    "priceKind": "flat",
+    "amountUsd": 50
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Subordination Fee | $50",
+   "why": "A loan or mortgage fee (\"Subordination Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0155",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 7526,
+   "textId": 90,
+   "line": {
+    "institutionId": 7526,
+    "feeName": "legal process",
+    "quote": "Subordination Fee | $150",
+    "priceKind": "flat",
+    "amountUsd": 150
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Subordination Fee | $150",
+   "why": "A loan or mortgage fee (\"Subordination Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0156",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 7526,
+   "textId": 90,
+   "line": {
+    "institutionId": 7526,
+    "feeName": "legal process",
+    "quote": "ATM Withdrawals | Subordination Re-draft Fee | $50",
+    "priceKind": "flat",
+    "amountUsd": 50
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Subordination Re-draft Fee | $50",
+   "why": "A loan or mortgage fee (\"Subordination Re-draft Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0157",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 8466,
+   "textId": 109,
+   "line": {
+    "institutionId": 8466,
+    "feeName": "legal process",
+    "quote": "Subordination | $125 per loan",
+    "priceKind": "flat",
+    "amountUsd": 125
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Subordination | $125 per loan",
+   "why": "A loan or mortgage fee (\"Subordination\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0158",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 8625,
+   "textId": 117,
+   "line": {
+    "institutionId": 8625,
+    "feeName": "legal process",
+    "quote": "Mortgage Subordination Agreement | $100.00",
+    "priceKind": "flat",
+    "amountUsd": 100
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Mortgage Subordination Agreement | $100.00",
+   "why": "A loan or mortgage fee (\"Mortgage Subordination Agreement\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0159",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 7088,
+   "textId": 81,
+   "line": {
+    "institutionId": 7088,
+    "feeName": "legal process",
+    "quote": "Lien Release Replacement Fee | $5.00",
+    "priceKind": "flat",
+    "amountUsd": 5
+   },
+   "change": {
+    "feeName": "other lending fee"
+   },
+   "add": null,
+   "evidence": "Lien Release Replacement Fee | $5.00",
+   "why": "A loan or mortgage fee (\"Lien Release Replacement Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0160",
+   "batch": 2,
+   "category": "4 unit or family",
+   "kind": "quote",
+   "institutionId": 7526,
+   "textId": 90,
+   "line": {
+    "institutionId": 7526,
+    "feeName": "legal process",
+    "quote": "Duplicate Lien Release | $10/each",
+    "priceKind": "flat",
+    "amountUsd": 10
+   },
+   "change": {
+    "feeName": "mortgage lien release"
+   },
+   "add": null,
+   "evidence": "Duplicate Lien Release | $10/each",
+   "why": "A loan or mortgage fee (\"Duplicate Lien Release\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"mortgage lien release\", which is outside the 23 families (loans are out of scope).",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0161",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4638,
+   "textId": 53,
+   "line": {
+    "institutionId": 4638,
+    "feeName": "check cashing",
+    "quote": "account which falls below the required $25.00 minimum balance. 4Closure | Acceptance of a check with a 5% of dollar",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 5,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Acceptance of a check with a non-member payee | 5% of dollar amount"
+   },
+   "add": null,
+   "evidence": "Acceptance of a check with a non-member payee | 5% of dollar amount",
+   "why": "The stored text prints \"Acceptance of a check with a non-member payee | 5% of dollar amount\" (check cashing). The key quote is not in the text and records the price as \"varies\".",
+   "decision": null,
+   "decidedBy": null
+  },
+  {
+   "id": "K0162",
+   "batch": 2,
+   "category": "3b percent price recorded as varies",
+   "kind": "price",
+   "institutionId": 4875,
+   "textId": 58,
+   "line": {
+    "institutionId": 4875,
+    "feeName": "card foreign txn",
+    "quote": "Rush Fee for Card | 2% of the transaction amount in US dollars | If the average daily balance in a Premium Checking",
+    "priceKind": "varies",
+    "amountUsd": null
+   },
+   "change": {
+    "priceKind": "rate",
+    "ratePct": 2,
+    "amountUsd": null,
+    "amountMaxUsd": null,
+    "quote": "Foreign Transaction Fee - Visa® Debit Cards | Premium Checking Low Balance Fee ..................... $5\nRush Fee for Card | 2% of the transaction amount in US dollars"
+   },
+   "add": null,
+   "evidence": "Foreign Transaction Fee - Visa® Debit Cards | Premium Checking Low Balance Fee ..................... $5\nRush Fee for Card | 2% of the transaction amount in US dollars",
+   "why": "The text is laid out in two columns: the heading \"Foreign Transaction Fee - Visa® Debit Cards\" is followed, in the same column, by \"2% of the transaction amount in US dollars\" (the \"Rush Fee for Card\" cell between them belongs to the other column). The key records the price as \"varies\".",
    "decision": null,
    "decidedBy": null
   }
