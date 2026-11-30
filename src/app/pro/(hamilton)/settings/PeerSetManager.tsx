@@ -5,6 +5,12 @@ import { InstitutionPicker, type InstitutionSearchResult } from "@/components/ha
 import { STATE_NAMES } from "@/lib/us-states";
 import { defaultPeerSetName } from "@/lib/hamilton/peer-set-name";
 import {
+  describeSavedPeerDimensions,
+  parseSavedPeerDimensionsForm,
+  type SavedPeerDimensions,
+} from "@/lib/hamilton/saved-peer-dimensions";
+import { PeerSetAdvancedFields, type PeerSetHoldingCompany } from "./PeerSetAdvancedFields";
+import {
   MAX_PEER_SET_INSTITUTIONS,
   MAX_PEER_SET_NAME_LENGTH,
   formatPrefillDate,
@@ -35,6 +41,8 @@ export interface PeerSetRow {
   states: string[] | null;
   institution_id: number | null;
   is_default: boolean;
+  /** Total-assets range, regulators, credit union charter and holding company, when set. */
+  advanced?: SavedPeerDimensions | null;
 }
 
 export interface PeerSetCount {
@@ -79,6 +87,7 @@ export function PeerSetManager({
   initialPeerSets,
   initialCounts = {},
   initialInstitutionNames = {},
+  holdingCompany = null,
   workspaceName = null,
   canEditWorkspaceSets = true,
   currentUserId = "",
@@ -90,6 +99,8 @@ export function PeerSetManager({
   initialPeerSets: PeerSetRow[];
   initialCounts?: Record<number, PeerSetCount>;
   initialInstitutionNames?: Record<number, string>;
+  /** The research institution's holding company, for "same holding company" groups. */
+  holdingCompany?: PeerSetHoldingCompany | null;
   /** The team workspace new sets are shared with; null when sets are personal. */
   workspaceName?: string | null;
   canEditWorkspaceSets?: boolean;
@@ -264,6 +275,7 @@ export function PeerSetManager({
                           )}
                           {ps.tiers && <span>Assets: {ps.tiers.split(",").map(tierLabel).join(", ")}</span>}
                           {ps.districts && <span>Fed districts: {ps.districts.split(",").join(", ")}</span>}
+                          {ps.advanced && describeSavedPeerDimensions(ps.advanced).map((part) => <span key={part}>{part}</span>)}
                         </>
                       )}
                     </p>
@@ -321,6 +333,7 @@ export function PeerSetManager({
           initial={editing === "new" ? null : editing}
           prefill={editing === "new" ? pendingPrefill : null}
           names={names}
+          holdingCompany={holdingCompany}
           isPending={isPending}
           researchInstitutionId={researchInstitutionId}
           onCancel={() => {
@@ -338,6 +351,7 @@ function PeerSetForm({
   initial,
   prefill = null,
   names,
+  holdingCompany = null,
   isPending,
   researchInstitutionId,
   onCancel,
@@ -346,6 +360,7 @@ function PeerSetForm({
   initial: PeerSetRow | null;
   prefill?: PeerSetPrefill | null;
   names: Record<number, string>;
+  holdingCompany?: PeerSetHoldingCompany | null;
   isPending: boolean;
   researchInstitutionId?: number | null;
   onCancel: () => void;
@@ -381,11 +396,20 @@ function PeerSetForm({
         e.preventDefault();
         const form = new FormData(e.currentTarget);
         if (!String(form.get("name") ?? "").trim()) {
+          const charter = String(form.get("charter_type") ?? "");
+          // Invalid wider filters leave the name to the basic ones; the server reports the error.
+          const advanced = parseSavedPeerDimensionsForm(form, charter || null);
+          const rssd = advanced.ok ? advanced.dims?.holding_company_rssd : undefined;
+          const companyName = rssd === initial?.advanced?.holding_company_rssd
+            ? initial?.advanced?.holding_company_name
+            : rssd === holdingCompany?.rssd ? holdingCompany?.name ?? undefined : undefined;
+          if (advanced.ok && advanced.dims && companyName) advanced.dims.holding_company_name = companyName;
           form.set("name", defaultPeerSetName(mode === "institutions" ? { institution_ids: chosen.map(peer => peer.id) } : {
-            charter_type: String(form.get("charter_type") ?? ""),
+            charter_type: charter,
             states,
             asset_tiers: form.getAll("asset_tiers").map(String),
             fed_districts: form.getAll("fed_districts").map(Number),
+            advanced: advanced.ok ? advanced.dims : null,
           }));
         }
         onSubmit(form);
@@ -590,6 +614,7 @@ function PeerSetForm({
             <p className="mt-1 text-xs text-warm-600">Leave districts blank to include every district.</p>
             </fieldset>
           </details>
+          <PeerSetAdvancedFields initial={initial?.advanced ?? null} holdingCompany={holdingCompany} />
           <p className="text-xs text-warm-600">Leave states or asset size blank to include all.</p>
         </>
       )}

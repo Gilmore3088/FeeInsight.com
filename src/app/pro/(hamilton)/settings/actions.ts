@@ -31,8 +31,10 @@ import {
   getPeerInstitutionNames,
   type SavedPeerSet,
 } from "@/lib/data-store/saved-peers";
-import { getPeerGroupCounts, type PeerGroupCount } from "@/lib/data-store/fee-index";
-import { parseSavedPeerSetFilters } from "@/lib/hamilton/peer-index";
+import type { PeerGroupCount } from "@/lib/data-store/fee-index";
+import { savedPeerSetFilters } from "@/lib/hamilton/peer-index";
+import { countSavedPeerSets } from "@/lib/hamilton/saved-peer-counts";
+import { parseSavedPeerDimensionsForm } from "@/lib/hamilton/saved-peer-dimensions";
 import { defaultPeerSetName } from "@/lib/hamilton/peer-set-name";
 import { STATE_NAMES } from "@/lib/us-states";
 
@@ -369,7 +371,7 @@ export type PeerSetActionResult = {
   institutionNames?: Record<number, string>;
 };
 
-function parsePeerSetForm(formData: FormData) {
+async function parsePeerSetForm(formData: FormData) {
   const mode = formData.get("mode") === "institutions" ? "institutions" : "filters";
   const ids = [...new Set(formData.getAll("institution_ids").filter(Boolean).map(Number))];
   const parsed = PeerSetSchema.safeParse({
@@ -385,16 +387,35 @@ function parsePeerSetForm(formData: FormData) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
   const v = parsed.data;
-  // Hand-picked peers are exactly those institutions, so the filters are not saved with them.
-  const filters =
-    v.mode === "institutions"
-      ? { institution_ids: v.institution_ids }
-      : {
-          charter_type: v.charter_type ?? undefined,
-          asset_tiers: v.asset_tiers,
-          fed_districts: v.fed_districts,
-          states: [...new Set(v.states ?? [])],
-        };
+  if (v.mode === "institutions") {
+    // Hand-picked peers are exactly those institutions, so the filters are not saved with them.
+    const filters = { institution_ids: v.institution_ids };
+    return { ok: true as const, name: v.name || defaultPeerSetName(filters), filters };
+  }
+  const advanced = parseSavedPeerDimensionsForm(formData, v.charter_type);
+  if (!advanced.ok) return { ok: false as const, error: advanced.error };
+  const filters = {
+    charter_type: v.charter_type ?? undefined,
+    asset_tiers: v.asset_tiers,
+    fed_districts: v.fed_districts,
+    states: [...new Set(v.states ?? [])],
+    ...(advanced.dims ? { advanced: advanced.dims } : {}),
+  };
+  if (advanced.dims) {
+    // A group on the wider dimensions must hold someone today, or every chart would widen.
+    const members = await savedPeerSetFilters({
+      tiers: filters.asset_tiers?.join(",") || null,
+      districts: filters.fed_districts?.join(",") || null,
+      charter_type: filters.charter_type ?? null,
+      states: filters.states.length ? filters.states : null,
+      institution_ids: null,
+      advanced: advanced.dims,
+    }).catch(() => undefined);
+    if (members === undefined) return { ok: false as const, error: "Could not check this peer group right now. Try saving again." };
+    if (members === null) {
+      return { ok: false as const, error: "No institution meets every filter in this group. Widen the asset range or clear a filter." };
+    }
+  }
   return { ok: true as const, name: v.name || defaultPeerSetName(filters), filters };
 }
 
@@ -414,7 +435,7 @@ async function savedPeerSetResult(id: number, userId: number, workspaceId: numbe
     const peerSet = sets.find((set) => set.id === id);
     if (!peerSet) return { success: true, id };
     const [count, names] = await Promise.all([
-      getPeerGroupCounts([parseSavedPeerSetFilters(peerSet)], workspaceId).then((c) => c[0] ?? null),
+      countSavedPeerSets([peerSet], workspaceId).then((c): PeerGroupCount | null => c[0] ?? null),
       getPeerInstitutionNames(peerSet.institution_ids ?? []),
     ]);
     return { success: true, id, peerSet, count, institutionNames: Object.fromEntries(names) };
@@ -460,7 +481,7 @@ export async function createPeerSet(formData: FormData): Promise<PeerSetActionRe
     return { success: false, error: `You can save up to ${MAX_SAVED_PEER_SETS} peer groups. Remove one to add another.` };
   }
 
-  const parsed = parsePeerSetForm(formData);
+  const parsed = await parsePeerSetForm(formData);
   if (!parsed.ok) return { success: false, error: parsed.error };
 
   const id = await savePeerSet(parsed.name, parsed.filters, String(user.id), workspaceId);
@@ -475,7 +496,7 @@ export async function editPeerSet(id: number, formData: FormData): Promise<PeerS
   if (!canAccessPremium(user)) return { success: false, error: "An active Hamilton subscription is required." };
   if (!Number.isInteger(id) || id <= 0) return { success: false, error: "Peer group not found." };
 
-  const parsed = parsePeerSetForm(formData);
+  const parsed = await parsePeerSetForm(formData);
   if (!parsed.ok) return { success: false, error: parsed.error };
 
   const updated = await updatePeerSet(id, parsed.name, parsed.filters, String(user.id));

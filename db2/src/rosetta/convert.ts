@@ -233,26 +233,15 @@ function after(html: string, mark: string, from: number): number {
   return at < 0 ? html.length : at + mark.length;
 }
 
-// Windows-1252 differs from Latin-1 only in 0x80-0x9F. Node's TextDecoder('windows-1252') decodes
-// that range as Latin-1 control characters, so dashes, quotes and the euro sign are mapped here.
-// 0x81, 0x8D, 0x8F, 0x90 and 0x9D are unassigned and keep their Latin-1 value.
-const CP1252_HIGH: Record<number, string> = {
-  0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†',
-  0x87: '‡', 0x88: 'ˆ', 0x89: '‰', 0x8a: 'Š', 0x8b: '‹', 0x8c: 'Œ',
-  0x8e: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•',
-  0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›',
-  0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ',
-};
-
-function decodeWindows1252(bytes: Buffer): string {
-  let out = '';
-  for (const byte of bytes) out += CP1252_HIGH[byte] ?? String.fromCharCode(byte);
-  return out;
-}
+// Bytes 128 to 159 in an old Windows page. Spelled out here because not every Node build has the
+// windows-1252 decoder (some decode it as plain Latin-1 and leave these as control characters).
+const CP1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
 
 function decodeBytes(bytes: Buffer): string {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-  catch { return decodeWindows1252(bytes); } // not valid UTF-8: an old Windows page
+  catch { // not valid UTF-8: an old Windows page
+    return bytes.toString('latin1').replace(/[\u0080-\u009f]/g, (c) => CP1252[c.charCodeAt(0) - 0x80]);
+  }
 }
 
 // ---------- the one entry point ----------

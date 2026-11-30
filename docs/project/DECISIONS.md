@@ -15,6 +15,19 @@ re-rendered and re-wrote every visited page to Vercel's cache, a driver of the ~
 takedowns cleared the cache in only 16 of the 168 hours to Nov 21, so the hourly ceiling was the
 main rewrite cadence.
 
+## 2026-11-08
+
+**Hamilton and paid reports show no source whose commercial terms are unconfirmed.** James,
+2026-11-08 16:26 UTC, on the decision card "Hide sources whose commercial terms are unconfirmed from
+Hamilton and paid reports?" (#2226): "Yes, hide in Hamilton". This matches his standing rule that
+unconfirmed sources stay out of Hamilton. The rule is the catalog's `isServable`, read through
+`src/lib/data-catalog/hamilton-sources.ts`. Hamilton, its Regulatory Wire and paid reports drop
+Federal Reserve district research (`fed-publications`) and every state regulator's posts and
+orders except New Jersey's (`REUSE_CONFIRMED_REGULATOR_STATES`; its terms allow reuse). This holds
+until the terms check (#1872) confirms each source. Public pages keep the struck-and-held rule only
+(Round 2 of 2026-10-18). Where the gap shows, the Wire says in one line that the posts are not
+shown because their terms are not confirmed.
+
 ## 2026-11-07
 
 **Build a blind second reader into the pipeline.** James, 2026-11-07 04:30 UTC, answering the
@@ -63,6 +76,22 @@ Intended consequences (not part of the decision):
 - The answer-key rows that key $0 for an allowance (state:7450 card_replacement and cashiers_check,
   and the lab's R5 group) are re-keyed in the fixture. A re-key that needs a migration stops for
   James.
+
+**Shrink the big public-data tables in place, not by moving served data to R2.** James, 2026-11-04
+02:25 UTC, on the decision card in project thread "Design database storage plan properly": "Go, all
+four in order", approving the design at https://claude.ai/artifact/KcJWBJzFspHJ57iqvPzPSp.
+
+What it means for the work:
+- HMDA, then institution financial records, then area statistics, then call-report items are each
+  rebuilt narrow under the same table name (a view over the new table): every figure a page, Hamilton
+  or the API reads stays in Postgres; labels and download links are stored once; raw download copies,
+  and HMDA rows for lenders not matched to an institution, go to R2 as gzip JSON lines with SHA-256 and
+  row count in `public_data_cold_files`.
+- One table per PR. A swap runs only after an exact per-period match (row count and MD5 of every
+  reader-visible column) between the old table and the new view, the legacy table is kept 7 days, then
+  dropped. His yes covers those migrations; any failed check stops that table.
+- Hoovie's in-place storage compaction is off; the area statistics loader writes only changed rows.
+- Fees are never trimmed. The pipeline attempt log is not part of this; its live retention stays.
 
 ## 2026-11-03
 
