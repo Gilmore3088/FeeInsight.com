@@ -21,7 +21,7 @@ const submit = (fees: object[]) => JSON.stringify({ action: 'submit', fees });
 test('should_tell_knox_that_a_minimum_or_maximum_with_a_percent_is_part_of_the_price', () => {
   assert.match(SYSTEM_PROMPT, /the minimum goes in "rateMinUsd"/);
   assert.match(SYSTEM_PROMPT, /the maximum in\s+"rateMaxUsd"/);
-  assert.match(SYSTEM_PROMPT, /"5% over \$100"\) is a condition, not a\s+minimum/);
+  assert.match(SYSTEM_PROMPT, /"5% over \$100", "greater than \$100", "up to\s+\$500", "at least \$1,000 balance"\) is a condition, not a minimum or maximum/);
   assert.match(SYSTEM_PROMPT, /ratePct, rateMinUsd, rateMaxUsd, conditions and product/);
 });
 

@@ -424,7 +424,10 @@ Reader side only; the scorer and the keys are unchanged, and no model was called
   (`quote-check-3`) needs each in the quote as a dollar figure with a word that makes it a minimum
   or a maximum. Knox's prompt (`knox-prompt-8`) says so; Darwin sees both fields and its prompt
   (`darwin-prompt-6`) calls a swapped or misplaced one a wrong price. Table columns:
-  `0005_rate_limits.sql`. Hamilton does not publish the two limits yet.
+  `0005_rate_limits.sql`. The word must be tied to its own figure in the same clause ("$3
+  minimum", "min $3") or a formula ("greater of 2% or $15"); a threshold ("greater than $100",
+  "up to $500") is not a limit. Hamilton does not publish or diff the two limits yet (follow-up),
+  and holds fees from runs checked under `quote-check-2` until they are checked again.
 - **29 families.** `ira` (18 key lines), `ach` (28), `night_deposit` (5, plus 29 bags DB1 filed
   as "unmapped"), `gift_card` (26), `courier` (9, 7 priced), `mobile_deposit` (8). Recall ceiling
   on the practice key: 1,891 to 1,983 of 2,147 priced lines (88.1% to 92.4%; 93.7% counting the

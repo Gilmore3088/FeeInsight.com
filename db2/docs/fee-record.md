@@ -115,12 +115,23 @@ Some cases worth knowing:
   zero ("up to $20") need not show the zero, when the quote or the conditions say "up to", "not to
   exceed", "no more than", "maximum" or "max". The top end must still be found.
 - **Rate**: the percent must be in the quote as a percent: `1.5%`, `1.50 %`, `1.5 percent`.
-  A recorded minimum or maximum must be in the quote as a dollar figure, and the quote must hold a
-  word that makes it one: for a minimum, minimum, min, greater, greatest, higher of, whichever is
-  greater, higher or more, at least, no or not less than; for a maximum, maximum, max, cap,
-  capped, lesser, lower of, whichever is less, lower or smaller, not to exceed, no more than, up
-  to. So "5% on amounts over $100" cannot store $100 as a minimum, and "1%, $25 maximum" cannot
-  store $25 as a minimum (`quote-check-3`).
+  A recorded minimum or maximum must be in the quote as a dollar figure, and the word that makes
+  it one must be tied to that figure (`src/fees/rate-limits.ts`), in the same clause (a comma,
+  bracket, bar, colon, semicolon or full stop ends a clause):
+  - next to it: "$3 minimum", "minimum $3", "min $3", "minimum charge of $3"; "$25 maximum",
+    "max $25", "capped at $25". A word before the figure counts only when the figure is not
+    followed by the other side's word ("$3 minimum $25 maximum" gives $3 as the minimum, never $25);
+  - or a formula that sets the figure against the percent, in the same sentence: "greater of 2%
+    or $15", "$5 or 1%, whichever is greater" (minimum); "lesser of 3% or $10", "$10 or 3%,
+    whichever is less" (maximum).
+  An amount the percent applies to is a threshold, not a limit: "greater than $100", "over $100",
+  "up to $500", "at least $1,000 balance". So "1.5%, $3 minimum, $25 maximum" cannot store $25 as
+  the minimum, "1.5% (min $3); wire $25" cannot store $25 as the minimum, and "$3 min. Max check
+  $5,000" cannot store $5,000 as the maximum (`quote-check-3`).
+- **Stored runs checked before `quote-check-3`** (every run so far passed `quote-check-2`) are held
+  by Hamilton (`quote_check_not_current`) until their fees are checked again under this version.
+- **Not yet published:** Hamilton does not publish or diff a rate's minimum and maximum. That is a
+  follow-up; today a published rate shows its percent only.
 - **Free**: the quote must say so, as a whole word: free, no charge, no fee, n/c, waived, included,
   complimentary, none, or a dollar figure of zero (`$0`, `$0.00`). "Freedom" and `$0.50` do not count.
 - **Varies**: no number is needed, but the quote must be at least two words. If a number is stored

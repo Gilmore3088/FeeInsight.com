@@ -65,6 +65,44 @@ test('should_fail_a_dollar_figure_the_quote_does_not_call_a_minimum_or_maximum',
   assert.equal(rate('Check cashing 1.5% of check amount, $3 minimum', { rateMaxUsd: 3 }).ok, false, 'a minimum read as a maximum');
 });
 
+test('should_accept_a_limit_word_tied_to_its_own_figure_in_every_valid_form', () => {
+  const ok: [string, Partial<FeeRecord>][] = [
+    ['Check cashing 1.5%, $3 minimum', { rateMinUsd: 3 }],
+    ['Check cashing 1.5%, minimum $3', { rateMinUsd: 3 }],
+    ['Check cashing 1.5%, min $3', { rateMinUsd: 3 }],
+    ['Check cashing 1.5% (minimum charge of $3.00)', { rateMinUsd: 3 }],
+    ['Check cashing greater of 1.5% or $15', { rateMinUsd: 15 }],
+    ['Check cashing: the greater of $15.00 or 1.5% of the check', { rateMinUsd: 15 }],
+    ['Check cashing $5 or 1.5% of the check amount, whichever is greater', { rateMinUsd: 5 }],
+    ['Check cashing $10.00 or 1.5% (which ever is less)', { rateMaxUsd: 10 }],
+    ['Check cashing 1.5%, capped at $25', { rateMaxUsd: 25 }],
+    ['Check cashing 1.5%, $3 minimum, $25 maximum', { rateMinUsd: 3, rateMaxUsd: 25 }],
+    ['Check cashing 1.5% $3 minimum $25 maximum', { rateMinUsd: 3, rateMaxUsd: 25 }],
+    ['Check cashing 1.5%, $3 min. Max check $5,000', { rateMinUsd: 3 }],
+  ];
+  for (const [q, over] of ok) assert.equal(rate(q, over).ok, true, `${q} ${JSON.stringify(over)}: ${rate(q, over).problems}`);
+});
+
+test('should_refuse_a_limit_word_that_belongs_to_another_figure_or_a_threshold', () => {
+  const refused: [string, Partial<FeeRecord>][] = [
+    ['Check cashing 1.5%, $3 minimum, $25 maximum', { rateMinUsd: 25 }],
+    ['Check cashing 1.5%, $3 minimum, $25 maximum', { rateMaxUsd: 3 }],
+    ['Check cashing 1.5% on amounts greater than $100.00', { rateMinUsd: 100 }],
+    ['Check cashing 1.5% for checks up to $500.00', { rateMaxUsd: 500 }],
+    ['Check cashing 1.5% (min $3); wire $25', { rateMinUsd: 25 }],
+    ['Check cashing 1.5% at least $1,000 balance', { rateMinUsd: 1000 }],
+    ['Check cashing 1.5%, $3 min. Max check $5,000', { rateMaxUsd: 5000 }],
+    ['Check cashing 1.5% $3 minimum $25 maximum', { rateMinUsd: 25 }],
+    ['Check cashing greater of 1.5% or $15', { rateMaxUsd: 15 }],
+    ['Check cashing $5 or 1.5%, whichever is greater', { rateMaxUsd: 5 }],
+  ];
+  for (const [q, over] of refused) {
+    const r = rate(q, over);
+    assert.equal(r.ok, false, `${q} ${JSON.stringify(over)}`);
+    assert.ok(says(r.problems, 'is in the quote but not as a'), r.problems.join('; '));
+  }
+});
+
 test('should_give_two_rates_that_differ_only_in_their_minimum_different_price_keys', () => {
   const a = fee({ priceKind: 'rate', amountUsd: null, ratePct: 2, rateMinUsd: 5 });
   assert.notEqual(priceKey(a), priceKey({ ...a, rateMinUsd: 10 }));

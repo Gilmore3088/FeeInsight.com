@@ -181,6 +181,7 @@ test('should_say_where_an_ira_closing_and_a_gift_card_go_so_no_two_families_over
   assert.match(meaning.early_closure, /Closing or transferring an IRA is ira/);
   assert.match(meaning.card_replacement, /Not buying or reloading a gift, prepaid or travel card \(gift_card\)/);
   assert.match(meaning.ach, /not the customer's own item returned unpaid for insufficient funds \(nsf\)/i);
+  assert.match(meaning.ach, /not a transfer to cover an overdraft \(od_transfer\), not a loan payment/);
   assert.match(meaning.night_deposit, /Not a safe deposit box key \(safe_deposit_box\)/);
   assert.match(meaning.gift_card, /Not a monthly or inactivity fee on such a card/);
   assert.doesNotMatch(SYSTEM_PROMPT, /In no family:[^.]*IRA/);

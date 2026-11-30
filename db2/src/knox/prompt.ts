@@ -33,10 +33,10 @@ Rules:
 4. A percentage fee is a rate: priceKind "rate", ratePct set, no amountUsd. A dollar minimum or
    maximum printed with the percent is part of the price: the minimum goes in "rateMinUsd"
    ("1.5%, $3 minimum", "$5 or 1%, whichever is greater", "greater of 2% or $15"), the maximum in
-   "rateMaxUsd" ("1%, $25 maximum", "lesser of 3% or $10", "not to exceed $50"). The quote must
-   hold the figure and the word that makes it a minimum or maximum. Leave both out when none is
-   printed; a balance or amount the percent applies to ("5% over $100") is a condition, not a
-   minimum.
+   "rateMaxUsd" ("1%, $25 maximum", "lesser of 3% or $10", "capped at $25"). The quote must hold
+   the figure with its word next to it ("$3 minimum", "min $3") or the formula. Leave both out when
+   none is printed; an amount the percent applies to ("5% over $100", "greater than $100", "up to
+   $500", "at least $1,000 balance") is a condition, not a minimum or maximum.
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
    A fee printed as free, none, waived or $0 is priceKind "free". Two prices in one cell split by
    a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range: one row per price,
