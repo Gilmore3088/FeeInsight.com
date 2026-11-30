@@ -66,6 +66,7 @@ class Session {
   refusal: string | null = null;   // the institution's own site refused: blocked for automation
   ownBusy: string | null = null;   // the institution's own site is down or busy: try next run
   disallowed = 0;                  // addresses the model chose that robots.txt forbids
+  otherRefusals = new Set<string>(); // other sites that refused a source the model chose
   ownHosts: Set<string>;
 
   ctx: MagellanContext;
@@ -120,11 +121,15 @@ class Session {
       this.report.fetches++;
       r = await this.ctx.fetcher.get(url);
     }
-    if (r.kind === 'refused' && r.host && !this.ctx.state.refusedHosts?.[r.host]) {
-      (this.ctx.state.refusedHosts ??= {})[r.host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason: r.reason };
+    // Every host the fetcher saw refuse (a robots.txt redirect hop too) is kept for later runs.
+    for (const [host, reason] of this.ctx.fetcher.refusedHosts) {
+      if (!this.ctx.state.refusedHosts?.[host]) {
+        (this.ctx.state.refusedHosts ??= {})[host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason };
+      }
     }
     if (r.kind === 'ok' && home) this.ownHosts.add(siteOf(r.url));
     const own = (r.kind === 'refused' || r.kind === 'busy') && (home || this.isOwn(r.host));
+    if (r.kind === 'refused' && !own) this.otherRefusals.add(r.host);
     if (r.kind === 'refused' && own) this.refusal = `host ${r.host}: ${r.reason}`;
     if (r.kind === 'busy' && own) this.ownBusy = `host ${r.host}: ${r.reason}`;
     if (r.kind !== 'ok') {
@@ -330,6 +335,8 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
     id: inst.id, name: inst.name, websiteUrl: inst.homeUrl, findTier: tier, sourceStatus: report.status,
     sourceCheckedAt: checkedAt, sourceNotes: [why, checked, report.note].filter(Boolean).join('. '),
     seenHosts: prev?.seenHosts, busyRuns: prev?.busyRuns,
+    // Nothing kept, and another site refused a source: a person should look, not "not published".
+    refusedElsewhere: !kept.length && s.otherRefusals.size ? [...s.otherRefusals].sort() : undefined,
   };
   s.remember();
   return report;

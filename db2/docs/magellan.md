@@ -81,7 +81,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   you are human"). Weaker words ("access denied", "unusual traffic") count only on a page that did
   not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
   (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
-  again, in this run or any later one, also as a redirect hop.
+  again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
   - Magellan remembers the hosts each institution was seen on (`seenHosts`: its home page host,
     where the home page landed, and the hosts of its stored sources; subdomains count). When any
     of them refuses, or anything on the way to the home page does, all work on the institution
@@ -90,7 +90,8 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   - When an unrelated host refuses: during a search, only that source is skipped, with a note;
     during a re-fetch (a stored address now redirects there), the row is marked with the host and
     time (`refusedHost`, `refusedAt`), is never fetched again, and the institution goes on the
-    review list (`source_host_refused`).
+    review list (`source_host_refused`). A search that keeps nothing because other sites refused
+    is also listed as `source_host_refused` (`refusedElsewhere`), not as not published.
   - The own-host test is deliberately broad: any stored source's host counts as the institution's
     own. A document host shared by many institutions that refuses therefore blocks each
     institution that stored a source there. That errs on the side of asking a person, which the
@@ -117,7 +118,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
 | `blocked_for_automation` | Nothing, ever, until a person clears it |
 
-`seenHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns` and `refusedHosts` are Magellan's memory in `state.json`, not
+`seenHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently

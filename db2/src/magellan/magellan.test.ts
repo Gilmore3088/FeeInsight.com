@@ -483,3 +483,31 @@ test('an unavailable count starts over when the source is fetched again', async 
   await refreshSources(ctx, INST);
   assert.equal(ctx.state.documents[0].unavailableRuns, 0);
 });
+
+// ---------- fourth review of #3046 ----------
+
+test('a host that refused at a robots.txt redirect hop is kept, and a later run does not ask it', async () => {
+  const pages: Record<string, Page> = {
+    [`${SITE}/`]: '<a href="https://cdn.test/fees.pdf">Fee Schedule</a>',
+    'https://cdn.test/robots.txt': { status: 302, headers: { location: 'https://hop.test/robots.txt' } },
+    'https://hop.test/robots.txt': { status: 403 },
+    'https://cu.test/': '<a href="https://hop.test/cu-fees.pdf">Fee Schedule</a>', 'https://hop.test/cu-fees.pdf': SCHEDULE,
+  };
+  const first = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }]);
+  await runMagellan(first.ctx, [INST]);
+  assert.equal(first.ctx.state.refusedHosts!['hop.test'].institutionId, 11);
+  assert.match(first.ctx.state.refusedHosts!['hop.test'].reason, /403/);
+  const second = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }],
+    loadState(first.outDir));
+  await runMagellan(second.ctx, [{ id: 12, name: 'Test Credit Union', homeUrl: 'https://cu.test/' }]);
+  assert.ok(!second.web.paths().some((p) => p.startsWith('https://hop.test/')), 'the hop host is not asked again');
+});
+
+test('nothing kept because another site refused: the review reason is source_host_refused, not not_published', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: '<a href="https://docs-host.test/f.pdf">Fee Schedule</a>', 'https://docs-host.test/f.pdf': { status: 403 } },
+    [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }]);
+  await findSources(ctx, INST);
+  assert.equal(ctx.state.institutions['11'].sourceStatus, 'not_published');
+  assert.deepEqual(ctx.state.institutions['11'].refusedElsewhere, ['docs-host.test']);
+  assert.equal(reviewList(ctx.state)[0].reason, 'source_host_refused');
+});

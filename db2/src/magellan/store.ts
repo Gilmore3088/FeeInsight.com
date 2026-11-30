@@ -62,6 +62,7 @@ export interface InstitutionState {
   // down or busy.
   seenHosts?: string[];
   busyRuns?: number;
+  refusedElsewhere?: string[];   // other hosts that refused a chosen source when nothing was kept
 }
 
 /** A host that refused automated visitors, kept across runs so it is never asked again. */
@@ -154,7 +155,8 @@ export function reviewList(state: MagellanState) {
   const refusedSource = new Set(state.documents.filter((d) => d.refusedAt).map((d) => d.institutionId));
   const unavailable = new Set(state.documents.filter((d) => !d.refusedAt && retired(d)).map((d) => d.institutionId));
   const reasonOf = (i: InstitutionState): string | null =>
-    i.sourceStatus === 'blocked_for_automation' || i.sourceStatus === 'not_published' ? i.sourceStatus
+    i.sourceStatus === 'not_published' && i.refusedElsewhere?.length ? 'source_host_refused'
+      : i.sourceStatus === 'blocked_for_automation' || i.sourceStatus === 'not_published' ? i.sourceStatus
       : (i.busyRuns ?? 0) >= BUSY_RUNS_FOR_REVIEW ? 'site_down_or_busy'
       : refusedSource.has(i.id) ? 'source_host_refused'
       : unavailable.has(i.id) ? 'source_host_unavailable' : null;
