@@ -399,9 +399,9 @@ The three-family runs are scored on the shared 23 families (the last column of t
 the three-family key has no unscored lines. No existing pair was lost on any run. Every new pair
 was a fee the old rule called an extra, and each was read by hand: the same printed line at the same
 price. The precision gain on the whole key is mostly the 94 fees left out (check printing "varies",
-percent coin-counting, check-cashing and foreign-transaction fees); of those, a few are key errors (a printed
-price recorded as varies: "Rushed Debit Card Request | $30", "Box Drilling: $125.00 minimum") for
-the key-correction list. The PR lists every new pair and every fee left out with its key line.
+percent coin-counting, check-cashing and foreign-transaction fees). A few of those key lines may be
+key errors for the key-correction list (a printed price recorded as varies: "Rushed Debit Card
+Request | $30", and possibly "Box Drilling: $125.00 minimum or actual cost"). The PR lists every new pair and every fee left out with its key line.
 DB1's baseline (70.3% / 59.2%) is not rescored: its live fees are not in any local file.
 
 ## Waiting on James
