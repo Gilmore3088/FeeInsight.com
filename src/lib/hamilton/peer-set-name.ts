@@ -1,5 +1,6 @@
 import type { PeerSetFilterInput } from "@/lib/data-store/saved-peers";
 import { STATE_NAMES } from "@/lib/us-states";
+import { describeSavedPeerDimensions } from "./saved-peer-dimensions";
 
 export const PEER_SET_ASSET_LABELS: Record<string, string> = {
   community_small: "Under $300M",
@@ -21,5 +22,19 @@ export function defaultPeerSetName(filters: PeerSetFilterInput, subjectName?: st
   if (filters.asset_tiers?.length) parts.push([...new Set(filters.asset_tiers)].map(tier => PEER_SET_ASSET_LABELS[tier] ?? tier).join(", "));
   parts.push(filters.charter_type === "bank" ? "Banks" : filters.charter_type === "credit_union" ? "Credit unions" : "Institutions");
   if (filters.fed_districts?.length) parts.push(`Fed district${filters.fed_districts.length === 1 ? "" : "s"} ${[...new Set(filters.fed_districts)].join(", ")}`);
-  return (parts.length === 1 ? `All ${parts[0].toLowerCase()}` : parts.join(" · ")).slice(0, 100);
+  if (filters.advanced) parts.push(...describeSavedPeerDimensions(filters.advanced));
+  if (parts.length === 1) return `All ${parts[0].toLowerCase()}`.slice(0, MAX_NAME_LENGTH);
+  return wholeParts(parts);
+}
+
+const MAX_NAME_LENGTH = 100;
+
+/** The parts that fit the name limit, whole, so a long group's name never ends mid-word. */
+function wholeParts(parts: string[]): string {
+  const kept: string[] = [];
+  for (const part of parts) {
+    if ([...kept, part].join(" · ").length > MAX_NAME_LENGTH) break;
+    kept.push(part);
+  }
+  return kept.length ? kept.join(" · ") : parts[0].slice(0, MAX_NAME_LENGTH);
 }

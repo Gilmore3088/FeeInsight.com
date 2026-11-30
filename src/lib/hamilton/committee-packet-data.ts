@@ -18,7 +18,7 @@ import { getInstitutionRegulators } from "@/lib/data-store/regulators";
 import { loadConfirmedFeeChanges } from "@/lib/report-assemblers/monthly-pulse";
 import { getActivePeerSet, type ActivePeerSet } from "./active-peer-set";
 import { getSavedPeerSetById } from "@/lib/data-store/saved-peers";
-import { describePeerFilters, parseSavedPeerSetFilters } from "./peer-index";
+import { describePeerFilters, savedPeerSetFilters } from "./peer-index";
 import { getQuarterlyChanges } from "./briefing-snapshots";
 import {
   buildCommitteePacket,
@@ -52,7 +52,9 @@ async function chosenPeerSet(id: number, userId: number): Promise<ActivePeerSet 
   if (!Number.isInteger(id) || id <= 0) return null;
   const set = await getSavedPeerSetById(id, String(userId));
   if (!set) return null;
-  const filters = parseSavedPeerSetFilters(set);
+  // A group no institution meets right now gives way to the active group, as a thin one does.
+  const filters = await savedPeerSetFilters(set);
+  if (!filters) return null;
   return { id: set.id, name: set.name, filters, label: set.name.trim() || describePeerFilters(filters) };
 }
 

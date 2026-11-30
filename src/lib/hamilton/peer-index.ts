@@ -17,7 +17,9 @@ import {
 import type { InstitutionDetail } from "@/lib/data-store/types";
 import { MIN_INSTITUTIONS_FOR_MEDIAN } from "@/lib/data-store/fee-stats";
 import { MIN_PEERS_FOR_POSITION } from "./workspace/scenario";
+import type { PeerSetDefinition } from "@/lib/data-store/peer-sets";
 import { ASSET_TIER_RANGES, chosenInstitutionIds, chosenInstitutionsLabel, peerFilterParts } from "@/lib/peer-filter-words";
+import { hasSavedPeerDimensions, storedSavedPeerDimensions } from "./saved-peer-dimensions";
 
 export interface HamiltonPeerFilters {
   charter_type?: string;
@@ -114,6 +116,39 @@ export function parseSavedPeerSetFilters(
     states: peerSet.states ?? undefined,
     institutionIds: peerSet.institution_ids ?? undefined,
   });
+}
+
+/** A saved group's basic filters plus its wider dimensions, as the shared peer-set definition. */
+export function savedPeerSetDefinition(
+  peerSet: Parameters<typeof parseSavedPeerSetFilters>[0] & Pick<SavedPeerSet, "advanced">,
+): PeerSetDefinition {
+  const basic = parseSavedPeerSetFilters(peerSet);
+  return {
+    ...(basic.charter_type ? { charter_type: basic.charter_type } : {}),
+    ...(basic.asset_tiers ? { asset_tiers: basic.asset_tiers } : {}),
+    ...(basic.fed_districts ? { fed_districts: basic.fed_districts } : {}),
+    ...(basic.states ? { states: basic.states } : {}),
+    ...(peerSet.advanced ? storedSavedPeerDimensions(peerSet.advanced) : {}),
+  };
+}
+
+/**
+ * The filters the data readers use for a saved group. A group on the wider dimensions (asset
+ * range, regulator, credit union charter, holding company) resolves, through the definition
+ * the API and public pages share, into exactly the institutions that meet every dimension.
+ * Null when no institution meets them right now: the caller widens, as for a thin group
+ * (#2098). A failed lookup throws rather than falling back to the basic filters, which
+ * would silently compare against a wider group under the saved group's name.
+ */
+export async function savedPeerSetFilters(
+  peerSet: Parameters<typeof parseSavedPeerSetFilters>[0] & Pick<SavedPeerSet, "advanced">,
+): Promise<HamiltonPeerFilters | null> {
+  const basic = parseSavedPeerSetFilters(peerSet);
+  if (basic.institutionIds?.length || !hasSavedPeerDimensions(peerSet.advanced)) return basic;
+  // Loaded only for such a group, so every other reader of this module skips its cache layer.
+  const { resolvePeerInstitutionIds } = await import("@/lib/data-store/peer-sets");
+  const ids = await resolvePeerInstitutionIds(savedPeerSetDefinition(peerSet), null);
+  return ids.length ? { institutionIds: ids } : null;
 }
 
 export { ASSET_TIER_RANGES };
@@ -216,34 +251,61 @@ function toActivePeerSet(set: SavedPeerSet): ActivePeerSet {
  * Pick the set that applies from the candidate defaults: the workspace's default for this
  * institution first, else the user's own personal default.
  */
-export function pickActivePeerSet(
-  defaults: SavedPeerSet[],
-  institutionId: number | null,
-): ActivePeerSet | null {
+function pickActiveSavedSet(defaults: SavedPeerSet[], institutionId: number | null): SavedPeerSet | null {
   const workspace = institutionId === null
     ? undefined
     : defaults.find((set) => set.is_default && set.institution_id === institutionId);
   const personal = defaults.find((set) => set.is_default && set.institution_id === null);
-  const chosen = workspace ?? personal;
+  return workspace ?? personal ?? null;
+}
+
+/**
+ * Which default applies, with the group's basic filters only. Callers that read peers use
+ * getActivePeerSet, which also resolves the wider dimensions.
+ */
+export function pickActivePeerSet(
+  defaults: SavedPeerSet[],
+  institutionId: number | null,
+): ActivePeerSet | null {
+  const chosen = pickActiveSavedSet(defaults, institutionId);
   return chosen ? toActivePeerSet(chosen) : null;
+}
+
+interface ActivePeerSetLoad {
+  active: ActivePeerSet | null;
+  /** The label of a default group that no institution meets right now, so it was passed over. */
+  emptyLabel: string | null;
+}
+
+async function loadActivePeerSet(params: {
+  userId: string | number | null | undefined;
+  institutionId: number | null | undefined;
+}): Promise<ActivePeerSetLoad> {
+  if (params.userId === null || params.userId === undefined || params.userId === "") return { active: null, emptyLabel: null };
+  const institutionId = params.institutionId && Number.isInteger(params.institutionId) && params.institutionId > 0
+    ? params.institutionId
+    : null;
+  const defaults = await getDefaultPeerSets({ userId: String(params.userId), institutionId });
+  const chosen = pickActiveSavedSet(defaults, institutionId);
+  if (!chosen) return { active: null, emptyLabel: null };
+  const basic = toActivePeerSet(chosen);
+  const filters = await savedPeerSetFilters(chosen);
+  if (!filters) return { active: null, emptyLabel: basic.label };
+  return { active: { ...basic, filters }, emptyLabel: null };
 }
 
 /**
  * The peer group every Pro chart and benchmark uses for this user and bank: the workspace's
  * default set (when the user is an active member of that workspace), else the user's own
- * default set. Null when neither exists, or with no user (a workspace's choice is never shown
- * to someone outside it).
+ * default set. Null when neither exists, with no user (a workspace's choice is never shown
+ * to someone outside it), or when no institution meets the set's wider dimensions right now
+ * (charts then use the default group, as for a thin set).
  */
 export async function getActivePeerSet(params: {
   userId: string | number | null | undefined;
   institutionId: number | null | undefined;
 }): Promise<ActivePeerSet | null> {
-  if (params.userId === null || params.userId === undefined || params.userId === "") return null;
-  const institutionId = params.institutionId && Number.isInteger(params.institutionId) && params.institutionId > 0
-    ? params.institutionId
-    : null;
-  const defaults = await getDefaultPeerSets({ userId: String(params.userId), institutionId });
-  return pickActivePeerSet(defaults, institutionId);
+  return (await loadActivePeerSet(params)).active;
 }
 
 /**
@@ -315,7 +377,11 @@ export async function resolveHamiltonPeerIndex(
 
   if (!peerSetId && userId) {
     // No explicit choice: the workspace's (or the user's) default peer group applies.
-    const active = await getActivePeerSet({ userId, institutionId }).catch(() => null);
+    const loaded = await loadActivePeerSet({ userId, institutionId }).catch(() => null);
+    const active = loaded?.active ?? null;
+    if (loaded?.emptyLabel) {
+      activeFallbackReason = `No institution meets every filter in your peer group "${loaded.emptyLabel}" right now, so Hamilton widened to the next group.`;
+    }
     if (active) {
       const { entries, stamp } = await getPeerIndexStamped(queryFilters(active.filters), approvedOnly);
       if (hasUsablePeerIndex(entries, minUsableCategories)) {
@@ -339,17 +405,21 @@ export async function resolveHamiltonPeerIndex(
       ? await getSavedPeerSetById(parsedPeerSetId, userId).catch(() => null)
       : null;
     if (savedPeerSet) {
-      const filters = parseSavedPeerSetFilters(savedPeerSet);
-      const { entries, stamp } = await getPeerIndexStamped(filters, approvedOnly);
-      if (hasUsablePeerIndex(entries, minUsableCategories)) {
+      // A failed lookup of the wider dimensions is never read as the basic filters.
+      const filters = await savedPeerSetFilters(savedPeerSet).catch(() => undefined);
+      if (filters === undefined) {
+        return resolveNationalIndex(`Hamilton could not read who is in saved peer set "${savedPeerSet.name}", so it used the verified national index.`, approvedOnly);
+      }
+      const index = filters ? await getPeerIndexStamped(filters, approvedOnly) : null;
+      if (filters && index && hasUsablePeerIndex(index.entries, minUsableCategories)) {
         return {
-          entries,
+          entries: index.entries,
           label: savedPeerSet.name || describePeerFilters(filters),
           source: "saved-peer-set",
           filters,
           peerSetId,
           fallbackReason: null,
-          stamp,
+          stamp: index.stamp,
         };
       }
       return resolveNationalIndex(`Saved peer set "${savedPeerSet.name}" is too sparse for this analysis.`, approvedOnly);

@@ -3,7 +3,7 @@ import { getInstitutionById } from "@/lib/data-store/core";
 import { getSavedPeerSets, getSavedPeerSetById, type SavedPeerSet } from "@/lib/data-store/saved-peers";
 import { getHamiltonWorkspaceContext } from "@/lib/hamilton/workspace-context";
 import { loadHamiltonAccountContext } from "@/lib/hamilton/account-context-store";
-import { getActivePeerSet, parseSavedPeerSetFilters } from "@/lib/hamilton/peer-index";
+import { getActivePeerSet, parseSavedPeerSetFilters, savedPeerSetFilters } from "@/lib/hamilton/peer-index";
 
 export class V1ContextError extends Error {
   constructor(
@@ -65,8 +65,15 @@ export async function getV1SavedPeerSet(userId: number, institutionId: number | 
   }
 }
 
-export function v1SavedPeerSetFilters(set: SavedPeerSet) {
-  const filters = parseSavedPeerSetFilters(set);
+/**
+ * A saved group's filters as /api/v1 states them. A group on the wider dimensions (asset range,
+ * regulator, credit union charter, holding company) is given as its exact member institutions, the
+ * same set Hamilton compares against, so the API never reports a wider group under the saved name.
+ * When no institution meets those dimensions right now, the group has no members (empty list).
+ */
+export async function v1SavedPeerSetFilters(set: SavedPeerSet) {
+  const resolved = await savedPeerSetFilters(set);
+  const filters = resolved ?? (set.advanced ? { institutionIds: [] as number[] } : parseSavedPeerSetFilters(set));
   return {
     ...(filters.charter_type ? { charter_type: filters.charter_type } : {}),
     ...(filters.asset_tiers ? { asset_tiers: filters.asset_tiers } : {}),
@@ -87,13 +94,13 @@ export async function getV1HamiltonContext(userId: number) {
     return {
       institution: selected.institution,
       institution_source: selected.source,
-      peer_sets: sets.map((set) => ({
+      peer_sets: await Promise.all(sets.map(async (set) => ({
         id: set.id, name: set.name,
         scope: set.institution_id === null ? "personal" as const : "workspace" as const,
         workspace_institution_id: set.institution_id,
         is_default: set.is_default,
-        filters: v1SavedPeerSetFilters(set),
-      })),
+        filters: await v1SavedPeerSetFilters(set),
+      }))),
       active_peer_set_id: active?.id ?? null,
     };
   } catch (error) {
