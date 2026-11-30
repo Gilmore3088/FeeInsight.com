@@ -4,7 +4,7 @@
 import type { ModelClient } from '../model/wrapper.ts';
 import type { Format } from '../rosetta/convert.ts';
 
-export const STAGES = ['magellan', 'rosetta', 'knox', 'darwin', 'deming', 'casebook'] as const;
+export const STAGES = ['magellan', 'rosetta', 'knox', 'darwin', 'deming', 'casebook', 'hamilton'] as const;
 export type StageName = (typeof STAGES)[number];
 
 /** ok: ran with no failure. failed: ran, and something in it went wrong (listed). stopped: the
@@ -71,7 +71,10 @@ export interface RunRecord {
   stoppedAt: Stop | null;
   model: string;
   versions: Record<string, string>;
-  key: { path: string; name: string; kind: string; institutions: number; lines: number } | null;
+  key: {
+    path: string; name: string; kind: string; institutions: number; lines: number;
+    linesByFamily: Record<string, number>; // key lines per fee family, and "outside" every family
+  } | null;
   budget: {
     cycleBudgetUsd: number; capUsd: number; pauseAtUsd: number;
     ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number;
@@ -94,11 +97,15 @@ export interface FileDocument {
   institutionId: number;
   filePath: string;
   format: Format;
+  fetchedAt?: string | null;       // when Magellan fetched it
 }
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and
  * Darwin's CLIs read, keyed by the stored text id. */
-export interface StoredText { institutionId: number; text: string; pageStarts: number[] | null }
+export interface StoredText {
+  institutionId: number; text: string; pageStarts: number[] | null;
+  fetchedAt?: string | null;       // when the document was fetched, if the copy says
+}
 
 /** The context a model stage gets: the one capped wrapper (with Atlas's stop guard on it). */
 export interface StageContext { client: ModelClient; model: string; runId: string; now: () => Date }

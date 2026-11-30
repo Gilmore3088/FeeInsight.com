@@ -8,8 +8,9 @@ import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
 import { twinsOf } from '../fees/twins.ts';
+import { ACCOUNT_FEE_FAMILIES, isFamily, type Family } from '../fees/families.ts';
 import type { FeeLine } from '../deming/score.ts';
-import { FAMILY_MEANING, KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
+import { KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
 
 export const MAX_TURNS = 3;        // model calls per group of fees
@@ -87,21 +88,23 @@ export function misfit(v: ModelVerdict, fee: FeeToCheck): string | null {
  * line is a real fee that fits that type (disputed_type) or a fee outside every type. */
 export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
   const f = v.correction?.family;
-  return v.reason === 'wrong_fee_type' && f != null && f in FAMILY_MEANING && f !== fee.family;
+  return v.reason === 'wrong_fee_type' && isFamily(f) && f !== fee.family;
 }
 
 const CARD = /\bcards?\b/i;
 const CARD_ONLY = /\b(prepaid|gift)\b/i;
 const DEPOSIT_ACCOUNT = /\b(checking|savings|share|shares|money market|account|club)\b/i;
 
-/** The card a monthly_maintenance fee's recorded product names, or null. A card is not a deposit
- * account, so its monthly fee is not monthly maintenance. Only the recorded product counts (never
- * a product the model suggested). Any deposit-account word (checking, savings, share, money market,
- * account, club) vetoes the rule unless the product also says prepaid or gift: "Travel Rewards
- * Card Checking" and "Payroll Card Account" stay, "Prepaid Card Account" and "Gift Card" do not. */
+/** The card that a fee on the deposit account itself (monthly maintenance, minimum balance,
+ * dormant, early closure: `accountFee` in src/fees/families.ts) records as its product, or null.
+ * A card is not a deposit account, so its monthly or inactivity fee is none of these. Only the
+ * recorded product counts (never a product the model suggested). Any deposit-account word
+ * (checking, savings, share, money market, account, club) vetoes the rule unless the product also
+ * says prepaid or gift: "Travel Rewards Card Checking" and "Payroll Card Account" stay, "Prepaid
+ * Card Account" and "Gift Card" do not. Card families (card replacement) are left alone. */
 export function cardProduct(fee: FeeToCheck): string | null {
   const product = fee.record.product;
-  if (fee.family !== 'monthly_maintenance' || !product || !CARD.test(product)) return null;
+  if (!ACCOUNT_FEE_FAMILIES.includes(fee.family as Family) || !product || !CARD.test(product)) return null;
   return CARD_ONLY.test(product) || !DEPOSIT_ACCOUNT.test(product) ? product : null;
 }
 
@@ -114,7 +117,7 @@ export function cardProduct(fee: FeeToCheck): string | null {
  *    disputed_type, with that type as the suggestion. */
 export function settle(v: ModelVerdict, fee: FeeToCheck): ModelVerdict {
   const card = cardProduct(fee);
-  if (card) return { ...v, verdict: 'rejected', reason: 'wrong_fee_type', note: `a monthly fee on a card ("${card}") is not a deposit account's monthly maintenance` };
+  if (card) return { ...v, verdict: 'rejected', reason: 'wrong_fee_type', note: `a fee on a card ("${card}") is not a deposit account's ${fee.family.replace(/_/g, ' ')} fee` };
   if (v.verdict !== 'rejected') return v;
   const keep = (reason: ModelReason): ModelVerdict => ({ ...v, verdict: 'kept', reason });
   if (v.reason === 'wrong_product' && fee.record.product == null) return keep('incomplete_product');

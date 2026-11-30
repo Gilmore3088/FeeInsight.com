@@ -15,12 +15,15 @@ import { KNOX_PROMPT_VERSION } from '../knox/prompt.ts';
 import { DARWIN_PROMPT_VERSION } from '../darwin/prompt.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
+import { linesByFamily } from '../deming/narrow.ts';
 import { casebookTexts, loadCasebook, type Casebook } from '../deming/casebook.ts';
 import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
+import { publishRun } from '../hamilton/publish.ts';
+import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
 import { checkGates, drops, issueDrafts, previousRun, writeIssueDrafts } from './gates.ts';
 import {
-  newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
+  FILE_ID_BASE, newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
   type StageRecord, type Stop, type StoredText,
 } from './record.ts';
 import {
@@ -96,6 +99,7 @@ export function readCasebook(dir: string, root: string): Casebook {
 export interface CycleInput {
   runId: string;
   outDir: string;                    // out/atlas: runs/ and issues/ go under it
+  publishDir: string;                // out/hamilton: Hamilton's versions and latest.json
   client: ModelClient;               // from cycleClient: the one capped wrapper, one ledger
   ledger: SpendLedger;
   model: string;
@@ -202,6 +206,7 @@ export async function runCycle(
   const toLines = familyFeeLines;
 
   let docs: Doc[] = [];
+  const documents: Record<string, DocumentInfo> = {};
   const rosettaInputs = {
     texts: input.textsPath, sets: sets.map((t) => t.from), files: files.length,
   };
@@ -210,6 +215,13 @@ export async function runCycle(
     docs = r.docs;
     s.counts = r.counts;
     s.failures.push(...r.failures);
+    // Whose each document is, when it was fetched and where it came from: Hamilton's input.
+    for (const d of docs) {
+      const origin = caseIds.has(d.textId) ? 'casebook'
+        : d.textId >= FILE_ID_BASE ? 'stored_file' : 'stored_text';
+      documents[d.textId] = { institutionId: d.institutionId, fetchedAt: d.fetchedAt, origin };
+    }
+    s.outputs = { documents: writeJson(stageDir, 'documents.json', documents) };
   });
 
   let knox: KnoxOut | null = null;
@@ -301,10 +313,47 @@ export async function runCycle(
   const gates = checkGates(score.final);
   const gatesPassed = gates.every((g) => g.pass);
   const dropped = drops(prev?.score.final ?? null, score.final);
+  const failedBefore = [...stages.values()].some((s) => s.status === 'failed');
+  const decided = stop ? 'stopped' : failedBefore ? 'failed' : 'complete';
+
+  // Hamilton, last: publishes only a complete run whose gates all passed, and says why not.
+  const gate = {
+    runId, status: decided as RunRecord['status'], gatesPassed, barPassed: gatesPassed && dropped.length === 0, startedAt,
+  };
+  await stage('hamilton', { publishDir: input.publishDir }, (s) => {
+    const blocked = runBlock(gate);
+    if (blocked || !darwinOut) {
+      s.status = 'skipped';
+      s.note = blocked ?? 'not run: Darwin produced no output';
+      return;
+    }
+    const r = publishRun({
+      run: { ...gate, key: { name: input.key.name } },
+      verdicts: darwinOut.verdicts, documents, outDir: input.publishDir, now: now(),
+    });
+    if (!r.published) {
+      s.status = 'skipped';
+      s.note = `nothing published: ${r.why}`;
+      if (r.sorted) s.counts = { held: r.sorted.held.length, published: 0 };
+      if (r.refusedFile) s.outputs = { refused: r.refusedFile };
+      return;
+    }
+    const c = r.summary.counts;
+    s.counts = {
+      published: c.published, dollar: c.publishedDollar, rate: c.publishedRate, held: c.held,
+      added: r.diff.added.length, removed: r.diff.removed.length,
+      priceChanged: r.diff.priceChanged.length,
+    };
+    s.outputs = { version: r.dir, summary: join(r.dir, 'summary.json') };
+    s.note = r.summary.note;
+  });
+
+  // The status was decided before Hamilton ran. Only a throw in Hamilton changes it, and a throw
+  // leaves no version (publishRun removes a version whose latest pointer was not written), so a
+  // run that published always says complete.
   const finalStop = stop as Stop | null;
   const ordered = STAGES.map((n) => stages.get(n)!);
-  const anyFailed = ordered.some((s) => s.status === 'failed');
-  const status = finalStop ? 'stopped' : anyFailed ? 'failed' : 'complete';
+  const status = stages.get('hamilton')!.status === 'failed' ? 'failed' : gate.status;
   const record: RunRecord = {
     runId, startedAt, finishedAt: now().toISOString(), status, stoppedAt: finalStop,
     model: input.model,
@@ -315,6 +364,7 @@ export async function runCycle(
     key: {
       path: input.keyPath, name: input.key.name, kind: input.key.kind,
       institutions: input.key.institutions.length, lines: input.key.lines.length,
+      linesByFamily: linesByFamily(input.key),
     },
     budget: {
       cycleBudgetUsd: input.cycleBudgetUsd, capUsd: input.client.capUsd,

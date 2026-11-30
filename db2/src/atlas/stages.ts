@@ -38,7 +38,10 @@ export const isStopError = (err: unknown) => err instanceof SpendCapError
   || err instanceof SpendPausedError || err instanceof CycleStoppedError;
 
 /** A document ready to read: its standard text and whose it is. */
-export interface Doc { textId: number; institutionId: number; source: StandardSource }
+export interface Doc {
+  textId: number; institutionId: number; source: StandardSource;
+  fetchedAt: string | null;        // from the source, when it is known
+}
 
 const errText = (err: unknown) => `${(err as Error).name}: ${(err as Error).message}`;
 
@@ -91,7 +94,7 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
       }
       if (!claim(textId, set.from)) { duplicates++; continue; }
       const source = storedTextSource(textId, t.text, t.pageStarts);
-      docs.push({ textId, institutionId: t.institutionId, source });
+      docs.push({ textId, institutionId: t.institutionId, source, fetchedAt: t.fetchedAt ?? null });
     }
   }
   let notConverted = 0;
@@ -108,7 +111,10 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
         continue;
       }
       imagePages += source.pages.filter((p) => p.needsImageReading).length;
-      docs.push({ textId: f.sourceDocumentId, institutionId: f.institutionId, source });
+      docs.push({
+        textId: f.sourceDocumentId, institutionId: f.institutionId, source,
+        fetchedAt: f.fetchedAt ?? null,
+      });
     } catch (err) {
       notConverted++;
       failures.push({ item, detail: errText(err) });

@@ -189,7 +189,7 @@ test('should_find_the_lines_of_a_quote_that_runs_over_a_line_break', () => {
 
 test('should_keep_only_corrections_the_text_supports', () => {
   assert.deepEqual(checkCorrection({ family: 'nsf', product: 'Business Checking', audience: 'business' }, source), { family: 'nsf', product: 'Business Checking', audience: 'business' });
-  assert.equal(checkCorrection({ family: 'wire', product: 'Gold Checking', audience: 'everyone' }, source), null);
+  assert.equal(checkCorrection({ family: 'loan_payoff', product: 'Gold Checking', audience: 'everyone' }, source), null);
 });
 
 test('should_read_replies_and_verdicts_strictly', () => {
@@ -263,7 +263,7 @@ test('should_ask_again_when_a_kept_flag_does_not_fit_the_record', async () => {
 
 test('should_ask_once_about_a_type_named_with_wrong_fee_type_and_keep_it_disputed_if_it_still_pairs_them', async () => {
   const pair = reject(1, 'wrong_fee_type', { family: 'overdraft' });
-  const { c, requests } = client([verdicts([pair, reject(2, 'wrong_fee_type', { family: 'wire' }), reject(3, 'wrong_fee_type')]), verdicts([pair])]);
+  const { c, requests } = client([verdicts([pair, reject(2, 'wrong_fee_type', { family: 'loan_payoff' }), reject(3, 'wrong_fee_type')]), verdicts([pair])]);
   const r = await checkDocument(input(c, [nsf, nsf, nsf]));
   assert.equal(requests.length, 2);
   assert.match(requests[1].messages.at(-1)!.content, /id 1: you rejected it as wrong_fee_type but named overdraft/);
@@ -301,13 +301,13 @@ test('should_reject_a_monthly_fee_whose_recorded_product_is_plainly_a_card', () 
   for (const p of ['Gift Card', 'Prepaid Cards', 'Prepaid Card Account', 'Gift Card Account', 'Flash Card', 'Reloadable Travel Card']) {
     const v = settle(kept, cardFee(p));
     assert.deepEqual([v.verdict, v.reason], ['rejected', 'wrong_fee_type'], p);
-    assert.match(v.note, /a monthly fee on a card/);
+    assert.match(v.note, /a fee on a card .* monthly maintenance fee/);
   }
   for (const p of ['Debit Card Rewards Checking', 'Checking with Debit Card', 'Travel Rewards Card Checking', 'Payroll Card Account', 'Regular Checking', 'Cardinal Checking', 'Card Club Savings']) {
     assert.equal(settle(kept, cardFee(p)).verdict, 'kept', p);
   }
-  assert.equal(cardProduct({ ...nsf, record: rec({ product: 'Gift Card' }) }), null, 'only monthly maintenance');
-  assert.ok(SYSTEM_PROMPT.includes('a monthly fee on a prepaid, gift or debit card is not one'));
+  assert.equal(cardProduct({ ...nsf, record: rec({ product: 'Gift Card' }) }), null, 'only fees on the deposit account itself');
+  assert.ok(SYSTEM_PROMPT.includes('a monthly or inactivity fee on a card'));
 });
 
 test('should_never_reject_on_a_card_the_model_only_suggested', () => {

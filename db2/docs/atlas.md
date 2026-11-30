@@ -12,6 +12,9 @@ Atlas runs one whole cycle with no person in it, and writes down everything that
 4. Darwin checks each fee Knox kept.
 5. Deming scores the fees on the practice key.
 6. Deming's casebook checks the run: every case passes or fails.
+7. Hamilton publishes the run, only when it is complete and its gates passed; otherwise the
+   stage is skipped and its note says why (`docs/hamilton.md`). Its versions go to
+   `--publish-out` (default `out/hamilton`).
 
 Atlas does none of that work itself. Each stage calls the agent's own exported functions
 (`runMagellan`, `convertSource` and `storedTextSource`, `readDocument`, `checkDocument`,
@@ -38,6 +41,11 @@ blocked. A stored file's id comes from the institution's id and the file's hash,
 range (from 10^12 up): the same file keeps its id from run to run, the same bytes stored for two
 institutions get two ids, and a stored text's id is always below the range (Rosetta refuses one
 that is not). Without an institution list nothing is fetched and the stage is marked skipped.
+
+Rosetta's stage writes `documents.json` beside the other stage files: for each document, whose it
+is, when it was fetched (Magellan's fetch date for a stored file; the `fetchedAt` of a stored
+text when the copy gives one, otherwise unknown) and where it came from (stored text, stored file
+or casebook). Hamilton reads it for the 90-day rule and to leave casebook excerpts out.
 
 ## The casebook in every cycle
 The casebook's own texts (`casebookTexts`) are read in the same cycle as the practice texts, by
@@ -81,7 +89,7 @@ still holds, because the wrapper counts those calls before it sends them.
 
 ## What it writes
 - `out/atlas/runs/<run id>.json`, the run record: every stage with its status, inputs, outputs,
-  counts, spend and failures; the prompt and checker versions; the key used; the budget and
+  counts, spend and failures; the prompt and checker versions; the key used, with its lines counted by fee family and "outside" every family (`linesByFamily`, from Deming's map in `docs/families.md`); the budget and
   spend; Knox's score and the final score (after Darwin); the gates; the comparison with the
   previous run; and the issue drafts written.
 - `out/atlas/runs/<run id>/`: each stage's output files (Magellan's file list; Knox's fees,
@@ -126,3 +134,12 @@ node src/atlas/cli.ts --texts <texts.json> --key <practice key.json> --ledger ou
 with `--casebook` and `--root`). It prints the run record's path and any issue drafts, and exits
 1 when the cycle stopped or failed or a gate was not passed. Nothing runs it on a schedule; a
 person starts it.
+
+## Keys: whole, all families, three families
+Atlas takes any practice (`dev`) key. The previous-run comparison is only between runs on the
+same key name, so the keys below are never compared with each other.
+- The whole practice key (2,305 lines): the honest recall. Lines in no family (loans and the
+  like, `docs/families.md`) count as missed, so recall on it cannot pass 88%.
+- The key narrowed to every family: `node src/deming/narrow-cli.ts <key.json> all > <out.json>`.
+- Milestone 2's three-family key: `node src/deming/narrow-cli.ts <key.json> > <out.json>`, the
+  same file as before.

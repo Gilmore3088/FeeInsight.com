@@ -1,0 +1,106 @@
+// Knox on every fee family: each family's definition is in the prompt, the line picker finds each
+// family's lines, and a fee of each family passes the quote check and keeps its family.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createModelClient, InMemoryLedger, type Transport } from '../model/wrapper.ts';
+import { storedTextSource } from '../rosetta/stored-text.ts';
+import { FAMILIES, FAMILY_DEFS, type Family } from '../fees/families.ts';
+import { readDocument } from './read.ts';
+import { excerpt, familiesIn, FAMILY_WORDS } from './tools.ts';
+import { SYSTEM_PROMPT } from './prompt.ts';
+
+/** One generic line per family, with the fee as Knox would hand it in. No bank's own words. */
+const SAMPLES: Record<Family, { line: string; feeName: string; priceKind: string; amountUsd?: number; ratePct?: number }> = {
+  overdraft: { line: 'Overdraft Fee (per item paid) $35.00', feeName: 'Overdraft Fee', priceKind: 'flat', amountUsd: 35 },
+  nsf: { line: 'Returned Item Fee - NSF $34.00', feeName: 'Returned Item Fee - NSF', priceKind: 'flat', amountUsd: 34 },
+  od_transfer: { line: 'Overdraft Transfer from Savings $10.00', feeName: 'Overdraft Transfer from Savings', priceKind: 'flat', amountUsd: 10 },
+  monthly_maintenance: { line: 'Monthly Maintenance Fee $12.00', feeName: 'Monthly Maintenance Fee', priceKind: 'flat', amountUsd: 12 },
+  minimum_balance: { line: 'Below Minimum Balance Fee $6.00', feeName: 'Below Minimum Balance Fee', priceKind: 'flat', amountUsd: 6 },
+  dormant: { line: 'Inactive Account Fee $5.00 per month', feeName: 'Inactive Account Fee', priceKind: 'flat', amountUsd: 5 },
+  early_closure: { line: 'Account Closed within 90 Days of Opening $25.00', feeName: 'Account Closed within 90 Days of Opening', priceKind: 'flat', amountUsd: 25 },
+  paper_statement: { line: 'Paper Statement Fee $2.00 per month', feeName: 'Paper Statement Fee', priceKind: 'flat', amountUsd: 2 },
+  stop_payment: { line: 'Stop Payment Order $30.00', feeName: 'Stop Payment Order', priceKind: 'flat', amountUsd: 30 },
+  atm: { line: 'Non-Network ATM Withdrawal $2.50', feeName: 'Non-Network ATM Withdrawal', priceKind: 'flat', amountUsd: 2.5 },
+  wire: { line: 'Outgoing Domestic Wire $28.00', feeName: 'Outgoing Domestic Wire', priceKind: 'flat', amountUsd: 28 },
+  official_check: { line: "Cashier's Check $8.00 each", feeName: "Cashier's Check", priceKind: 'flat', amountUsd: 8 },
+  counter_check: { line: 'Counter Checks (sheet of 4) $3.00', feeName: 'Counter Checks', priceKind: 'flat', amountUsd: 3 },
+  card_replacement: { line: 'Debit Card Replacement $11.00', feeName: 'Debit Card Replacement', priceKind: 'flat', amountUsd: 11 },
+  foreign_transaction: { line: 'Foreign Transaction Fee 1% of the transaction', feeName: 'Foreign Transaction Fee', priceKind: 'rate', ratePct: 1 },
+  deposited_item_return: { line: 'Deposited Item Returned $12.00', feeName: 'Deposited Item Returned', priceKind: 'flat', amountUsd: 12 },
+  research_copy: { line: 'Account Research $25.00 per hour', feeName: 'Account Research', priceKind: 'flat', amountUsd: 25 },
+  safe_deposit_box: { line: '3 x 5 $40.00', feeName: '3 x 5', priceKind: 'flat', amountUsd: 40 },
+  check_cashing: { line: 'Check Cashing (non-customer) $7.00', feeName: 'Check Cashing', priceKind: 'flat', amountUsd: 7 },
+  legal_process: { line: 'Levy or Garnishment $100.00', feeName: 'Levy or Garnishment', priceKind: 'flat', amountUsd: 100 },
+  notary: { line: 'Notary Service Free', feeName: 'Notary Service', priceKind: 'free' },
+  bill_pay: { line: 'Bill Pay Service $4.95 per month', feeName: 'Bill Pay Service', priceKind: 'flat', amountUsd: 4.95 },
+  coin_counting: { line: 'Coin Counting 5% of the total', feeName: 'Coin Counting', priceKind: 'rate', ratePct: 5 },
+};
+const FILLER = ['Welcome to our branches', 'Lobby hours are posted', 'Thank you for banking with us', 'Equal Housing Lender',
+  'We are closed on holidays', 'Your card is accepted worldwide', 'Bus stop nearby', 'Identity protection tips', 'Statements are read with care'];
+
+test('should_define_every_family_in_knoxs_prompt', () => {
+  assert.equal(FAMILIES.length, 23);
+  for (const d of FAMILY_DEFS) {
+    assert.ok(SYSTEM_PROMPT.includes(`- ${d.id}: ${d.meaning}.`), d.id);
+    assert.ok(d.meaning.length > 20, `${d.id} has a real definition`);
+  }
+  assert.deepEqual(Object.keys(SAMPLES).sort(), [...FAMILIES].sort(), 'every family has a sample line here');
+  assert.match(SYSTEM_PROMPT, /foreign_transaction: [^\n]*Not an ATM withdrawal abroad \(that is atm\)/);
+  assert.match(SYSTEM_PROMPT, /"varies" or "at cost" with no figure is priceKind "varies"/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /at cost" with no figure is left out/);
+});
+
+test('should_pick_fee_lines_the_broad_words_used_to_catch_by_their_fee_context', () => {
+  const lines: [string, Family][] = [
+    ['Visa CHECKCARD Replacement | $20.00', 'card_replacement'], ['Rush Card Delivery $60.00', 'card_replacement'],
+    ['Stop Payment Request $30.00', 'stop_payment'], ['ACH Stop $25.00 per item', 'stop_payment'],
+    ['Account Closed within 90 Days of Opening $25.00', 'early_closure'], ['Cancel Membership < 180 days | $20.00', 'early_closure'],
+    ['Mailed Statement Fee $2.00', 'paper_statement'], ['Online bank statements $0', 'paper_statement'],
+    ['Overdraft Protection Transfer $10.00', 'od_transfer'], ['$10.01 - $20.00:  $10.00 fee', 'overdraft'],
+    ['Incorrect Address | $5.00/Month', 'research_copy'], ['Returned mail $5.00', 'research_copy'],
+  ];
+  for (const [l, f] of lines) assert.ok(familiesIn(l).includes(f), `${f}: "${l}"`);
+});
+
+test('should_have_line_picking_words_for_every_family_that_find_its_sample_line', () => {
+  assert.deepEqual(Object.keys(FAMILY_WORDS).sort(), [...FAMILIES].sort());
+  for (const f of FAMILIES) assert.ok(familiesIn(SAMPLES[f].line).includes(f), `${f}: "${SAMPLES[f].line}"`);
+  for (const l of FILLER) assert.deepEqual(familiesIn(l), [], l);
+});
+
+test('should_pick_every_familys_line_into_the_excerpt_and_leave_far_filler_out', () => {
+  const page1 = [...FILLER, ...FILLER].join('\n');
+  const page2 = FAMILIES.map((f) => SAMPLES[f].line).join('\n');
+  const ex = excerpt(storedTextSource(5, `${page1}\n${page2}`, [0, page1.length + 1]));
+  for (const f of FAMILIES) assert.ok(ex.text.includes(SAMPLES[f].line), f);
+  assert.doesNotMatch(ex.text, /\[page 1\]/);
+});
+
+const T0 = new Date('2026-11-30T00:00:00Z');
+function client(replies: string[]) {
+  let n = 0;
+  const transport: Transport = async () => ({ text: replies[Math.min(n++, replies.length - 1)], usage: { inputTokens: 1000, outputTokens: 100 } });
+  return createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger: new InMemoryLedger(), now: () => T0 });
+}
+const TEXT = FAMILIES.map((f) => SAMPLES[f].line).join('\n');
+const readInput = (c: ReturnType<typeof client>) => ({ client: c, model: 'm', runId: 'r', institutionId: 900000001, sourceDocumentId: 900000001, source: storedTextSource(900000001, TEXT, null), now: () => T0 });
+const handIn = (f: Family) => {
+  const s = SAMPLES[f];
+  return { family: f, feeName: s.feeName, quote: s.line, page: null, priceKind: s.priceKind, amountUsd: s.amountUsd, ratePct: s.ratePct, unit: 'per_item', audience: 'consumer' };
+};
+
+test('should_keep_a_fee_of_every_family_with_its_family_and_percent_fees_as_rates', async () => {
+  const r = await readDocument(readInput(client([JSON.stringify({ action: 'submit', fees: FAMILIES.map(handIn) })])));
+  assert.equal(r.dropped.length, 0, JSON.stringify(r.dropped));
+  assert.deepEqual(r.families, [...FAMILIES]);
+  const coin = r.fees[FAMILIES.indexOf('coin_counting')];
+  assert.deepEqual([coin.priceKind, coin.ratePct, coin.amountUsd], ['rate', 5, null]);
+  assert.equal(r.turns, 1);
+});
+
+test('should_send_back_a_fee_whose_family_is_not_on_the_list_instead_of_filing_it_anywhere', async () => {
+  const stray = { ...handIn('wire'), family: 'wires' };
+  const r = await readDocument(readInput(client([JSON.stringify({ action: 'submit', fees: [stray] }), JSON.stringify({ action: 'submit', fees: [handIn('wire')] })])));
+  assert.equal(r.turns, 2, 'the stray family was sent back');
+  assert.deepEqual(r.families, ['wire']);
+});

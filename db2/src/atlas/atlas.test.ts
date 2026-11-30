@@ -19,8 +19,8 @@ import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\n'
   + 'Safe deposit box $40.00';
 const TEXTS: Record<string, StoredText> = {
-  7: { institutionId: 100, text: TEXT, pageStarts: null },
-  8: { institutionId: 200, text: TEXT, pageStarts: null },
+  7: { institutionId: 100, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
+  8: { institutionId: 200, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
 };
 const PRICES = { m: { inputPerMillion: 2, outputPerMillion: 10 } }; // $0.003 per fake call
 const CALL_USD = 0.003;
@@ -109,7 +109,7 @@ function setup(o: SetupOptions = {}) {
   const budget = o.budget ?? 5;
   const client = cycleClient({ transport: fake.transport, prices: PRICES, ledger, budgetUsd: budget, now });
   const input: CycleInput = {
-    runId: `atlas-test-${tick++}`, outDir, client, ledger, model: 'm', cycleBudgetUsd: budget,
+    runId: `atlas-test-${tick++}`, outDir, publishDir: join(outDir, 'hamilton'), client, ledger, model: 'm', cycleBudgetUsd: budget,
     texts: o.texts ?? TEXTS, textsPath: 'texts.json', key: o.k ?? key(), keyPath: 'practice-key.json', now,
   };
   return { input, ledger, ledgerPath, outDir, requests: fake.requests };
@@ -125,8 +125,10 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.status, 'complete');
   assert.deepEqual(record.stages.map((s) => [s.name, s.status]), [
     ['magellan', 'skipped'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
-    ['deming', 'ok'], ['casebook', 'skipped'],
+    ['deming', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
   ]);
+  assert.equal(stage(record, 'hamilton').counts.published, 4);
+  assert.ok(existsSync(join(stage(record, 'hamilton').outputs.version, 'catalog.json')));
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
   assert.equal(stage(record, 'darwin').counts.kept, 4);
   assert.equal(record.score.final!.precision, 1);
@@ -158,6 +160,9 @@ test('should_write_a_gate_issue_draft_when_recall_is_under_the_gate', async () =
   const draft = readFileSync(record.issues[0], 'utf8');
   assert.match(draft.split('\n')[0], /^# Atlas: recall under the gate/);
   assert.match(draft, /recall: 66\.7% against a gate of 85\.0%: FAIL/);
+  assert.equal(stage(record, 'hamilton').status, 'skipped');
+  assert.match(stage(record, 'hamilton').note, /did not pass its gates/);
+  assert.equal(existsSync(join(input.publishDir, 'latest.json')), false);
 });
 
 test('should_flag_a_drop_of_more_than_one_point_against_the_previous_run', async () => {
@@ -489,4 +494,54 @@ test('should_score_only_practice_texts_even_when_a_case_text_names_a_key_institu
   assert.equal(stage(record, 'casebook').counts.passed, 1, 'the case text was read');
   assert.equal(record.score.final!.covered, 2, 'its fee is not counted for institution 300');
   assert.equal(record.score.final!.readerFees, 4);
+});
+
+test('should_skip_hamilton_with_the_reason_and_list_the_refusal_when_a_version_is_refused', async () => {
+  const { input, ledger } = setup();
+  // A version published earlier holds a third fee for institution 100 that this run does not read.
+  const row = (feeName: string, family: string, amountUsd: number) => ({
+    institutionId: 100, family, feeName, priceKind: 'flat', amountUsd, amountMaxUsd: null,
+    unit: 'per_item', product: null, conditions: null, audience: 'consumer',
+    quote: `${feeName} $${amountUsd.toFixed(2)} per item`, sourceDocumentId: 7, page: null,
+    fetchedAt: '2026-11-20T00:00:00Z', runId: 'atlas-earlier', flag: null,
+  });
+  const old = join(input.publishDir, 'atlas-earlier');
+  mkdirSync(old, { recursive: true });
+  const fees = [row('NSF Fee', 'nsf', 32), row('Overdraft Fee', 'overdraft', 32), row('Stop Payment Fee', 'stop_payment', 30)];
+  writeFileSync(join(old, 'catalog.json'), JSON.stringify({ version: 'atlas-earlier', publishedAt: '', fees }));
+  writeFileSync(join(old, 'rate-catalog.json'), JSON.stringify({ version: 'atlas-earlier', publishedAt: '', rates: [] }));
+  writeFileSync(join(input.publishDir, 'latest.json'), JSON.stringify({
+    version: 'atlas-earlier', path: 'atlas-earlier', publishedAt: '', runStartedAt: '2026-11-01T00:00:00Z',
+  }));
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'complete');
+  assert.ok(record.gatesPassed);
+  const h = stage(record, 'hamilton');
+  assert.equal(h.status, 'skipped');
+  assert.match(h.note, /nothing published: .* 100 \(1 of 3 removed, 2 left\).*James decides/);
+  assert.ok(existsSync(h.outputs.refused));
+  const refused = JSON.parse(readFileSync(h.outputs.refused, 'utf8'));
+  assert.deepEqual(refused.institutions[0].removed.map((e: { feeName: string }) => e.feeName), ['Stop Payment Fee']);
+  assert.equal(JSON.parse(readFileSync(join(input.publishDir, 'latest.json'), 'utf8')).version, 'atlas-earlier');
+});
+
+test('should_run_a_whole_key_with_every_family_and_record_its_lines_by_family', async () => {
+  const whole = key([
+    line(100, 7, 'nsf'), line(100, 7, 'safe deposit box', 40), line(200, 8, 'wire domestic outgoing', 25),
+    line(200, 8, 'stop payment', 30), line(200, 8, 'other lending fee', 20),
+  ]);
+  const { input, ledger } = setup({ k: { ...whole, name: 'practice-whole' } });
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'complete');
+  assert.equal(record.key!.lines, 9);
+  assert.deepEqual(record.key!.linesByFamily, { outside: 5, nsf: 1, safe_deposit_box: 1, wire: 1, stop_payment: 1 });
+  assert.equal(record.score.final!.keyLines, 9);
+
+  const three = setup({ k: { ...key([line(100, 7, 'monthly maintenance', 10)]), name: 'practice-three' } });
+  const r3 = await runCycle(three.input);
+  three.ledger.release();
+  assert.equal(r3.record.status, 'complete', 'a three-family key still runs');
+  assert.equal(r3.record.key!.linesByFamily.monthly_maintenance, 1);
 });

@@ -7,6 +7,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { PriceKind } from './score.ts';
 import { figuresIn } from '../fees/quote-check.ts';
 import { PRICE_KINDS } from '../fees/record.ts';
+import { isFamily } from '../fees/families.ts';
 
 export const CAUSED_BY = ['magellan', 'rosetta', 'knox', 'darwin'] as const;
 export const OUTCOMES = ['present', 'absent', 'rejected'] as const;
@@ -72,6 +73,7 @@ function validateExpectation(e: Expectation, n: number, excerpt: string | null):
   const at = `expectation ${n}`;
   if (!OUTCOMES.includes(e.outcome)) p.push(`${at}: the outcome "${e.outcome}" is not one of ${OUTCOMES.join(', ')}`);
   if (blank(e.feeName)) p.push(`${at}: the fee name is missing`);
+  if (e.family != null && !isFamily(e.family)) p.push(`${at}: the family "${e.family}" is not on the family list (src/fees/families.ts)`);
   if (blank(e.quote)) p.push(`${at}: the quote is missing`);
   else if (excerpt != null && !excerpt.includes(e.quote)) p.push(`${at}: the quote is not in the excerpt word for word`);
   if (e.priceKind == null) {
