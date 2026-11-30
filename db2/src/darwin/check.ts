@@ -7,6 +7,7 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
+import { accountFeeKey, twinsOf } from '../fees/twins.ts';
 import type { FeeLine } from '../deming/score.ts';
 import { FAMILY_MEANING, KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
@@ -89,6 +90,17 @@ export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
   return v.reason === 'wrong_fee_type' && f != null && f in FAMILY_MEANING && f !== fee.family;
 }
 
+const CARD = /\bcards?\b/i;
+
+/** The card a monthly_maintenance fee belongs to, or null. A card (prepaid, gift, debit) is not a
+ * deposit account, so its monthly fee is not monthly maintenance. The card is the recorded
+ * product, or the product the model found printed above the fee when the record had none. */
+export function cardProduct(v: ModelVerdict, fee: FeeToCheck): string | null {
+  if (fee.family !== 'monthly_maintenance') return null;
+  const product = fee.record.product ?? v.correction?.product ?? null;
+  return product && CARD.test(product) ? product : null;
+}
+
 /** The rule that a field left empty is never a rejection, in plain code. A rejection stands only
  * when the record names something the text contradicts:
  *  - wrong_product on a fee with no product is kept, flagged incomplete_product;
@@ -97,6 +109,8 @@ export function pairsKnownType(v: ModelVerdict, fee: FeeToCheck): boolean {
  *  - wrong_fee_type that still names another known type after being asked again is kept, flagged
  *    disputed_type, with that type as the suggestion. */
 export function settle(v: ModelVerdict, fee: FeeToCheck): ModelVerdict {
+  const card = cardProduct(v, fee);
+  if (card) return { ...v, verdict: 'rejected', reason: 'wrong_fee_type', note: `a monthly fee on a card ("${card}") is not a deposit account's monthly maintenance` };
   if (v.verdict !== 'rejected') return v;
   const keep = (reason: ModelReason): ModelVerdict => ({ ...v, verdict: 'kept', reason });
   if (v.reason === 'wrong_product' && fee.record.product == null) return keep('incomplete_product');
@@ -222,6 +236,24 @@ export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdi
     const note = `not checked: ${(err as Error).name}: ${(err as Error).message}`;
     return { verdicts: unchecked(fees, 'not_checked', note), document: { ...base, note } };
   }
+}
+
+/** The account a kept fee belongs to: its recorded product, or, for a fee kept as
+ * incomplete_product, the product the text prints for it (a suggestion checked against the text). */
+const accountOf = (v: Verdict) => v.record.product ?? (v.reason === 'incomplete_product' ? v.correction?.product ?? null : null);
+
+/** One institution's kept fees, after every document is checked: a kept monthly maintenance fee
+ * that is the same fee as another kept one (same account, same price; src/fees/twins.ts) is
+ * rejected as `twin`, with a note naming the one kept. The fuller record is kept. Plain code. */
+export function markTwins(verdicts: Verdict[]): Verdict[] {
+  const keyOf = (v: Verdict) => (v.verdict === 'kept' ? accountFeeKey(v.family, v.record, accountOf(v)) : null);
+  const twins = twinsOf(verdicts, keyOf, (v) => v.record.product != null);
+  return verdicts.map((v, i) => {
+    const of = twins[i];
+    if (of == null) return v;
+    const kept = verdicts[of].record;
+    return { ...v, verdict: 'rejected', reason: 'twin', note: `the same fee as "${kept.feeName}" (${kept.quote.slice(0, 80)}): one account, one monthly fee at this price` };
+  });
 }
 
 /** The fees Darwin kept, as the scorer reads them. */

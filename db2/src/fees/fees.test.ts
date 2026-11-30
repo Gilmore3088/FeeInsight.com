@@ -7,6 +7,7 @@ import { score } from '../deming/score.ts';
 import { validateFee, toFeeLine, PRICE_KINDS, UNITS, AUDIENCES, STATUSES, type FeeRecord } from './record.ts';
 import { checkFee, figuresIn, QUOTE_CHECK_VERSION } from './quote-check.ts';
 import { nextStatus, canGoLive, applyCheck, withdraw } from './publish.ts';
+import { accountFeeKey, twinsOf } from './twins.ts';
 
 // Small made-up fixtures only. No real institution, document or fee.
 const page = (n: number | null, text: string, more: Partial<StandardPage> = {}): StandardPage =>
@@ -367,4 +368,31 @@ test('leader dots are a gap before a price, not part of the number (quote-check-
   assert.deepEqual(figuresIn('$1...50 per item').money, []);
   assert.deepEqual(figuresIn('$2...00').money, []);
   assert.deepEqual(figuresIn('Item 2...30.00').money, []);
+});
+
+test('should_give_one_key_to_one_accounts_monthly_fee_at_one_price', () => {
+  const onPage = fee({ quote: '$10.00 Monthly Maintenance Fee', feeName: 'Monthly Maintenance Fee', amountUsd: 10, product: 'Easy Checking' });
+  const inTable = fee({ quote: 'Easy Checking Maintenance | $10.00 per month', feeName: 'Easy Checking Maintenance', amountUsd: 10, product: 'easy  checking' });
+  const k = accountFeeKey('monthly_maintenance', onPage, onPage.product);
+  assert.ok(k);
+  assert.equal(accountFeeKey('monthly_maintenance', inTable, inTable.product), k, 'case and spacing of the account do not matter');
+  assert.notEqual(accountFeeKey('monthly_maintenance', { ...inTable, amountUsd: 12 }, inTable.product), k, 'another price is another fee');
+  assert.notEqual(accountFeeKey('monthly_maintenance', inTable, 'Gold Checking'), k, 'another account is another fee');
+  assert.notEqual(accountFeeKey('monthly_maintenance', { ...inTable, institutionId: 2 }, inTable.product), k);
+});
+
+test('should_never_join_rows_with_no_account_or_outside_monthly_maintenance', () => {
+  const r = fee({ product: 'Easy Checking' });
+  assert.equal(accountFeeKey('monthly_maintenance', r, null), null);
+  assert.equal(accountFeeKey('monthly_maintenance', r, '  '), null);
+  assert.equal(accountFeeKey('nsf', r, 'Easy Checking'), null, 'one account can carry two NSF or overdraft fees at one price');
+  assert.equal(accountFeeKey(undefined, r, 'Easy Checking'), null);
+});
+
+test('should_keep_the_first_twin_with_a_recorded_product', () => {
+  const items = [
+    { key: 'a', named: false }, { key: null, named: false }, { key: 'a', named: true }, { key: 'a', named: true }, { key: 'b', named: false },
+  ];
+  assert.deepEqual(twinsOf(items, (t) => t.key, (t) => t.named), [2, null, null, 2, null]);
+  assert.deepEqual(twinsOf([{ key: 'a' }, { key: 'a' }], (t) => t.key, () => false), [null, 0], 'with no product on either, the first is kept');
 });

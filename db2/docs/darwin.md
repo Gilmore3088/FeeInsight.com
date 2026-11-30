@@ -47,6 +47,7 @@ name, the quote, the page, the price, the unit, the conditions, the product and 
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
+| `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice (below). |
 | `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
 | `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 
@@ -80,6 +81,21 @@ A fee printed as free, none or $0 is a fee at no charge, the way the record keep
 Flagged fees count as kept for the score. The report counts each flag and lists every flagged fee
 (`flagged`) beside the rejections, so Deming can see which kept fees still lack a product or have a
 disputed type.
+
+## Plain rules after the model
+Two rules in plain code, applied to every verdict whatever the model said:
+- **A card is not a deposit account.** A monthly_maintenance fee whose product is a card (the
+  recorded product, or the product the model found printed above a fee that had none: a gift,
+  prepaid or debit card) is rejected as `wrong_fee_type` (`cardProduct` and `settle` in
+  `check.ts`). The prompt says the same, so the model can reject it first.
+- **One account, one monthly fee at one price.** After every document is checked, a kept
+  monthly_maintenance fee that names the same account at the same price as another kept fee of the
+  institution is rejected as `twin`, with a note naming the one kept (`markTwins` in `check.ts`,
+  the rule in `src/fees/twins.ts`, shared with Knox's own dedupe). The account is the recorded
+  product, or, for a fee kept as `incomplete_product`, the product the text prints. The fee that
+  records a product is kept. Fees with no account are never joined, and other types are left
+  alone: one account can carry two different overdraft or NSF fees at one price. The twin keeps
+  its verdict, so fees in still equal fees out.
 
 ## Corrections
 Darwin may suggest the right type, product or audience. A suggestion is kept only when the text

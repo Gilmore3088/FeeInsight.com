@@ -110,5 +110,11 @@ shape is set; the text and numbers must come from the stored document, never be 
   under half of the fee name). One `present` outcome whose quote runs from the fee's name to its
   price.
 
+- **A monthly fee on a card filed as monthly maintenance** (Knox and Darwin, PLAN.md, extras
+  review 2026-11-30: a gift card's and a prepaid card's monthly fee). One `absent` outcome in family
+  `monthly_maintenance`, or `rejected` against Darwin's verdicts.
+- **One account's monthly fee kept twice** (Knox and Darwin, same review: the account's own page
+  and the fee table both print it). One `present` outcome; the run must keep it once.
+
 Not cases: the key quotes that run on into the next table cell, and prices the key has wrong.
 Those are mistakes in DB1's practice key, not in the pipeline (issue #3041).
