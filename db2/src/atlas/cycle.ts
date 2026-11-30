@@ -17,8 +17,8 @@ import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
 import { linesByFamily } from '../deming/narrow.ts';
 import { casebookTexts, loadCasebook, type Casebook } from '../deming/casebook.ts';
-import { toFeeLine } from '../fees/record.ts';
-import { keptFeeLines, reportLists } from '../darwin/check.ts';
+import { familyFeeLines } from '../fees/record.ts';
+import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
 import { checkGates, drops, issueDrafts, previousRun, writeIssueDrafts } from './gates.ts';
@@ -202,6 +202,8 @@ export async function runCycle(
   type FromText = { record: { sourceDocumentId: number } };
   const isPractice = (r: FromText) => !caseIds.has(r.record.sourceDocumentId);
   const isCase = (r: FromText) => !isPractice(r);
+  // Fee lines carry their family, so Deming can apply the family rule (docs/scoring.md).
+  const toLines = familyFeeLines;
 
   let docs: Doc[] = [];
   const documents: Record<string, DocumentInfo> = {};
@@ -228,7 +230,6 @@ export async function runCycle(
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);
-    const toLines = (rs: typeof k.records) => rs.map((r) => toFeeLine(r.record));
     s.outputs = {
       fees: writeJson(stageDir, 'knox-fees.json', toLines(k.records.filter(isPractice))),
       caseFees: writeJson(stageDir, 'knox-case-fees.json', toLines(k.records.filter(isCase))),
@@ -254,9 +255,8 @@ export async function runCycle(
     s.failures.push(...d.failures);
     darwinVerdictsPath = writeJson(stageDir, 'darwin-verdicts.json', d.verdicts);
     s.outputs = {
-      fees: writeJson(stageDir, 'darwin-fees.json', keptFeeLines(d.verdicts.filter(isPractice))),
-      caseFees: writeJson(stageDir, 'darwin-case-fees.json',
-        keptFeeLines(d.verdicts.filter(isCase))),
+      fees: writeJson(stageDir, 'darwin-fees.json', toLines(d.verdicts.filter(isPractice))),
+      caseFees: writeJson(stageDir, 'darwin-case-fees.json', toLines(d.verdicts.filter(isCase))),
       verdicts: darwinVerdictsPath,
       report: writeJson(stageDir, 'darwin-report.json',
         { runId, prompt: DARWIN_PROMPT_VERSION, model: input.model, documents: d.documents, ...reportLists(d.verdicts) }),
@@ -272,9 +272,8 @@ export async function runCycle(
       return;
     }
     // Only fees read from practice texts are scored; case texts are left out.
-    const knoxPractice = knoxOut.records.filter(isPractice).map((r) => toFeeLine(r.record));
-    score.knox = summarize(input.key, knoxPractice);
-    score.final = summarize(input.key, keptFeeLines(darwinOut.verdicts.filter(isPractice)));
+    score.knox = summarize(input.key, toLines(knoxOut.records.filter(isPractice)));
+    score.final = summarize(input.key, toLines(darwinOut.verdicts.filter(isPractice)));
     s.counts = {
       keyLines: score.final.keyLines, knoxFees: score.knox.readerFees,
       finalFees: score.final.readerFees, matched: score.final.matched,

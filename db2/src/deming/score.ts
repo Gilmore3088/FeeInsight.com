@@ -2,6 +2,9 @@
 // sealed answer key and reports precision and recall. It is the only scorer in DB2.
 // Rules are written out in docs/scoring.md. Change them there and here together.
 
+import { isFamily, type Family } from '../fees/families.ts';
+import { familyOfKeyName, KEY_NAMES_BY_FAMILY } from './narrow.ts';
+
 export type PriceKind = 'flat' | 'rate' | 'range' | 'free' | 'varies';
 
 export interface FeeLine {
@@ -15,6 +18,7 @@ export interface FeeLine {
   unit?: string | null;
   product?: string | null;
   audience?: string | null;
+  family?: string | null; // the fee's family; a key line copied from DB1 names its family in feeName
 }
 
 export interface Counts {
@@ -47,8 +51,17 @@ const cents = (n: number | null | undefined) => (n == null ? null : Math.round(n
 // Words that say nothing about which fee it is.
 const FILLER = new Set(['a', 'an', 'and', 'the', 'of', 'for', 'per', 'each', 'fee', 'fees', 'charge', 'charges', 'or', 'to', 'on', 'in']);
 
-export function words(text: string): Set<string> {
+/** A text's words in one form: lower case, amounts and percentages left out, a footnote number
+ * stuck to the end of a word dropped ("Fee6" is "fee"), a plural read as its singular ("Items"). */
+function tokens(text: string): string[] {
   const all = text.toLowerCase().replace(/[$][\d,.]+|\d+(\.\d+)?%/g, ' ').match(/[a-z0-9]+/g) ?? [];
+  return all
+    .map((w) => w.replace(/^([a-z]{2,})\d+$/, '$1'))
+    .map((w) => (w.length > 3 && /[^siu]s$/.test(w) ? w.slice(0, -1) : w)); // not "business", "continuous"
+}
+
+export function words(text: string): Set<string> {
+  const all = tokens(text);
   const kept = all.filter((w) => !FILLER.has(w));
   return new Set(kept.length ? kept : all);
 }
@@ -63,10 +76,83 @@ export function overlap(a: string, b: string): number {
   return (2 * shared) / (x.size + y.size);
 }
 
-/** How alike two lines are as descriptions of one fee: the better of name and quote overlap. */
+const productsDiffer = (a: FeeLine, b: FeeLine) =>
+  Boolean(a.product && b.product && overlap(a.product, b.product) === 0);
+
+/** How alike two lines are as descriptions of one fee: the better of name and quote overlap. A
+ * name that is only a family label ("nsf", "monthly maintenance") is not a printed name, so names
+ * are compared only when neither is one; otherwise "NSF Fee" would be alike every NSF key line. */
 export function sameFee(a: FeeLine, b: FeeLine): number {
-  const product = a.product && b.product && overlap(a.product, b.product) === 0 ? 0.5 : 1;
-  return Math.max(overlap(a.feeName, b.feeName), overlap(a.quote, b.quote)) * product;
+  const product = productsDiffer(a, b) ? 0.5 : 1;
+  const names = isLabel(a.feeName) || isLabel(b.feeName) ? 0 : overlap(a.feeName, b.feeName);
+  return Math.max(names, overlap(a.quote, b.quote)) * product;
+}
+
+/** True when a name is only a family label: a family id or one of DB1's key names for it. */
+export const isLabel = (name: string) => familyName(name) != null;
+
+/** The family a name or family field stands for, or null: a family id ("od_transfer") or one of
+ * DB1's key names for it ("od protection transfer"), from the shared list (`src/fees/families.ts`,
+ * `KEY_NAMES_BY_FAMILY` in `narrow.ts`). */
+export function familyName(f: string): Family | null {
+  const n = f.toLowerCase().trim();
+  const id = n.replace(/\s+/g, '_');
+  return isFamily(id) ? id : familyOfKeyName(n);
+}
+
+/** A line's fee family, or null when it is not known. A line's `family` field wins; a key line
+ * without one has its family as its name (DB1's fee names). A reader's free-text name never does. */
+export function familyOf(l: FeeLine, isKey: boolean): Family | null {
+  if (l.family) return familyName(l.family);
+  return isKey ? familyName(l.feeName) : null;
+}
+
+/** The period a unit charges over, or null when not stated. A deposit account's statement cycle
+ * is its month, so the two are one period. */
+const period = (u: string | null | undefined) =>
+  (!u || u === 'other' ? null : u === 'per_statement' ? 'per_month' : u);
+
+/** True when both lines state a unit and the units differ (per item against per day, say). */
+export function unitsClash(a: FeeLine, b: FeeLine): boolean {
+  const x = period(a.unit), y = period(b.unit);
+  return x != null && y != null && x !== y;
+}
+
+/** The words that name the fee: its name up to the first note (a bracket, colon, comma, bar or
+ * spaced dash), filler left out. Empty when the name holds nothing but filler. */
+export function nameWords(feeName: string): Set<string> {
+  const head = feeName.split(/[(:,|]|\s[-–—]\s/)[0];
+  return new Set(tokens(head).filter((w) => !FILLER.has(w)));
+}
+
+/** True when every word that names line a's fee appears in line b's quote. A name that is only a
+ * family label ("nsf", "monthly maintenance": a DB1 key name, or a DB1 live fee's name made from
+ * its fee key) is not a printed name and proves nothing, so it never passes. */
+export function namedIn(a: FeeLine, b: FeeLine): boolean {
+  const name = nameWords(a.feeName);
+  if (name.size === 0 || isLabel(a.feeName)) return false;
+  const quote = new Set(tokens(b.quote));
+  return [...name].every((w) => quote.has(w));
+}
+
+/** The words that say only which family a fee is in: the family id's words and DB1's key names for
+ * it ("overdraft", "continuous", "od" for overdraft). They do not tell two fees of a family apart. */
+export function familyWords(f: Family): Set<string> {
+  return new Set([f.replace(/_/g, ' '), ...KEY_NAMES_BY_FAMILY[f]].flatMap((n) => tokens(n)));
+}
+
+// The fee-name test needs a name that singles the fee out: at least this many words beyond filler
+// and the family's own words ("Return Item", "Overdraft Privilege"), or a quote overlap of at least
+// NAME_MIN_LIKE behind a shorter name ("low balance" against "A low balance fee of $6.95 ...").
+export const NAME_MIN_WORDS = 2;
+export const NAME_MIN_LIKE = 0.4;
+
+/** True when line a's printed name sits in line b's quote and singles the fee out (see above). */
+function namePasses(a: FeeLine, b: FeeLine, family: Family, like: number): boolean {
+  if (!namedIn(a, b)) return false;
+  const own = familyWords(family);
+  const specific = [...nameWords(a.feeName)].filter((w) => !own.has(w));
+  return specific.length >= NAME_MIN_WORDS || like >= NAME_MIN_LIKE;
 }
 
 export function samePrice(a: FeeLine, b: FeeLine): boolean {
@@ -78,6 +164,22 @@ export function samePrice(a: FeeLine, b: FeeLine): boolean {
     case 'rate': return cents(a.ratePct) === cents(b.ratePct) && cents(a.amountUsd) === cents(b.amountUsd);
     case 'varies': return true;
   }
+}
+
+/** Whether a key line and a reader fee may be paired, and how alike they are. Two known families
+ * or two stated units that differ never pair. At the same price, either the descriptions are alike
+ * (SAME_FEE) or one line's printed fee name sits in the other's quote and singles the fee out
+ * (`named`), with both families known and equal and the products not different. At a different price, only alike descriptions
+ * pair (a wrong price). Null when nothing ties them. */
+export type Judgement = { like: number; price: boolean; named: boolean } | null;
+
+export function judgePair(k: FeeLine, r: FeeLine): Judgement {
+  const kf = familyOf(k, true), rf = familyOf(r, false);
+  if ((kf && rf && kf !== rf) || unitsClash(k, r)) return null;
+  const like = sameFee(k, r), price = samePrice(k, r);
+  const named = price && kf != null && kf === rf && !productsDiffer(k, r)
+    && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like));
+  return like >= SAME_FEE || named ? { like, price, named } : null;
 }
 
 function wilson(hits: number, n: number): [number, number] | null {
@@ -102,33 +204,42 @@ const empty = (): Counts => ({
   keyLines: 0, readerFees: 0, matched: 0, wrongPrice: 0, extra: 0, missed: 0, audienceMixUps: 0, unitMismatches: 0,
 });
 
+/** The pairs the rule makes for one institution: indexes into `key` (scored lines only, no
+ * 'varies') and `reader`. Same-price pairs first, then wrong-price pairs; within each, the most
+ * alike first, ties in key then reader order. Each line pairs once. This never trades a close pair
+ * for two looser ones to raise the count. Exported so a person can see which line each fee took. */
+export function pairUp(scoredKey: FeeLine[], reader: FeeLine[]): { k: number; r: number }[] {
+  const candidates: { k: number; r: number; like: number; price: boolean }[] = [];
+  scoredKey.forEach((k, ki) => reader.forEach((r, ri) => {
+    const j = judgePair(k, r);
+    if (j) candidates.push({ k: ki, r: ri, like: j.like, price: j.price });
+  }));
+  candidates.sort((a, b) => Number(b.price) - Number(a.price) || b.like - a.like || a.k - b.k || a.r - b.r);
+  const keyUsed = new Set<number>(), readerUsed = new Set<number>();
+  const chosen: { k: number; r: number }[] = [];
+  for (const c of candidates) {
+    if (keyUsed.has(c.k) || readerUsed.has(c.r)) continue;
+    keyUsed.add(c.k); readerUsed.add(c.r);
+    chosen.push({ k: c.k, r: c.r });
+  }
+  return chosen;
+}
+
 function scoreInstitution(key: FeeLine[], reader: FeeLine[]): Counts {
   const c = empty();
   const scoredKey = key.filter((k) => k.priceKind !== 'varies');
   c.keyLines = scoredKey.length;
   c.readerFees = reader.length;
-
-  // Every possible pair that describes the same fee, best first; a right price beats a wrong one.
-  const pairs: { k: number; r: number; like: number; price: boolean }[] = [];
-  scoredKey.forEach((k, ki) => reader.forEach((r, ri) => {
-    const like = sameFee(k, r);
-    if (like >= SAME_FEE) pairs.push({ k: ki, r: ri, like, price: samePrice(k, r) });
-  }));
-  pairs.sort((a, b) => Number(b.price) - Number(a.price) || b.like - a.like || a.k - b.k || a.r - b.r);
-
-  const keyUsed = new Set<number>(), readerUsed = new Set<number>();
-  for (const p of pairs) {
-    if (keyUsed.has(p.k) || readerUsed.has(p.r)) continue;
-    keyUsed.add(p.k); readerUsed.add(p.r);
-    if (!p.price) { c.wrongPrice++; continue; }
-    c.matched++;
+  for (const p of pairUp(scoredKey, reader)) {
     const k = scoredKey[p.k], r = reader[p.r];
+    if (!samePrice(k, r)) { c.wrongPrice++; continue; }
+    c.matched++;
     const sides = new Set([k.audience, r.audience]);
     if (sides.has('consumer') && sides.has('business')) c.audienceMixUps++;
     if ((k.unit ?? 'other') !== (r.unit ?? 'other')) c.unitMismatches++;
   }
-  c.missed = c.keyLines - keyUsed.size;
-  c.extra = c.readerFees - readerUsed.size;
+  c.missed = c.keyLines - c.matched - c.wrongPrice;
+  c.extra = c.readerFees - c.matched - c.wrongPrice;
   return c;
 }
 

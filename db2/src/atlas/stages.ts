@@ -9,9 +9,9 @@ import { convertSource, type StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { institutionRecords, readDocument, type ReadResult } from '../knox/read.ts';
 import {
-  checkDocument, keptByDocument, keptFeeLines, markTwins, reasonCounts, unchecked, type FeeToCheck, type Verdict,
+  checkDocument, keptByDocument, markTwins, reasonCounts, unchecked, type FeeToCheck, type Verdict,
 } from '../darwin/check.ts';
-import { toFeeLine } from '../fees/record.ts';
+import { familyFeeLines } from '../fees/record.ts';
 import { score, type FeeLine } from '../deming/score.ts';
 import { keyFeeLines, type KeyFile } from '../deming/key-file.ts';
 import { coverage } from '../deming/score-cli.ts';
@@ -174,7 +174,7 @@ export async function knoxStage(
   });
   const records = [...results.values()].flatMap(institutionRecords)
     .map((r) => ({ family: r.family ?? 'unknown', record: r.record }));
-  const fees = records.map((r) => toFeeLine(r.record));
+  const fees = familyFeeLines(records);
   return {
     records, fees, documents, failures,
     counts: {
@@ -240,7 +240,7 @@ export async function darwinStage(
   verdicts.splice(0, verdicts.length, ...markTwins(verdicts));
   const keptNow = keptByDocument(verdicts);
   for (const d of documents) if (typeof d.kept === 'number') d.kept = keptNow.get(d.textId as number) ?? 0;
-  const fees = keptFeeLines(verdicts);
+  const fees = familyFeeLines(verdicts);
   const counts: Record<string, number> = {
     feesIn: records.length, verdicts: verdicts.length, kept: fees.length,
     rejected: verdicts.length - fees.length,

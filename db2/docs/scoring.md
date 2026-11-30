@@ -20,20 +20,112 @@ all. It shows a reader that is precise only because it skips hard institutions.
 ```
 npm run score -- --key <key.json> --fees <fees.json> [--by-institution]
 ```
-The fees file is a JSON list of fee lines (`FeeLine` in `src/deming/score.ts`). It prints
+The fees file is a JSON list of fee lines (`FeeLine` in `src/deming/score.ts`), or a list of
+`{ family, record }` as Knox's records and Darwin's verdicts are written (only kept fees count). It prints
 precision, recall and coverage with their 95% ranges, and whether each clears the gate. A number
 passes cleanly only when its whole range is above the gate.
 
 ## How a reader fee is paired with a key line
-1. Both must be for the same institution.
-2. They must describe the same fee: their fee names, or their quotes, are at least 60% alike.
-   Likeness is twice the number of shared words, divided by the words in both. Dollar amounts,
-   percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the"
-   and the like) are left out. So "NSF fee" is not the same fee as "Safe deposit box NSF fee":
-   a short name sitting inside a longer, different one does not count as a match. If both name
-   a product and the product names share no word, the likeness is halved.
-3. Each key line pairs with at most one reader fee and the other way round. Pairs with the same
-   price are made first, then the most alike.
+The principle (#3041, decided before any sealed-key score): a reader fee and a key line are the
+same fee when the facts that define a fee agree (institution, family, price and unit) and the
+words show it is the same line of the document. Word likeness is evidence that it is the same
+line; it is not the definition of a fee. So a key quote that runs on into the next table cell
+no longer hides a right answer, and no looser wording can make a wrong answer count.
+
+1. **Never paired, whatever the words say:**
+   - a different institution;
+   - a different **known** family (overdraft, NSF, monthly maintenance): both sides state one and
+     they differ;
+   - a different unit, when both sides state one (per item against per day, say). A statement
+     cycle and a month are one unit; a unit of "other" or none is not stated.
+2. **Same price** (the same kind of price and the same numbers to the cent). The pair is the same
+   fee when either
+   - the descriptions are alike: their fee names, or their quotes, are at least 60% alike; or
+   - one line's fee name sits in the other line's quote: every word of the name, up to its first
+     note (a bracket, colon, comma, bar or spaced dash), appears in the quote. This needs both
+     families stated and equal, the two products (when both name one) to share a word, and a name
+     that singles the fee out: at least two words beyond filler and the family's own words
+     ("Return Item", "Overdraft Privilege"), or quotes at least 40% alike behind a shorter name
+     ("low balance fee" against "A low balance fee of $6.95 will be imposed ..."). A one-word name
+     such as "Club Fee" that only happens to sit in a long quote for another fee does not pass.
+3. **Different price.** The pair is a wrong price only when the descriptions are alike (60%). The
+   fee-name test never pairs a different price: a different price is never a match.
+4. **One to one, closest first.** Each key line pairs with at most one reader fee and the other
+   way round. Same-price pairs are made first, then wrong-price pairs; within each, the most alike
+   pair first, ties in key then reader order (`pairUp` in `score.ts`). The scorer never trades a
+   close pair for two looser ones to raise the count: with key lines "Overdraft Item Paid $30" and
+   "Overdraft Item Returned $30" and reader fees "Overdraft Item Paid" and "Overdraft Paid Daily",
+   the identical pair is made and the other two stay apart. Closest-first pairing also keeps a line
+   that rule 1 kept from its counterpart from being paired with a near-alike line whenever that
+   near-alike line has its own closer partner: four free lines "Non-sufficient Funds Fee – Item
+   Paid / Returned" and "Overdraft Fee – Item Paid / Returned", filed one way by the key and the
+   other by the reader, score 2 matched, 2 missed and 2 extra (a test pins this). There is no
+   separate guard beyond that; the pairs added on the three practice runs were all checked by hand
+   to be the same fee.
+
+Likeness is twice the number of shared words, divided by the words in both. Fee names are compared
+only when neither is a family label: a DB1 key line's name ("nsf") is its family, so otherwise every
+reader fee called "NSF Fee" would be 100% alike every NSF key line at the same price. Dollar amounts,
+percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the" and the
+like) are left out; a footnote number stuck to a word is dropped ("Fee6" is "fee") and a plural is
+read as its singular. So "NSF fee" is still not the same fee as "Safe deposit box NSF fee": a short
+name inside a longer, different one is not alike, and the fee-name test does not apply because
+"safe deposit box NSF" is not one of the families. If both name a product and the product names
+share no word, the likeness is halved.
+
+**Families.** The families are the shared list in `src/fees/families.ts` (23 of them; Knox reads
+and Darwin checks the same list). A reader fee's family is its `family` field (Knox's and Darwin's
+files carry it; Atlas writes it into `knox-fees.json` and `darwin-fees.json`; `npm run score` also
+takes Knox's records or Darwin's verdicts). A key line copied from DB1 names its family by DB1's
+key name, mapped by `familyOfKeyName` (`KEY_NAMES_BY_FAMILY` in `narrow.ts`): "overdraft" and
+"continuous od" are overdraft, "od protection transfer" is od_transfer, "minimum balance" is
+minimum_balance, and so on. A name in no family has no known family, so only the likeness test
+applies to it. Runs read before the 23 families (Knox prompt 5 and earlier) filed overdraft
+transfers under overdraft and minimum-balance fees under monthly maintenance, so they lose those
+matches when scored against the shared list.
+A name that is only a family name ("nsf", "monthly maintenance") is not a printed fee name, so it
+never passes the fee-name test, on either side: not a DB1 key line's name, and not a DB1 live fee's
+name when DB1 had no name and `src/copy/db1.ts` made one from the fee key. So for the practice key
+the test looks for the reader's name in the key's quote. DB1's live fees carry their fee key as their
+family, so the DB1 baseline is scored by exactly the same rule.
+
+**Which family is the reader's answer.** The family Knox gave the fee. When Darwin keeps a fee as
+`disputed_type` and suggests another family, the suggestion is not used for the score: Darwin checks
+fees, it does not re-file them, and a score must not depend on which of two agents' answers is picked
+after the fact. If Knox's family is wrong, the fee is wrong.
+
+`npm run score` warns when no fee in the file carries a family (the family rule and the fee-name test
+then cannot apply). Atlas writes the family into its fee files. Darwin's own command (`src/darwin/cli.ts`)
+still writes fee lines without it; score its `<out>.verdicts.json` instead.
+
+**What this rule can no longer do (the guard against a looser rule inflating precision):**
+- A different price never matches, however alike the words.
+- A different known family never matches, even on the same quote, and a line kept from its
+  counterpart that way is not paired with a near-alike line instead (rule 4). A fee filed under
+  the wrong family is wrong; the old rule could pair an overdraft fee with an NSF key line at the
+  same price.
+- A different stated unit never matches.
+- A line with no family, a name made only of filler words, or a name that is only a family name
+  gets no fee-name test.
+- A key quote that holds only the price, with no fee words, cannot be matched by the fee-name test;
+  that is a key defect and is fixed in the key (`docs/practice-key-corrections.md`), not in the rule.
+
+**Known limits.**
+- Same price first plus the fee-name test can turn a misread price into a match with a different
+  fee. When a key line's quote runs on into the next row ("NSF Fee | $30 ... | Returned Item |
+  $25") and the reader misreads Returned Item as $30, the misread fee matches the NSF line by name
+  at $30; the old rule called it a wrong price on the Returned Item line. The misread fee then
+  counts for precision instead of against it, and the NSF line for recall although the reader may
+  never have read it. This can inflate both numbers. Pinned by a test in `match-rule.test.ts`. The key corrections that cut
+  run-on quotes reduce it.
+- An overdraft fee and an overdraft transfer are different families, so they never pair (pinned by
+  a test).
+- On the practice key the product and unit guards seldom act: every DB1 key line has no product,
+  and 162 of its 349 three-family lines have unit "other" (not stated). They act fully only on a key
+  that records products and units, as the sealed key is meant to.
+- Runs from Knox prompt 5 and earlier could file a fee with a missing or misspelled family as
+  overdraft without saying so. Knox now sends such a fee back (#3052), so new runs do not have this.
+- Twin business and consumer rows are not decided here (#3041).
 
 ## What counts as what
 | Case | Precision | Recall |

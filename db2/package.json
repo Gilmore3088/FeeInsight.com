@@ -11,6 +11,7 @@
     "atlas": "node src/atlas/cli.ts",
     "hamilton": "node src/hamilton/cli.ts",
     "key:check": "node src/deming/key-check-cli.ts",
+    "key:correct": "node src/deming/key-corrections-cli.ts",
     "casebook": "node src/deming/casebook-cli.ts",
     "size": "node scripts/size-check.ts"
   }

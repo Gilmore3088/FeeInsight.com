@@ -301,6 +301,36 @@ catalog by institution, by family and as a peer median per unit. Atlas now write
 read-only copy gives one, so today such fees are held as `fetch_date_unknown`. No run has passed
 the gates yet, so nothing has been published.
 
+## Scoring rule proposal (#3041, 2026-11-30, branch db2/scoring-proposal, draft PR)
+Deming's pairing rule, decided on principle (`docs/scoring.md`): a reader fee and a key line are
+the same fee when institution, family (the shared 23), price and stated unit agree and either the
+words are 60% alike or the reader's printed fee name sits in the key's quote and singles the fee
+out; different price, known family or stated unit never pair; family labels are never compared as
+names; pairs are made one to one, same price first, then the most alike first. Rescoring the last
+three Atlas runs' final (Darwin) fees on the three-family key, no model call (precision / recall):
+
+| Run | Old rule | New rule, runs' own 3 families | New rule, shared 23 families |
+|---|---|---|---|
+| atlas-2026-11-30T16-27-24-782Z | 85.0% / 58.5% | 87.9% (83.2 to 91.5) / 60.5% | 72.1% / 49.6% |
+| atlas-2026-11-30T16-53-08-269Z | 85.1% / 68.8% | 86.5% (82.0 to 90.0) / 69.9% | 70.6% / 57.0% |
+| atlas-2026-11-30T17-30-35-124Z | 86.4% / 69.1% | 88.9% (84.7 to 92.1) / 71.1% | 72.8% / 58.2% |
+
+These runs were read with Knox prompt 5, which filed overdraft transfers under overdraft and
+minimum-balance fees under monthly maintenance. Against the shared list (od_transfer and
+minimum_balance are their own families) those fees no longer match, so the last column is a
+filing-convention change, not a reading change; the middle column scores the runs on the family
+list they were read with (scratch key only, never in the repo). A run with Knox prompt 6 is
+needed for a real number.
+
+Practice-key corrections (separate commit): 11 proposed in `docs/practice-key-corrections.md`
+(3 wrong prices, 2 missing second prices, 6 quotes that name no fee), each with the stored text's
+words, applied only when James accepts it line by line (`npm run key:correct`). With all 11, on
+the runs' own families: 91.3% / 62.4%, 89.4% / 71.8%, 91.4% (87.5 to 94.2) / 72.6%.
+
+DB1's baseline must be rescored by the same rule before any comparison: DB1's live fees
+(`node src/copy/db1-cli.ts live-fees <export>`) are not in any local file, so that number is
+not yet known. Waiting on James's decision.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

@@ -5,6 +5,7 @@
 import type { FeeLine, PriceKind } from '../deming/score.ts';
 import type { KeyFile, KeyLine } from '../deming/key-file.ts';
 import type { Unit } from '../fees/record.ts';
+import { familyOfKeyName } from '../deming/narrow.ts';
 
 const UNIT: Record<string, Unit> = {
   per_item: 'per_item', per_transaction: 'per_item', per_occurrence: 'per_item', per_transfer: 'per_item',
@@ -70,13 +71,16 @@ export function db1PracticeKey(insts: Db1KeyInstitution[], fees: Db1KeyFee[], pr
 /** [institution id, fee name, amount, frequency, audience, product, fee key] from DB1's published catalog. */
 export type Db1LiveFee = [number, string | null, number | null, string | null, string | null, string | null, string | null];
 
-/** DB1's live fees as reader fees. DB1 stores no quote with a live fee, so the name stands in for it. */
+/** DB1's live fees as reader fees. DB1 stores no quote with a live fee, so the name stands in for it.
+ * The fee key gives the fee's family (KEY_NAMES_BY_FAMILY), so the scorer applies the same family
+ * rule to DB1 as to DB2; a key in no family gives none. */
 export function db1LiveFees(rows: Db1LiveFee[]): FeeLine[] {
   return rows.map(([inst, name, amount, freq, audience, product, key]) => {
     const feeName = name?.trim() || keyName(key ?? 'unnamed');
     return {
       institutionId: inst, feeName, quote: feeName, ...db1Price('fixed', amount), amountMaxUsd: null, ratePct: null,
       unit: db1Unit(freq), product: product ?? null, audience: audience ?? 'unknown',
+      family: key ? familyOfKeyName(keyName(key)) : null,
     };
   });
 }
