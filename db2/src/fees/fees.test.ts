@@ -362,4 +362,9 @@ test('leader dots are a gap before a price, not part of the number (quote-check-
   assert.deepEqual(figuresIn('$1..50 per item'), { money: [], percents: [] });
   assert.deepEqual(figuresIn('1..5% of the amount'), { money: [], percents: [] });
   assert.deepEqual(figuresIn('$2..00').money, []);
+  // Three or more points after a digit too: the run may not be split partway.
+  assert.deepEqual(figuresIn('1...5% of the amount'), { money: [], percents: [] });
+  assert.deepEqual(figuresIn('$1...50 per item').money, []);
+  assert.deepEqual(figuresIn('$2...00').money, []);
+  assert.deepEqual(figuresIn('Item 2...30.00').money, []);
 });
