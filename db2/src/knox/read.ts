@@ -160,8 +160,14 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
   return out;
 }
 
+/** The kept fees of every document of one institution with their family, once each. This is
+ * what Darwin checks, and the same rows the scorer reads. */
+export function institutionRecords(results: ReadResult[]): { family?: Family; record: FeeRecord }[] {
+  return dedupe(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
+    .map(({ record, family }) => ({ family, record }));
+}
+
 /** The kept fees of every document of one institution, as the scorer reads them, once each. */
 export function institutionFeeLines(results: ReadResult[]): FeeLine[] {
-  return dedupe(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
-    .map(({ record }) => toFeeLine(record));
+  return institutionRecords(results).map(({ record }) => toFeeLine(record));
 }

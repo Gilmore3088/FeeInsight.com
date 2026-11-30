@@ -4,7 +4,8 @@
 // texts.json maps a stored text id to { institutionId, text, pageStarts } (a read-only copy).
 // Prices come from the provider's price list and are passed in; none are kept in the repo.
 // ANTHROPIC_API_KEY is read from the environment and used only by the wrapper's transport.
-// Also writes <fees.json>.report.json: per document, the turns, cost, why it stopped, and every
+// Also writes <fees.json>.records.json (each kept fee's full record and family, the input Darwin
+// checks) and <fees.json>.report.json: per document, the turns, cost, why it stopped, and every
 // fee the quote check rejected, so nothing is dropped silently.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,8 @@ import { parseArgs } from 'node:util';
 import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
-import { institutionFeeLines, readDocument, type ReadResult } from './read.ts';
+import { toFeeLine } from '../fees/record.ts';
+import { institutionRecords, readDocument, type ReadResult } from './read.ts';
 import { KNOX_PROMPT_VERSION } from './prompt.ts';
 
 // James approved these on 2026-11-29. Raising either needs his yes (docs/model-wrapper.md).
@@ -64,7 +66,9 @@ async function one([id, t]: [string, StoredText]) {
 const queue = [...texts];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
-const fees = [...results.values()].flatMap(institutionFeeLines);
+const records = [...results.values()].flatMap(institutionRecords);
+const fees = records.map(({ record }) => toFeeLine(record));
 writeFileSync(values.out, JSON.stringify(fees, null, 1));
+writeFileSync(`${values.out}.records.json`, JSON.stringify(records, null, 1));
 writeFileSync(`${values.out}.report.json`, JSON.stringify({ runId, prompt: KNOX_PROMPT_VERSION, model: values.model, spentUsd: ledger.total(), documents: report }, null, 1));
 console.error(`${fees.length} fees from ${results.size} institutions; ledger total $${ledger.total().toFixed(4)}`);
