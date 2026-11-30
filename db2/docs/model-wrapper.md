@@ -29,9 +29,13 @@ never text from the provider.
 - **Pause point**: a lower line. When spending reaches it, work stops. A person restarts it with
   `resume(newPauseAtUsd, by, why)`. It needs an explicit number above what is spent and no higher than
   the cap, plus who and why, which go in the ledger. Agents cannot call this on their own.
-- **Proposed numbers**: the plan proposes a **$400 cap with a pause at $200**. James has **not yet
-  confirmed** these. So the wrapper has **no default cap**: the caller must pass `capUsd` and
-  `pauseAtUsd`.
+- **The numbers**: a **$400 cap with a pause at $200**, approved by James on 2026-11-29. They are
+  one pair of exported constants, `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
+  `src/model/wrapper.ts`, used by the Knox, Darwin and Atlas command lines. The wrapper itself still
+  has **no default cap**: the caller must pass `capUsd` and `pauseAtUsd`. Raising either needs
+  James's yes.
+- **Lifetime, not per run**: the pause and cap are compared with the ledger file's whole total,
+  every run before included. A run's own budget (Atlas's cycle budget) is a lower pause point on top.
 
 ## Prices
 Prices (USD per million input and output tokens, per model id) are passed in by the caller. The
@@ -40,9 +44,10 @@ price throws `UnknownModelError`. Someone must supply real prices from the provi
 before the first live call.
 
 ## Not built yet
-- **A database ledger.** Only the `SpendLedger` interface and an in-memory version (for tests)
-  exist. A database ledger needs a migration, which needs James's yes. Until then, spending is
-  forgotten when the process ends, so the cap only holds within one run.
+- **A database ledger.** The `SpendLedger` interface has an in-memory version (for tests) and a
+  file version (`src/model/file-ledger.ts`, one JSON line per call, with a lock so one run holds it
+  at a time), so the cap holds across runs that share the file. A database ledger needs a
+  migration, which needs James's yes.
 - **Real spend numbers.** Nothing here has called a real model. Costs are from the token counts the
   provider returns, and no actual spend has been measured.
 - A `DEFAULT_PRICES` table (see above).

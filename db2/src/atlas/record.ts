@@ -1,9 +1,8 @@
-// The shapes Atlas works with: one record per stage, the run record, and the two typed slots for
-// stages that are not on main yet (Magellan's fetch, Deming's casebook). Plain code, no model.
+// The shapes Atlas works with: one record per stage, the run record, and the typed slot for
+// Magellan's fetch, which is not on main yet. Plain code, no model.
 
 import type { ModelClient } from '../model/wrapper.ts';
 import type { Format } from '../rosetta/convert.ts';
-import type { FeeLine } from '../deming/score.ts';
 
 export const STAGES = ['magellan', 'rosetta', 'knox', 'darwin', 'deming', 'casebook'] as const;
 export type StageName = (typeof STAGES)[number];
@@ -30,7 +29,10 @@ export interface StageRecord {
 }
 
 export function newStage(name: StageName, status: StageStatus = 'skipped', note = ''): StageRecord {
-  return { name, status, startedAt: null, finishedAt: null, inputs: {}, outputs: {}, counts: {}, spendUsd: 0, failures: [], note };
+  return {
+    name, status, startedAt: null, finishedAt: null,
+    inputs: {}, outputs: {}, counts: {}, spendUsd: 0, failures: [], note,
+  };
 }
 
 /** A score as the run record keeps it. Shares are 0 to 1. */
@@ -54,7 +56,12 @@ export type Metric = 'precision' | 'recall' | 'coverage';
 export interface GateResult { metric: Metric; value: number | null; gate: number; pass: boolean }
 export interface Drop { metric: Metric; previous: number; now: number; points: number }
 
-export interface Stop { stage: StageName; reason: 'cap' | 'pause'; message: string; spentUsd: number }
+export interface Stop {
+  stage: StageName;
+  reason: 'cap' | 'pause';
+  message: string;
+  spentUsd: number;
+}
 
 export interface RunRecord {
   runId: string;
@@ -65,17 +72,26 @@ export interface RunRecord {
   model: string;
   versions: Record<string, string>;
   key: { path: string; name: string; kind: string; institutions: number; lines: number } | null;
-  budget: { cycleBudgetUsd: number; capUsd: number; pauseAtUsd: number; ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number };
+  budget: {
+    cycleBudgetUsd: number; capUsd: number; pauseAtUsd: number;
+    ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number;
+  };
   stages: StageRecord[];
   score: { knox: ScoreSummary | null; final: ScoreSummary | null };
   gates: GateResult[];
-  gatesPassed: boolean;
+  gatesPassed: boolean;              // precision, recall and coverage each at or above its gate
+  barPassed: boolean;                // the gates, and no drop of over 1 point since the last run
   comparison: { previousRunId: string | null; drops: Drop[] };
   issues: string[];                  // issue draft files written for this run
 }
 
 /** A stored document file to convert, as Magellan will hand it over. */
-export interface FileDocument { sourceDocumentId: number; institutionId: number; filePath: string; format: Format }
+export interface FileDocument {
+  sourceDocumentId: number;
+  institutionId: number;
+  filePath: string;
+  format: Format;
+}
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and
  * Darwin's CLIs read, keyed by the stored text id. */
@@ -95,15 +111,3 @@ export interface FetchResult {
   outputs: Record<string, string>;
 }
 export type FetchStage = (ctx: StageContext) => Promise<FetchResult>;
-
-/** What the casebook checks: the cycle's kept fees with their family, every fee turned down
- * (by Knox's quote check or by Darwin) with its reasons, and the institutions read. */
-export interface CasebookRun {
-  kept: (FeeLine & { family?: string | null })[];
-  rejected: { institutionId: number; feeName: string; quote: string; problems: string[] }[];
-  read: Set<number>;
-}
-export interface CasebookResult { results: { id: string; pass: boolean; reasons: string[] }[]; passed: number; failed: number }
-/** SLOT, wired in a follow-up once Deming's casebook (PR #3045) merges: its checkCasebook over
- * the loaded cases. Plain code, no model. */
-export type CasebookStage = (run: CasebookRun) => CasebookResult;

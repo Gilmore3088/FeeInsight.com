@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Drop, GateResult, Metric, RunRecord, ScoreSummary } from './record.ts';
+import type { Drop, Failure, GateResult, Metric, RunRecord, ScoreSummary } from './record.ts';
 
 /** PLAN.md, "The bar": precision 97%, recall 85%, coverage 90%. */
 export const GATES: Record<Metric, number> = { precision: 0.97, recall: 0.85, coverage: 0.9 };
@@ -22,15 +22,20 @@ export function checkGates(s: ScoreSummary | null): GateResult[] {
   });
 }
 
-/** The latest earlier run on the same key that got as far as a score. */
-export function previousRun(runsDir: string, keyName: string, beforeRunId: string): RunRecord | null {
+/** The latest earlier complete run on the same key that got a score. A stopped or failed run
+ * is not a fair baseline, so it is never compared with. */
+export function previousRun(
+  runsDir: string, keyName: string, beforeRunId: string,
+): RunRecord | null {
   if (!existsSync(runsDir)) return null;
   const runs: RunRecord[] = [];
   for (const f of readdirSync(runsDir)) {
     if (!f.endsWith('.json')) continue;
     try {
       const r = JSON.parse(readFileSync(join(runsDir, f), 'utf8')) as RunRecord;
-      if (r.runId !== beforeRunId && r.key?.name === keyName && r.score?.final && r.finishedAt) runs.push(r);
+      const usable = r.status === 'complete' && r.key?.name === keyName
+        && r.score?.final && r.finishedAt;
+      if (usable && r.runId !== beforeRunId) runs.push(r);
     } catch {
       // Not a run record (or a damaged one): it is not compared with, and the next run still is.
     }
@@ -54,6 +59,13 @@ export function drops(previous: ScoreSummary | null, now: ScoreSummary | null): 
 
 export interface IssueDraft { slug: string; title: string; body: string }
 
+const SHOWN_FAILURES = 30;
+function failureList(failures: Failure[]): string {
+  const list = failures.slice(0, SHOWN_FAILURES).map((f) => `- ${f.item}: ${f.detail}`).join('\n');
+  const more = failures.length - SHOWN_FAILURES;
+  return more > 0 ? `${list}\n- and ${more} more in the run record` : list;
+}
+
 /** The drafts for one run: one per stage that failed or stopped, one for failed gates, one for
  * drops. Each says what happened, in plain words, and where the run record is. */
 export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
@@ -61,21 +73,26 @@ export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
   const foot = `\n\nRun: ${r.runId}. Full record: ${recordPath}. Written by Atlas; not filed.`;
   for (const s of r.stages) {
     if (s.status === 'stopped' && r.stoppedAt) {
+      const before = s.failures.length
+        ? `\n\nWhat had already gone wrong in ${s.name}:\n${failureList(s.failures)}`
+        : '';
       drafts.push({
         slug: `${s.name}-stopped`,
         title: `Atlas: the cycle stopped at the spend ${r.stoppedAt.reason} during ${s.name}`,
-        body: `The cycle stopped in ${s.name} because the model wrapper refused a call: ${r.stoppedAt.message}\n` +
-          `Spent so far: $${r.stoppedAt.spentUsd.toFixed(4)}. The stages after it did not run, and there is no score for this run. ` +
-          'A person decides whether to raise the pause point or wait for next week.' + foot,
+        body: `The cycle stopped in ${s.name} because the model wrapper refused a call: `
+          + `${r.stoppedAt.message}\n`
+          + `The ledger total is $${r.stoppedAt.spentUsd.toFixed(4)}. The stages after it did `
+          + 'not run, and there is no score for this run. The pause point is compared with the '
+          + 'whole ledger, every earlier run included. '
+          + 'A person decides whether to raise the pause point.' + before + foot,
       });
     }
     if (s.status === 'failed') {
-      const list = s.failures.slice(0, 30).map((f) => `- ${f.item}: ${f.detail}`).join('\n');
-      const more = s.failures.length > 30 ? `\n- and ${s.failures.length - 30} more in the run record` : '';
+      const n = s.failures.length;
       drafts.push({
         slug: `${s.name}-failed`,
-        title: `Atlas: ${s.name} had ${s.failures.length} failure${s.failures.length === 1 ? '' : 's'} in the weekly cycle`,
-        body: `${s.note ? `${s.note}\n\n` : ''}What went wrong:\n${list}${more}` + foot,
+        title: `Atlas: ${s.name} had ${n} failure${n === 1 ? '' : 's'} in the weekly cycle`,
+        body: `${s.note ? `${s.note}\n\n` : ''}What went wrong:\n${failureList(s.failures)}` + foot,
       });
     }
   }
@@ -83,9 +100,11 @@ export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
   if (failedGates.length && !r.stoppedAt) {
     drafts.push({
       slug: 'gates-failed',
-      title: `Atlas: ${failedGates.map((g) => g.metric).join(', ')} under the gate on ${r.key?.name ?? 'the practice key'}`,
+      title: `Atlas: ${failedGates.map((g) => g.metric).join(', ')} under the gate `
+        + `on ${r.key?.name ?? 'the practice key'}`,
       body: 'The final fees (after Darwin) were scored by Deming on the practice key.\n' +
-        r.gates.map((g) => `- ${g.metric}: ${pts(g.value)} against a gate of ${pts(g.gate)}: ${g.pass ? 'pass' : 'FAIL'}`).join('\n') + foot,
+        r.gates.map((g) => `- ${g.metric}: ${pts(g.value)} against a gate of ${pts(g.gate)}: `
+          + (g.pass ? 'pass' : 'FAIL')).join('\n') + foot,
     });
   }
   if (r.comparison.drops.length) {
@@ -93,8 +112,12 @@ export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
       slug: 'score-dropped',
       title: `Atlas: the score dropped by more than ${MAX_DROP_POINTS} point since the last run`,
       body: `Compared with run ${r.comparison.previousRunId}:\n` +
-        r.comparison.drops.map((d) => `- ${d.metric}: ${pts(d.previous)} to ${pts(d.now)}, down ${d.points} points`).join('\n') +
-        '\nTwo runs of one version have differed by about 2 points before (PLAN.md), so check whether anything changed.' + foot,
+        r.comparison.drops
+          .map((d) => `- ${d.metric}: ${pts(d.previous)} to ${pts(d.now)}, down ${d.points} points`)
+          .join('\n') +
+        '\nThe bar is not passed for this run (barPassed false). Two runs of one version have ' +
+        'differed by about 2 points (PLAN.md), so a drop inside that noise does not fail the run ' +
+        'yet: James decides when a drop becomes a hard fail.' + foot,
     });
   }
   return drafts;

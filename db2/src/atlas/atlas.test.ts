@@ -6,38 +6,52 @@ import { join } from 'node:path';
 import { TransportError, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import type { KeyFile, KeyLine } from '../deming/key-file.ts';
-import { CAP_USD, cycleClient, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput } from './cycle.ts';
+import type { Case } from '../deming/casebook.ts';
+import {
+  CAP_USD, cycleClient, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
+} from './cycle.ts';
 import { checkGates, drops, previousRun } from './gates.ts';
-import type { CasebookRun, RunRecord, ScoreSummary, StoredText } from './record.ts';
+import type { RunRecord, ScoreSummary, StoredText } from './record.ts';
 
-const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\nSafe deposit box $40.00';
+const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\n'
+  + 'Safe deposit box $40.00';
 const TEXTS: Record<string, StoredText> = {
   7: { institutionId: 100, text: TEXT, pageStarts: null },
   8: { institutionId: 200, text: TEXT, pageStarts: null },
 };
 const PRICES = { m: { inputPerMillion: 2, outputPerMillion: 10 } }; // $0.003 per fake call
+const CALL_USD = 0.003;
 
 const knoxFee = (family: string, name: string) => ({
-  family, feeName: name, quote: `${name} $32.00 per item`, page: null, priceKind: 'flat', amountUsd: 32, unit: 'per_item', audience: 'consumer',
+  family, feeName: name, quote: `${name} $32.00 per item`, page: null, priceKind: 'flat',
+  amountUsd: 32, unit: 'per_item', audience: 'consumer',
 });
-const KNOX_REPLY = JSON.stringify({ action: 'submit', fees: [knoxFee('nsf', 'NSF Fee'), knoxFee('overdraft', 'Overdraft Fee')] });
-const keepAll = JSON.stringify({ action: 'verdicts', verdicts: [1, 2].map((id) => ({ id, verdict: 'kept', reason: 'confirmed', note: 'named on the line' })) });
+const KNOX_REPLY = JSON.stringify({
+  action: 'submit', fees: [knoxFee('nsf', 'NSF Fee'), knoxFee('overdraft', 'Overdraft Fee')],
+});
+const kept = (id: number) => ({ id, verdict: 'kept', reason: 'confirmed', note: 'named on the line' });
+const keepAll = JSON.stringify({ action: 'verdicts', verdicts: [kept(1), kept(2)] });
 
 function line(institutionId: number, textId: number, name: string, amountUsd = 32): KeyLine {
   return {
-    institutionId, textId, page: null, quote: `${name} $${amountUsd.toFixed(2)} per item`, feeName: name, priceKind: 'flat',
-    amountUsd, amountMaxUsd: null, ratePct: null, unit: 'per_item', conditions: null, product: null, audience: 'consumer', recordedBy: 'test',
+    institutionId, textId, page: null, quote: `${name} $${amountUsd.toFixed(2)} per item`,
+    feeName: name, priceKind: 'flat', amountUsd, amountMaxUsd: null, ratePct: null, unit: 'per_item',
+    conditions: null, product: null, audience: 'consumer', recordedBy: 'test',
   };
 }
 function key(extra: KeyLine[] = []): KeyFile {
   const inst = (id: number, textId: number) => ({
     institutionId: id, name: `Institution ${id}`, charter: 'bank' as const, drawRank: null,
-    documents: [{ textId, sourceDocumentId: textId, url: '', textSha: null, fetchedAt: null }], notes: null,
+    documents: [{ textId, sourceDocumentId: textId, url: '', textSha: null, fetchedAt: null }],
+    notes: null,
   });
   return {
     name: 'practice-test', kind: 'dev', status: 'drafting', drawSeed: null, drawRule: 'test key',
     institutions: [inst(100, 7), inst(200, 8)],
-    lines: [line(100, 7, 'NSF Fee'), line(100, 7, 'Overdraft Fee'), line(200, 8, 'NSF Fee'), line(200, 8, 'Overdraft Fee'), ...extra],
+    lines: [
+      line(100, 7, 'NSF Fee'), line(100, 7, 'Overdraft Fee'),
+      line(200, 8, 'NSF Fee'), line(200, 8, 'Overdraft Fee'), ...extra,
+    ],
     confirmations: [],
   };
 }
@@ -49,8 +63,11 @@ function fakeTransport(opts: { darwin?: string; knoxFails?: number } = {}) {
   const transport: Transport = async (r) => {
     requests.push(r);
     const isKnox = r.system.startsWith('You are Knox');
-    if (isKnox && ++knoxCalls <= (opts.knoxFails ?? 0)) throw new TransportError('bad request', { status: 400 });
-    return { text: isKnox ? KNOX_REPLY : (opts.darwin ?? keepAll), usage: { inputTokens: 1000, outputTokens: 100 } };
+    if (isKnox && ++knoxCalls <= (opts.knoxFails ?? 0)) {
+      throw new TransportError('bad request', { status: 400 });
+    }
+    const text = isKnox ? KNOX_REPLY : (opts.darwin ?? keepAll);
+    return { text, usage: { inputTokens: 1000, outputTokens: 100 } };
   };
   return { transport, requests };
 }
@@ -59,22 +76,39 @@ const T0 = new Date('2026-11-30T00:00:00Z');
 let tick = 0;
 const now = () => new Date(T0.getTime() + 1000 * tick++);
 
-function setup(o: { outDir?: string; budget?: number; darwin?: string; k?: KeyFile; texts?: Record<string, StoredText>; spentBefore?: number; knoxFails?: number } = {}) {
+interface SetupOptions {
+  outDir?: string;
+  budget?: number;
+  darwin?: string;
+  k?: KeyFile;
+  texts?: Record<string, StoredText>;
+  spentBefore?: number;
+  knoxFails?: number;
+}
+
+function setup(o: SetupOptions = {}) {
   const outDir = o.outDir ?? mkdtempSync(join(tmpdir(), 'atlas-'));
   const ledgerPath = join(outDir, 'ledger.jsonl');
-  if (o.spentBefore) writeFileSync(ledgerPath, `${JSON.stringify({ time: T0.toISOString(), agent: 'knox', runId: 'old', model: 'm', inputTokens: 0, outputTokens: 0, costUsd: o.spentBefore, outcome: 'ok', note: '' })}\n`);
+  if (o.spentBefore) {
+    const entry = {
+      time: T0.toISOString(), agent: 'knox', runId: 'old', model: 'm', inputTokens: 0, outputTokens: 0,
+      costUsd: o.spentBefore, outcome: 'ok', note: '',
+    };
+    writeFileSync(ledgerPath, `${JSON.stringify(entry)}\n`);
+  }
   const ledger = new FileLedger(ledgerPath);
   const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails });
   const budget = o.budget ?? 5;
   const client = cycleClient({ transport: fake.transport, prices: PRICES, ledger, budgetUsd: budget, now });
   const input: CycleInput = {
-    runId: `atlas-test-${tick++}`, outDir, client, ledger, model: 'm', cycleBudgetUsd: budget, texts: o.texts ?? TEXTS,
-    textsPath: 'texts.json', key: o.k ?? key(), keyPath: 'practice-key.json', now,
+    runId: `atlas-test-${tick++}`, outDir, client, ledger, model: 'm', cycleBudgetUsd: budget,
+    texts: o.texts ?? TEXTS, textsPath: 'texts.json', key: o.k ?? key(), keyPath: 'practice-key.json', now,
   };
   return { input, ledger, ledgerPath, outDir, requests: fake.requests };
 }
 
 const stage = (r: RunRecord, name: string) => r.stages.find((s) => s.name === name)!;
+const hasDraft = (r: RunRecord, ending: string) => r.issues.some((p) => p.endsWith(ending));
 
 test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async () => {
   const { input, ledger, ledgerPath } = setup();
@@ -82,7 +116,8 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   ledger.release();
   assert.equal(record.status, 'complete');
   assert.deepEqual(record.stages.map((s) => [s.name, s.status]), [
-    ['magellan', 'not_wired'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'], ['deming', 'ok'], ['casebook', 'not_wired'],
+    ['magellan', 'not_wired'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
+    ['deming', 'ok'], ['casebook', 'skipped'],
   ]);
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
   assert.equal(stage(record, 'darwin').counts.kept, 4);
@@ -90,11 +125,12 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.score.final!.recall, 1);
   assert.equal(record.score.final!.coverage, 1);
   assert.ok(record.gatesPassed);
+  assert.ok(record.barPassed);
   assert.deepEqual(record.issues, []);
   // Spend per stage adds up to the cycle's spend, and all of it is in the one ledger.
   const perStage = record.stages.reduce((s, x) => s + x.spendUsd, 0);
   assert.ok(Math.abs(perStage - record.budget.spentUsd) < 1e-9);
-  assert.ok(Math.abs(record.budget.spentUsd - 4 * 0.003) < 1e-9);
+  assert.ok(Math.abs(record.budget.spentUsd - 4 * CALL_USD) < 1e-9);
   const agents = readFileSync(ledgerPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l).agent);
   assert.deepEqual([...new Set(agents)].sort(), ['darwin', 'knox']);
   assert.deepEqual(JSON.parse(readFileSync(recordPath, 'utf8')).runId, record.runId);
@@ -102,12 +138,14 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
 });
 
 test('should_write_a_gate_issue_draft_when_recall_is_under_the_gate', async () => {
-  const { input, ledger } = setup({ k: key([line(100, 7, 'Monthly maintenance fee', 10), line(200, 8, 'Monthly maintenance fee', 10)]) });
+  const monthly = [line(100, 7, 'Monthly maintenance fee', 10), line(200, 8, 'Monthly maintenance fee', 10)];
+  const { input, ledger } = setup({ k: key(monthly) });
   const { record } = await runCycle(input);
   ledger.release();
   assert.equal(record.status, 'complete');
   assert.equal(record.gatesPassed, false);
-  assert.deepEqual(record.gates.map((g) => [g.metric, g.pass]), [['precision', true], ['recall', false], ['coverage', true]]);
+  assert.deepEqual(record.gates.map((g) => [g.metric, g.pass]),
+    [['precision', true], ['recall', false], ['coverage', true]]);
   assert.equal(record.issues.length, 1);
   const draft = readFileSync(record.issues[0], 'utf8');
   assert.match(draft.split('\n')[0], /^# Atlas: recall under the gate/);
@@ -120,14 +158,15 @@ test('should_flag_a_drop_of_more_than_one_point_against_the_previous_run', async
   const a = await runCycle(first.input);
   first.ledger.release();
   const rejectOd = JSON.stringify({ action: 'verdicts', verdicts: [
-    { id: 1, verdict: 'kept', reason: 'confirmed', note: '' }, { id: 2, verdict: 'rejected', reason: 'wrong_fee_type', note: 'test' },
+    kept(1), { id: 2, verdict: 'rejected', reason: 'wrong_fee_type', note: 'test' },
   ] });
   const second = setup({ outDir, darwin: rejectOd });
   const { record } = await runCycle(second.input);
   second.ledger.release();
   assert.equal(record.comparison.previousRunId, a.record.runId);
   assert.deepEqual(record.comparison.drops.map((d) => [d.metric, d.points]), [['recall', 50]]);
-  assert.ok(record.issues.some((p) => p.endsWith('-score-dropped.md')));
+  assert.equal(record.barPassed, false);
+  assert.ok(hasDraft(record, '-score-dropped.md'));
   assert.equal(stage(record, 'darwin').counts.reason_wrong_fee_type, 2);
 });
 
@@ -145,11 +184,11 @@ test('should_stop_cleanly_and_say_where_when_the_pause_point_is_reached', async 
   assert.equal(stage(record, 'knox').counts.notReached, 2);
   assert.deepEqual(['darwin', 'deming'].map((n) => stage(record, n).status), ['skipped', 'skipped']);
   assert.equal(record.score.final, null);
-  assert.ok(record.issues.some((p) => p.endsWith('-knox-stopped.md')));
-  assert.ok(!record.issues.some((p) => p.endsWith('-gates-failed.md')), 'no gate draft when there is no score');
+  assert.ok(hasDraft(record, '-knox-stopped.md'));
+  assert.ok(!hasDraft(record, '-gates-failed.md'), 'no gate draft when there is no score');
 });
 
-test('should_stop_in_darwin_when_the_cycle_budget_runs_out_and_reject_every_unchecked_fee_with_a_reason', async () => {
+test('should_stop_in_darwin_at_the_cycle_budget_and_give_every_fee_a_verdict', async () => {
   const { input, ledger } = setup({ budget: 0.004 });
   const { record } = await runCycle(input);
   ledger.release();
@@ -158,7 +197,8 @@ test('should_stop_in_darwin_when_the_cycle_budget_runs_out_and_reject_every_unch
   assert.equal(stage(record, 'darwin').status, 'stopped');
   assert.equal(stage(record, 'darwin').counts.verdicts, 4, 'every fee in gets a verdict');
   assert.equal(stage(record, 'darwin').counts.reason_not_checked, 4);
-  assert.ok(record.budget.spentUsd <= 0.004 + 2 * 0.003 + 1e-9, 'only calls already sent can pass the budget');
+  const inFlight = 2 * CALL_USD;
+  assert.ok(record.budget.spentUsd <= 0.004 + inFlight + 1e-9, 'only calls already sent can pass the budget');
   assert.equal(record.budget.capUsd, CAP_USD);
 });
 
@@ -174,8 +214,25 @@ test('should_record_each_failure_and_carry_on_when_a_document_cannot_be_read', a
   assert.equal(stage(record, 'knox').counts.notRead, 1);
   assert.match(stage(record, 'knox').failures[0].detail, /ModelCallError/);
   assert.equal(stage(record, 'deming').status, 'ok');
-  assert.ok(record.issues.some((p) => p.endsWith('-rosetta-failed.md')));
-  assert.ok(record.issues.some((p) => p.endsWith('-knox-failed.md')));
+  assert.ok(hasDraft(record, '-rosetta-failed.md'));
+  assert.ok(hasDraft(record, '-knox-failed.md'));
+});
+
+test('should_keep_real_errors_as_failures_and_list_them_in_the_stop_draft', async () => {
+  const texts = { ...TEXTS, 9: { institutionId: 300, text: TEXT, pageStarts: null } };
+  const { input, ledger } = setup({ texts, knoxFails: 1, budget: 0.004 });
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'knox').status, 'failed');
+  assert.equal(stage(record, 'knox').counts.notRead, 1);
+  assert.equal(record.stoppedAt!.stage, 'darwin');
+  const darwin = stage(record, 'darwin');
+  assert.equal(darwin.status, 'stopped');
+  assert.ok(darwin.failures.length > 0, 'Darwin notes after the stop are kept');
+  const draft = readFileSync(record.issues.find((p) => p.endsWith('-darwin-stopped.md'))!, 'utf8');
+  assert.match(draft, /What had already gone wrong in darwin/);
+  assert.match(draft, /A person decides whether to raise the pause point\./);
+  assert.ok(hasDraft(record, '-knox-failed.md'));
 });
 
 test('should_refuse_the_sealed_key_and_the_private_folder', async () => {
@@ -192,36 +249,109 @@ test('should_refuse_the_sealed_key_and_the_private_folder', async () => {
 test('should_refuse_a_cycle_budget_above_the_pause_point', () => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-'));
   const ledger = new FileLedger(join(dir, 'ledger.jsonl'));
-  assert.throws(() => cycleClient({ transport: fakeTransport().transport, prices: PRICES, ledger, budgetUsd: 250, now }), /at most \$200/);
+  const transport = fakeTransport().transport;
+  assert.throws(() => cycleClient({ transport, prices: PRICES, ledger, budgetUsd: 250, now }), /at most \$200/);
   ledger.release();
 });
 
-test('should_feed_the_casebook_slot_and_the_fetch_slot_when_they_are_given', async () => {
+const CASE_TEXT = 'Fee schedule\nNSF Fee $32.00 per item\nWire transfer $25.00';
+function caseOf(id: string, textId: number, outcome: 'present' | 'absent'): Case {
+  const present = outcome === 'present';
+  return {
+    id, causedBy: 'knox', cause: 'test',
+    confirmed: { how: 'person', by: 'test', on: '2026-11-30', record: 'test' },
+    text: { institutionId: textId, textId, page: null, excerpt: CASE_TEXT, from: 'stored text' },
+    expect: [{
+      outcome, feeName: 'NSF Fee', quote: 'NSF Fee $32.00 per item', priceKind: present ? 'flat' : null,
+      amountUsd: present ? 32 : null, amountMaxUsd: null, ratePct: null, product: null, audience: null,
+      unit: null, family: 'nsf',
+    }],
+  } as Case;
+}
+
+test('should_read_the_casebook_texts_in_the_same_cycle_and_check_every_case', async () => {
   const { input, ledger } = setup();
-  let seen: CasebookRun | null = null;
-  input.casebook = (run) => { seen = run; return { results: [{ id: 'C1', pass: false, reasons: ['kept the wrong price'] }], passed: 0, failed: 1 }; };
-  input.fetch = async () => ({ files: [{ sourceDocumentId: 11, institutionId: 100, filePath: join(input.outDir, 'missing.pdf'), format: 'text_pdf' }], counts: { institutions: 1 }, failures: [], stoppedBy: null, outputs: {} });
+  const cases = [caseOf('C1-kept', 900000010, 'present'), caseOf('C2-not-kept', 900000011, 'absent')];
+  input.casebook = { cases, problems: [] };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'rosetta').counts.converted, 4);
+  const cb = stage(record, 'casebook');
+  assert.equal(cb.status, 'failed');
+  assert.deepEqual(cb.counts, { cases: 2, passed: 1, failed: 1 });
+  assert.equal(cb.failures[0].item, 'case C2-not-kept');
+  assert.equal(record.score.final!.precision, 1, 'casebook texts are outside the key');
+  assert.ok(hasDraft(record, '-casebook-failed.md'));
+});
+
+test('should_fail_the_casebook_stage_when_the_case_files_have_problems', async () => {
+  const { input, ledger } = setup();
+  const problems = ['C1.json: no confirmation'];
+  input.casebook = { cases: [caseOf('C1', 900000010, 'present')], problems };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'casebook').status, 'failed');
+  assert.equal(stage(record, 'rosetta').counts.converted, 2, 'a broken casebook adds no texts');
+});
+
+const fileDoc = (sourceDocumentId: number, institutionId: number, filePath: string) =>
+  ({ sourceDocumentId, institutionId, filePath, format: 'text_pdf' as const });
+
+test('should_fail_rosetta_when_one_id_names_two_documents_and_read_only_the_first', async () => {
+  const { input, ledger } = setup();
+  input.casebook = { cases: [caseOf('C1', 7, 'present')], problems: [] };
+  input.fetch = async () => ({
+    files: [fileDoc(8, 200, join(input.outDir, 'x.pdf'))], counts: {}, failures: [], stoppedBy: null, outputs: {},
+  });
+  const { record } = await runCycle(input);
+  ledger.release();
+  const r = stage(record, 'rosetta');
+  assert.equal(r.status, 'failed');
+  assert.equal(r.counts.duplicateIds, 2);
+  assert.equal(r.counts.converted, 2);
+  assert.ok(r.failures.every((f) => /used twice/.test(f.detail)));
+});
+
+test('should_feed_the_fetch_slot_files_to_rosetta', async () => {
+  const { input, ledger } = setup();
+  input.fetch = async () => ({
+    files: [fileDoc(11, 100, join(input.outDir, 'missing.pdf'))],
+    counts: { institutions: 1 }, failures: [], stoppedBy: null, outputs: {},
+  });
   const { record } = await runCycle(input);
   ledger.release();
   assert.equal(stage(record, 'magellan').status, 'ok');
   assert.equal(stage(record, 'rosetta').counts.notConverted, 1);
-  assert.equal(stage(record, 'casebook').status, 'failed');
-  assert.deepEqual([...seen!.read].sort(), [100, 200]);
-  assert.ok(seen!.kept.every((f) => f.family === 'nsf' || f.family === 'overdraft'));
-  assert.ok(record.issues.some((p) => p.endsWith('-casebook-failed.md')));
+  assert.ok(hasDraft(record, '-rosetta-failed.md'));
 });
 
-test('should_compare_only_with_scored_runs_on_the_same_key_and_skip_damaged_files', () => {
+test('should_refuse_a_sealed_key_path_before_making_any_folder', async () => {
+  const { input, ledger, outDir } = setup();
+  input.keyPath = '/Users/someone/Code/private/key.json';
+  input.outDir = join(outDir, 'fresh');
+  await assert.rejects(runCycle(input), /only the practice key/);
+  ledger.release();
+  assert.equal(existsSync(input.outDir), false);
+});
+
+test('should_compare_only_with_complete_scored_runs_on_the_same_key', () => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-'));
   const runs = join(dir, 'runs');
   mkdirSync(runs);
-  const s = (precision: number): ScoreSummary => ({ precision, recall: 0.9, coverage: 1, precisionInterval: null, recallInterval: null, keyLines: 1, readerFees: 1, matched: 1, wrongPrice: 0, extra: 0, missed: 0, covered: 1, institutions: 1 });
-  const rec = (runId: string, name: string, finishedAt: string, final: ScoreSummary | null) => ({ runId, finishedAt, key: { name }, score: { knox: null, final } });
-  writeFileSync(join(runs, 'a.json'), JSON.stringify(rec('a', 'practice-test', '2026-11-01', s(0.9))));
-  writeFileSync(join(runs, 'b.json'), JSON.stringify(rec('b', 'practice-test', '2026-11-08', s(0.95))));
-  writeFileSync(join(runs, 'c.json'), JSON.stringify(rec('c', 'other-key', '2026-11-09', s(0.5))));
-  writeFileSync(join(runs, 'd.json'), JSON.stringify(rec('d', 'practice-test', '2026-11-10', null)));
+  const s = (precision: number): ScoreSummary => ({
+    precision, recall: 0.9, coverage: 1, precisionInterval: null, recallInterval: null, keyLines: 1,
+    readerFees: 1, matched: 1, wrongPrice: 0, extra: 0, missed: 0, covered: 1, institutions: 1,
+  });
+  type Final = ScoreSummary | null;
+  const write = (runId: string, name: string, at: string, final: Final, status = 'complete') =>
+    writeFileSync(join(runs, `${runId}.json`),
+      JSON.stringify({ runId, status, finishedAt: at, key: { name }, score: { knox: null, final } }));
+  write('a', 'practice-test', '2026-11-01', s(0.9));
+  write('b', 'practice-test', '2026-11-08', s(0.95));
+  write('c', 'other-key', '2026-11-09', s(0.5));
+  write('d', 'practice-test', '2026-11-10', null);
   writeFileSync(join(runs, 'e.json'), '{ not json');
+  write('f', 'practice-test', '2026-11-11', s(0.99), 'failed');
   assert.equal(previousRun(runs, 'practice-test', 'now')!.runId, 'b');
   assert.deepEqual(drops(s(0.95), s(0.945)), []);
   assert.deepEqual(drops(s(0.95), s(0.93)).map((d) => d.points), [2]);

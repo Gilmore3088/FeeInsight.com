@@ -10,15 +10,15 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
+import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { checkStored, keptFeeLines, reasonCounts, type FeeToCheck, type StoredText, type Verdict } from './check.ts';
 import { DARWIN_PROMPT_VERSION } from './prompt.ts';
 
 // The same cap and pause James approved on 2026-11-29 for the wrapper (docs/model-wrapper.md).
 // Darwin and Knox share one ledger file, so together they stay under it.
-const CAP_USD = 400;
-const PAUSE_AT_USD = 200;
+const CAP_USD = APPROVED_CAP_USD;
+const PAUSE_AT_USD = APPROVED_PAUSE_AT_USD;
 const PARALLEL = 4;
 
 const { values } = parseArgs({ options: {
