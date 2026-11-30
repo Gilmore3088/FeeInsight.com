@@ -1,7 +1,7 @@
 // Knox's tools, all plain code: pick the parts of a document that mention a fee family,
 // search the document for more, and run the quote check on what Knox hands in.
 
-import type { StandardSource } from '../rosetta/convert.ts';
+import { isReadable, type StandardSource } from '../rosetta/convert.ts';
 import { checkFee, type CheckResult } from '../fees/quote-check.ts';
 import type { FeeRecord } from '../fees/record.ts';
 import type { Family } from '../fees/families.ts';
@@ -53,7 +53,8 @@ export const EXCERPT_LIMIT = 60_000; // characters sent in the first message
 const SEARCH_HITS = 25;
 const PRICE = /\$\s*\d|\d\s*%|\bfree\b|no (fee|charge)/i;
 
-const label = (page: number | null) => (page == null ? '' : `[page ${page}]\n`);
+// A page read from a scan says so, so Knox knows its figures came from OCR.
+const label = (page: number | null, scan = false) => (page == null ? '' : `[page ${page}${scan ? ', scanned, read by OCR' : ''}]\n`);
 
 /** The lines of one page to show: each line with a family word, and the CONTEXT_LINES lines with
  * words either side of it. Blank lines are kept between the lines shown but never use up the
@@ -73,7 +74,7 @@ function pickLines(lines: string[]): number[] {
   return [...keep].sort((a, b) => a - b);
 }
 
-interface Block { page: number | null; order: number; text: string; prices: number }
+interface Block { page: number | null; scan: boolean; order: number; text: string; prices: number }
 
 /** The parts of the document that mention a fee family, with their context lines, under page
  * labels. When they hold more than the limit, the parts with the most priced lines (a price, a
@@ -83,11 +84,11 @@ export function excerpt(source: StandardSource, limit = EXCERPT_LIMIT): { text: 
   const totalChars = source.pages.reduce((n, p) => n + p.text.length, 0);
   const blocks: Block[] = [];
   for (const pg of source.pages) {
-    if (pg.needsImageReading) continue; // its text is not trusted; the quote check would refuse it
+    if (!isReadable(pg)) continue; // its text is not trusted; the quote check would refuse it
     const lines = pg.text.split('\n');
     let run: number[] = [];
     const flush = () => {
-      if (run.length) blocks.push({ page: pg.page, order: blocks.length, text: run.map((i) => lines[i]).join('\n'), prices: run.filter((i) => PRICE.test(lines[i])).length });
+      if (run.length) blocks.push({ page: pg.page, scan: pg.method === 'ocr_tesseract', order: blocks.length, text: run.map((i) => lines[i]).join('\n'), prices: run.filter((i) => PRICE.test(lines[i])).length });
       run = [];
     };
     for (const i of pickLines(lines)) {
@@ -97,7 +98,7 @@ export function excerpt(source: StandardSource, limit = EXCERPT_LIMIT): { text: 
     flush();
   }
   // What a part costs in the message: its text, its page label and the separators around it.
-  const cost = (b: Block) => b.text.length + label(b.page).length + 6;
+  const cost = (b: Block) => b.text.length + label(b.page, b.scan).length + 6;
   let shown = blocks;
   if (blocks.reduce((n, b) => n + cost(b), 0) > limit) {
     const chosen: Block[] = [];
@@ -114,7 +115,7 @@ export function excerpt(source: StandardSource, limit = EXCERPT_LIMIT): { text: 
   const parts: string[] = [];
   shown.forEach((b, i) => {
     const samePage = i > 0 && shown[i - 1].page === b.page;
-    parts.push(samePage ? `...\n${b.text}` : `${label(b.page)}${b.text}`);
+    parts.push(samePage ? `...\n${b.text}` : `${label(b.page, b.scan)}${b.text}`);
   });
   const text = parts.join('\n').replace(/\n(?=\[page )/g, '\n\n').slice(0, limit);
   return { text, shownChars: text.length, totalChars };
@@ -126,9 +127,9 @@ export function search(source: StandardSource, query: string): string {
   if (q.length < 2) return 'The query is too short.';
   const hits: string[] = [];
   for (const pg of source.pages) {
-    if (pg.needsImageReading) continue;
+    if (!isReadable(pg)) continue;
     for (const line of pg.text.split('\n')) {
-      if (line.toLowerCase().includes(q)) hits.push(`${label(pg.page).trim()} ${line.trim()}`.trim());
+      if (line.toLowerCase().includes(q)) hits.push(`${label(pg.page, pg.method === 'ocr_tesseract').trim()} ${line.trim()}`.trim());
       if (hits.length >= SEARCH_HITS) return hits.join('\n');
     }
   }

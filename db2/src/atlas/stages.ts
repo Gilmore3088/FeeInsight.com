@@ -73,7 +73,7 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
     seen.set(id, from);
     return true;
   };
-  let imagePages = 0, storedTexts = 0, duplicates = 0;
+  let imagePages = 0, ocrPages = 0, lowConfidence = 0, storedTexts = 0, duplicates = 0;
   for (const set of sets) {
     for (const [id, t] of Object.entries(set.texts)) {
       storedTexts++;
@@ -105,12 +105,19 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
       const source = convertSource({
         filePath: f.filePath, format: f.format, sourceDocumentId: f.sourceDocumentId,
       });
+      const marked = source.pages.filter((p) => p.needsImageReading);
+      imagePages += marked.length;
+      // A page that could not be read from its image is a failure of its own, never silent.
+      for (const p of marked) {
+        if (p.imageReadingError) failures.push({ item: `${item} page ${p.page}`, detail: `not read from its image: ${p.imageReadingError}` });
+      }
       if (source.notConverted) {
         notConverted++;
         failures.push({ item, detail: `not converted: ${source.notConverted}` });
         continue;
       }
-      imagePages += source.pages.filter((p) => p.needsImageReading).length;
+      ocrPages += marked.filter((p) => p.method === 'ocr_tesseract').length;
+      lowConfidence += marked.filter((p) => p.lowConfidence).length;
       docs.push({
         textId: f.sourceDocumentId, institutionId: f.institutionId, source,
         fetchedAt: f.fetchedAt ?? null,
@@ -124,7 +131,8 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
     docs, failures,
     counts: {
       storedTexts, files: files.length, converted: docs.length, duplicateIds: duplicates,
-      notConverted, pagesNeedingImageReading: imagePages,
+      notConverted, pagesNeedingImageReading: imagePages, pagesReadByOcr: ocrPages,
+      pagesReadWithLowConfidence: lowConfidence,
     },
   };
 }

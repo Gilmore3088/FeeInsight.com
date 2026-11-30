@@ -3,12 +3,13 @@
 // Rules are written out in docs/fee-record.md. Change them there and here together.
 
 import type { StandardPage, StandardSource } from '../rosetta/convert.ts';
+import { MIN_PAGE_CONFIDENCE } from '../rosetta/ocr.ts';
 import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { validateFee, type FeeRecord } from './record.ts';
 import { isLimit, LIMIT_FORMS } from './rate-limits.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-3';
+export const QUOTE_CHECK_VERSION = 'quote-check-4';
 
 export interface CheckResult {
   ok: boolean;
@@ -126,6 +127,28 @@ function nameIsInQuote(feeName: string, quote: string): boolean {
   return wanted.some((w) => text.includes(w));
 }
 
+/** A page read from a scan (quote-check-4). OCR can misread a digit ($30.00 as $38.00) and the
+ * quote would still be found, because the stored text is the OCR text. So no price is taken from
+ * a page read with low confidence, and every figure in the quote must also be in the page's
+ * second reading, made from a picture at another resolution: two readings must agree on a price.
+ * Plain code; it can only refuse a fee, never keep one. */
+export function scanProblems(page: StandardPage, quote: string): string[] {
+  if (page.method !== 'ocr_tesseract') return [];
+  if (page.confidence == null || page.confidence < MIN_PAGE_CONFIDENCE) {
+    return [`the quote sits on a scanned page read with low confidence (${page.confidence ?? 'none'}, under ${MIN_PAGE_CONFIDENCE}); no price is taken from it`];
+  }
+  const inQuote = figuresIn(quote);
+  const second = figuresIn(page.checkText ?? '');
+  const p: string[] = [];
+  for (const n of inQuote.money.filter((v) => !has(second.money, v))) {
+    p.push(`${usd(n)} is not in the second reading of the scanned page; it may be misread`);
+  }
+  for (const n of inQuote.percents.filter((v) => !has(second.percents, v))) {
+    p.push(`${n}% is not in the second reading of the scanned page; it may be misread`);
+  }
+  return p;
+}
+
 /** The pages of the source that hold the quote. A quote is never matched across two pages. */
 function pagesWithQuote(source: StandardSource, quote: string): StandardPage[] {
   return source.pages.filter((pg) => containsQuote({ ...source, pages: [pg] }, quote).found);
@@ -151,6 +174,7 @@ export function checkFee(record: FeeRecord, source: StandardSource): CheckResult
   if (at?.needsImageReading && TEXT_METHODS.includes(at.method)) {
     problems.push('the quote sits on a page marked for image reading; its text is not trusted');
   }
+  if (at) problems.push(...scanProblems(at, record.quote));
 
   problems.push(...priceProblems(record));
   if (!nameIsInQuote(record.feeName, record.quote)) problems.push('no word of the fee name is in the quote');
