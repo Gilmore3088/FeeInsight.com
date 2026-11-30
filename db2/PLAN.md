@@ -305,13 +305,15 @@ Knox is wrong (a fee charged each time read as `one_time`, a statement copy read
 Changes, reader side only (scorer and keys untouched): Knox prompt 7 defines each unit, and plain
 code settles `one_time` without a word of "once" and a statement copy at `per_statement` to
 `per_item`; the line picker counts only lines with words as context, ranks priced parts first past
-the limit, and knows "×"/"″" sizes, escheat and club withdrawals (`docs/families.md`: key lines
-shown with name and price 1,329 to 1,397 of 1,403); family meanings (shared by Knox and Darwin
+the limit (cutting a part too big to fit, never skipping it), and knows "×"/"″" sizes, escheat
+and club withdrawals (`docs/families.md`: key lines shown with name and price 1,329 to 1,397 of
+1,403); family meanings (shared by Knox and Darwin
 prompt 5): a paid NSF item is overdraft, escheat is dormant, a club early withdrawal is
 early_closure, an interim or extra statement is research_copy.
 
 Effect without a model call: the unit rule applied to the run's own verdicts gives P 80.7% (78.8
-to 82.4), R 66.8%, matched 1,435, extra 330 (56 units changed). Inside run-to-run noise (about 2
+to 82.4), R 66.8%, matched 1,435, extra 330 (55 units changed; dormant, inactive and
+"after N months" fees keep `one_time`). Inside run-to-run noise (about 2
 points) but the same verdicts, so the 27 added pairs are the rule alone. The prompt, family and
 line-picking changes can only be measured by a paid run; the misses they address are at most
 about 34 (f) and 33 (g) in the sample of 182, so roughly 80 to 150 key lines on the whole key if

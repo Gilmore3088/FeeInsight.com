@@ -17,6 +17,10 @@ test('should_keep_one_time_when_the_words_say_the_fee_is_charged_once', () => {
   assert.equal(settleUnit(f('one_time', 'Account Closed within 90 Days of Opening', 'Account Closed within 90 Days of Opening $25.00')), 'one_time');
   assert.equal(settleUnit(f('one_time', 'Escheat Processing Fee', 'Escheat Processing Fee | $50.00/Account')), 'one_time');
   assert.equal(settleUnit(f('one_time', 'Setup', 'Bill pay setup $5.00', 'charged once')), 'one_time');
+  assert.equal(settleUnit(f('one_time', 'Dormant Account', 'Dormant Account | $25.00')), 'one_time');
+  assert.equal(settleUnit(f('one_time', 'Inactive Account Fee', 'Inactive Account Fee $20.00')), 'one_time');
+  assert.equal(settleUnit(f('one_time', 'Service Fee', 'Service Fee after 24 months $10.00')), 'one_time');
+  assert.equal(settleUnit(f('one_time', 'Unclaimed Property', 'Unclaimed Property | $15.00')), 'one_time');
 });
 
 test('should_read_a_statement_copy_priced_per_statement_as_per_item', () => {

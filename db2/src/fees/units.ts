@@ -10,9 +10,9 @@
 
 import type { Unit } from './record.ts';
 
-/** Words that say a fee is charged once: a one-time charge, or one tied to opening, closing or
- * turning over an account. */
-const ONCE = /one[- ]?time|\bonce\b|\bopen|\bclos|set[- ]?up|initial|enrol|terminat|escheat|per account|\/\s*account/i;
+/** Words that say a fee is charged once: a one-time charge, or one tied to opening, closing,
+ * going dormant or inactive ("after 12 months"), or turning over an account. */
+const ONCE = /one[- ]?time|\bonce\b|\bopen|\bclos|set[- ]?up|initial|enrol|terminat|escheat|unclaimed|dorman|inactiv|after \d+ (days?|months?|years?)|per account|\/\s*account/i;
 /** A fee name for a copy or printout, priced per copy. */
 const COPY = /\bcop(y|ies)\b|print ?outs?\b|\bprintouts?\b|\bhistory\b|\breprint/i;
 /** Words that say the price is charged each statement cycle or month after all. */

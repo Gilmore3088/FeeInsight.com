@@ -52,7 +52,8 @@ with like.
 ### The unit
 `unit` is how often the price is charged. `per_item` is each time a service is used or an event
 happens (a check, transfer, copy, page, replacement card, drilled box, late payment); `one_time` only
-a fee the text says is charged once (a one-time charge, at opening or closing, per account);
+a fee the text says is charged once (a one-time charge, at opening or closing, per account, or on
+going dormant, inactive or unclaimed, "after 12 months");
 `per_statement` the statement cycle, so the price of a copy of a statement is `per_item`; `other`
 only when nothing fits. Knox's prompt says so, and plain code (`settleUnit` in `src/fees/units.ts`)
 settles the two readings that break it: a `one_time` fee whose words never say "once" becomes

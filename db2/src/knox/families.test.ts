@@ -127,6 +127,25 @@ test('should_show_the_priced_fee_table_first_when_a_long_document_passes_the_lim
   assert.match(ex.text, /Notary Service \| Free/);
 });
 
+test('should_cut_one_part_bigger_than_the_limit_to_fit_instead_of_leaving_it_out', () => {
+  const page = Array.from({ length: 1600 }, (_, i) => `Overdraft item ${i} paid at $35.00 under the courtesy program`).join('\n');
+  const ex = excerpt(storedTextSource(11, page, null));
+  assert.ok(ex.shownChars <= 60_000, String(ex.shownChars));
+  assert.ok(ex.shownChars > 59_000, String(ex.shownChars));
+  assert.match(ex.text, /^Overdraft item 0 paid/);
+});
+
+test('should_count_page_labels_so_the_excerpt_never_passes_the_limit', () => {
+  const pages = Array.from({ length: 60 }, (_, i) => `Stop Payment ${i} | $30.00\n${'Overdraft line $35.00\n'.repeat(20)}`);
+  const text = pages.join('');
+  const starts = pages.reduce<number[]>((a, p, i) => [...a, i ? a[i - 1] + pages[i - 1].length : 0], []);
+  for (const limit of [500, 2_000, 9_999]) {
+    const ex = excerpt(storedTextSource(12, text, starts), limit);
+    assert.ok(ex.shownChars <= limit, `${ex.shownChars} > ${limit}`);
+    assert.ok(ex.shownChars > limit * 0.8, `${ex.shownChars} of ${limit}`);
+  }
+});
+
 test('should_pick_box_sizes_escheat_and_club_withdrawal_lines', () => {
   const lines: [string, Family][] = [
     ['Annual Rent Size 3×5 | $25.00', 'safe_deposit_box'], ['05″x10″x22″ | $60.00 per year', 'safe_deposit_box'],

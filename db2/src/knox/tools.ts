@@ -28,7 +28,7 @@ export const FAMILY_WORDS: Record<Family, RegExp> = {
   deposited_item_return: /deposit(ed)? item|returned deposit|charge-?back|cashed item/i,
   research_copy: /research|copy|copies|photocop|image|print ?out|fax|verification|confirmation|reconcil|returned mail|address|account history|\bpages?\b/i,
   // A box size: "3 x 5", "3\" x 10\"", "3×5", "03″x05″".
-  safe_deposit_box: /safe deposit|\bbox\b|drill|\d+\s*["”'’″]?\s*[x×]\s*\d+/i,
+  safe_deposit_box: /safe deposit|\bbox\b|drill|\b\d{1,3}\s*["”'’″]?\s*[x×]\s*\d{1,3}/i,
   check_cashing: /check cashing|cash(ing)? (a )?check/i,
   legal_process: /levy|levies|garnish|subpoena|summons|legal|attachment|lien/i,
   notary: /notar/i,
@@ -89,15 +89,18 @@ export function excerpt(source: StandardSource, limit = EXCERPT_LIMIT): { text: 
     }
     flush();
   }
+  // What a part costs in the message: its text, its page label and the separators around it.
+  const cost = (b: Block) => b.text.length + label(b.page).length + 6;
   let shown = blocks;
-  const size = (bs: Block[]) => bs.reduce((n, b) => n + b.text.length + 5, 0);
-  if (size(blocks) > limit) {
+  if (blocks.reduce((n, b) => n + cost(b), 0) > limit) {
     const chosen: Block[] = [];
     let used = 0;
     for (const b of [...blocks].sort((x, y) => y.prices / y.text.length - x.prices / x.text.length || x.order - y.order)) {
-      if (!b.prices || used + b.text.length + 5 > limit) continue;
-      chosen.push(b);
-      used += b.text.length + 5;
+      const room = limit - used - (cost(b) - b.text.length);
+      if (room <= 0) break;
+      if (b.text.length <= room) { chosen.push(b); used += cost(b); continue; }
+      chosen.push({ ...b, text: b.text.slice(0, room) }); // a part too big for the room is cut to fit, never skipped
+      break;
     }
     shown = chosen.sort((x, y) => x.order - y.order);
   }
@@ -106,7 +109,7 @@ export function excerpt(source: StandardSource, limit = EXCERPT_LIMIT): { text: 
     const samePage = i > 0 && shown[i - 1].page === b.page;
     parts.push(samePage ? `...\n${b.text}` : `${label(b.page)}${b.text}`);
   });
-  const text = parts.join('\n').replace(/\n(?=\[page )/g, '\n\n');
+  const text = parts.join('\n').replace(/\n(?=\[page )/g, '\n\n').slice(0, limit);
   return { text, shownChars: text.length, totalChars };
 }
 
