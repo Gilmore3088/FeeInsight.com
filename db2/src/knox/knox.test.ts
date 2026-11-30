@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createModelClient, InMemoryLedger, type Transport, type TransportRequest } from '../model/wrapper.ts';
@@ -121,7 +121,29 @@ test('the file ledger carries spending from one run to the next', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'knox-')), 'ledger.jsonl');
   const a = new FileLedger(path);
   a.record({ time: T0, agent: 'knox', runId: 'r', model: 'm', inputTokens: 1, outputTokens: 1, costUsd: 0.5, outcome: 'ok', note: '' });
-  assert.equal(new FileLedger(path).total(), 0.5);
+  a.release();
+  const b = new FileLedger(path);
+  assert.equal(b.total(), 0.5);
+  b.release();
+});
+
+test('a second run cannot open a ledger another run holds', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'knox-')), 'ledger.jsonl');
+  const a = new FileLedger(path);
+  assert.throws(() => new FileLedger(path), /in use by process/);
+  a.release();
+  assert.throws(() => a.record({ time: T0, agent: 'knox', runId: 'r', model: 'm', inputTokens: 1, outputTokens: 1, costUsd: 0.1, outcome: 'ok', note: '' }), /released/);
+  new FileLedger(path).release();
+});
+
+test('a lock left by a run that died is taken over', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'knox-')), 'ledger.jsonl');
+  const deadPid = 2 ** 22 + 12345;
+  writeFileSync(`${path}.lock`, String(deadPid));
+  const a = new FileLedger(path);
+  assert.equal(readFileSync(`${path}.lock`, 'utf8'), String(process.pid));
+  a.release();
+  assert.equal(existsSync(`${path}.lock`), false);
 });
 
 const CELLS = 'Account Fees\nMonthly service charge | $0 | $0/$25\nOverdraft Transfer | $5 / $10\nNSF Fee | $10 to $30\nBusiness Checking NSF Fee | $35.00 per item';
