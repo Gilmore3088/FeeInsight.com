@@ -6,7 +6,7 @@
   "institutionId": 900000001,
   "textId": 900000001,
   "page": null,
-  "excerpt": "Account Fees\nMonthly service charge | $0 | $0/$25",
+  "excerpt": "Monthly service charge | $0 | $0/$25",
   "from": "fixture: db2/src/knox/knox.test.ts"
  },
  "expect": [

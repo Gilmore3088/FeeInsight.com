@@ -142,9 +142,10 @@ falling by more. Rejections are in `out/darwin-fees.json.report.json`; Deming co
 
 ## Deming's casebook (2026-11-30, branch db2/deming-casebook)
 Every confirmed mistake becomes a case in `casebook/` (one JSON file each) that must pass forever.
-A case holds the text (or its id and page), what the pipeline must or must not keep from it, the
-agent that caused it, the cause, and who confirmed it and when. `npm run casebook` checks the
-files; with `-- --fees <knox records.json> --report <report.json>` it checks a Knox run, and with
+A case holds its text (an excerpt, until DB2's stored texts are reachable), what the pipeline must
+or must not keep from that text, the agent that caused it, the cause, and who confirmed it and
+when. `casebook/INDEX.json` lists every id ever given, so no case is lost or renumbered. Cases are
+matched to a run by text id. `npm run casebook` checks the files (CI runs it); with `-- --fees <knox records.json> --report <report.json>` it checks a Knox run, and with
 `-- --verdicts <darwin verdicts.json>` a Darwin run; it exits 1 if any case fails. Plain code, no
 model (`docs/casebook.md`). A fee Darwin never checked fails its cases rather than passing.
 Seed cases, from the practice-key review above: C0001 (a "$0/$25" cell read as a range) and C0002

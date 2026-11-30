@@ -6,19 +6,20 @@ import { overlap, SAME_FEE, sameFee, samePrice, type FeeLine } from './score.ts'
 import type { Case, Expectation } from './casebook.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
 
-/** A kept fee as a run writes it: the scorer's shape, plus the family when the run says it. */
-export type OutputFee = FeeLine & { family?: string | null };
+/** A kept fee as a run writes it: the scorer's shape, the stored text it was read from, and its
+ * family when the run says it. Cases are matched by text, never by institution alone. */
+export type OutputFee = FeeLine & { textId: number; family?: string | null };
 
 /** A fee the run looked at and turned down, with its reasons. */
-export interface RejectedFee { institutionId: number; feeName: string; quote: string; problems: string[] }
+export interface RejectedFee { textId: number; feeName: string; quote: string; problems: string[] }
 
-/** One pipeline run, as the checker reads it. `read` is null when the run did not say which
- * institutions it read; then only institutions with a kept or rejected fee count as read. */
+/** One pipeline run, as the checker reads it, keyed by stored text id. `read` is null when the
+ * run did not say which texts it read; then only texts with a kept or rejected fee count as read. */
 export interface RunOutput {
   kept: OutputFee[];
   rejected: RejectedFee[];
   read: Set<number> | null;
-  unchecked?: Set<number>;   // institutions with a fee the checker never got to
+  unchecked?: Set<number>;   // texts with a fee the checker never got to
 }
 
 export interface CaseResult { id: string; pass: boolean; reasons: string[] }
@@ -49,9 +50,9 @@ function misfits(e: Expectation, f: OutputFee): string[] {
   return m;
 }
 
-function checkExpectation(e: Expectation, n: number, institutionId: number, run: RunOutput): string[] {
-  const want = asLine(e, institutionId);
-  const alike = run.kept.filter((f) => f.institutionId === institutionId && sameFee(want, f) >= SAME_FEE);
+function checkExpectation(e: Expectation, n: number, c: Case, run: RunOutput): string[] {
+  const want = asLine(e, c.text.institutionId);
+  const alike = run.kept.filter((f) => f.textId === c.text.textId && sameFee(want, f) >= SAME_FEE);
   const priced = e.priceKind == null ? alike : alike.filter((f) => samePrice(want, f));
   const at = `expectation ${n} (${e.outcome} "${e.feeName}"${e.priceKind ? ` ${price(want)}` : ''})`;
 
@@ -65,7 +66,8 @@ function checkExpectation(e: Expectation, n: number, institutionId: number, run:
   const offending = e.family ? priced.filter((f) => f.family === e.family) : priced;
   if (offending.length) return [`${at}: kept ${offending.map(show).join('; ')}`];
   if (e.outcome === 'rejected') {
-    const seen = run.rejected.some((r) => r.institutionId === institutionId && sameFee(want, { ...r, priceKind: 'varies' }) >= SAME_FEE);
+    const seen = run.rejected.some((r) => r.textId === c.text.textId
+      && sameFee(want, { ...r, institutionId: want.institutionId, priceKind: 'varies' }) >= SAME_FEE);
     if (!seen) return [`${at}: not kept, but not among the rejected fees either, so it was never looked at`];
   }
   return [];
@@ -73,15 +75,15 @@ function checkExpectation(e: Expectation, n: number, institutionId: number, run:
 
 /** One case against one run. A case whose text the run did not read fails: it was not tested. */
 export function checkCase(c: Case, run: RunOutput): CaseResult {
-  const inst = c.text.institutionId;
-  const read = run.read ? run.read.has(inst)
-    : run.kept.some((f) => f.institutionId === inst) || run.rejected.some((r) => r.institutionId === inst);
+  const text = c.text.textId;
+  const read = run.read ? run.read.has(text)
+    : run.kept.some((f) => f.textId === text) || run.rejected.some((r) => r.textId === text);
   if (!read) {
     const why = run.read ? 'the run did not read this text' : 'the run holds nothing for this text; give its report so an empty read can be told from no read';
     return { id: c.id, pass: false, reasons: [why] };
   }
-  if (run.unchecked?.has(inst)) return { id: c.id, pass: false, reasons: ['a fee from this text was never checked, so the case was not tested'] };
-  const reasons = c.expect.flatMap((e, n) => checkExpectation(e, n, inst, run));
+  if (run.unchecked?.has(text)) return { id: c.id, pass: false, reasons: ['a fee from this text was never checked, so the case was not tested'] };
+  const reasons = c.expect.flatMap((e, n) => checkExpectation(e, n, c, run));
   return { id: c.id, pass: reasons.length === 0, reasons };
 }
 
@@ -93,23 +95,28 @@ export function checkCasebook(cases: Case[], run: RunOutput): { results: CaseRes
 
 /** Knox's report file: every text read, and every fee the quote check rejected. */
 function loadKnoxReport(reportPath: string): { rejected: RejectedFee[]; read: Set<number> } {
-  const report = JSON.parse(readFileSync(reportPath, 'utf8')) as { documents?: { institutionId: number; note?: string; dropped?: Omit<RejectedFee, 'institutionId'>[] }[] };
+  const report = JSON.parse(readFileSync(reportPath, 'utf8')) as { documents?: { textId: number; note?: string; dropped?: Omit<RejectedFee, 'textId'>[] }[] };
   if (!Array.isArray(report.documents)) throw new Error(`${reportPath} has no list of documents`);
   const docs = report.documents.filter((d) => !(d.note ?? '').startsWith('not read'));
   return {
-    rejected: docs.flatMap((d) => (d.dropped ?? []).map((x) => ({ ...x, institutionId: d.institutionId }))),
-    read: new Set(docs.map((d) => d.institutionId)),
+    rejected: docs.flatMap((d) => (d.dropped ?? []).map((x) => ({ ...x, textId: d.textId }))),
+    read: new Set(docs.map((d) => d.textId)),
   };
 }
 
-type Item = OutputFee | { family?: string | null; record: FeeRecord };
+const asOutput = (record: FeeRecord, family: string | null | undefined): OutputFee =>
+  ({ ...toFeeLine(record), textId: record.sourceDocumentId, family: family ?? null });
 
-/** Knox's output: its records file (`<out>.records.json`, each fee with its family) or its fees
- * file (fee lines, no family), and, when given, its report file. */
-export function loadKnoxRun(feesPath: string, reportPath: string | null): RunOutput {
-  const items = JSON.parse(readFileSync(feesPath, 'utf8')) as Item[];
-  if (!Array.isArray(items)) throw new Error(`${feesPath} is not a list of fees`);
-  const kept = items.map((x) => ('record' in x ? { ...toFeeLine(x.record), family: x.family ?? null } : x));
+/** Knox's output: its records file (`<out>.records.json`: each fee with its family and the text
+ * it was read from) and, when given, its report file. The plain fees file names no text, so it
+ * cannot be checked against cases and is refused. */
+export function loadKnoxRun(recordsPath: string, reportPath: string | null): RunOutput {
+  const items = JSON.parse(readFileSync(recordsPath, 'utf8')) as { family?: string | null; record?: FeeRecord }[];
+  if (!Array.isArray(items)) throw new Error(`${recordsPath} is not a list of fees`);
+  if (items.some((x) => !x?.record || !Number.isInteger(x.record.sourceDocumentId))) {
+    throw new Error(`${recordsPath} is not Knox's records file (<out>.records.json): each fee must carry its record and text`);
+  }
+  const kept = items.map((x) => asOutput(x.record!, x.family));
   if (!reportPath) return { kept, rejected: [], read: null };
   return { kept, ...loadKnoxReport(reportPath) };
 }
@@ -120,8 +127,8 @@ export const NEVER_CHECKED = ['not_checked', 'no_stored_text'];
 interface DarwinVerdict { family: string; record: FeeRecord; verdict: 'kept' | 'rejected'; reason: string; note: string }
 
 /** Darwin's verdicts file (`<out>.verdicts.json`). A kept verdict is kept; a rejected one is
- * rejected. A fee Darwin never checked marks its institution unchecked, so its cases fail rather
- * than pass on nothing. Knox's report, when given, adds the texts Knox read and the fees its quote
+ * rejected. A fee Darwin never checked marks its text unchecked, so its cases fail rather than
+ * pass on nothing. Knox's report, when given, adds the texts Knox read and the fees its quote
  * check rejected, so a text where Knox kept nothing still counts as read. */
 export function loadDarwinRun(verdictsPath: string, knoxReportPath: string | null): RunOutput {
   const verdicts = JSON.parse(readFileSync(verdictsPath, 'utf8')) as DarwinVerdict[];
@@ -129,14 +136,14 @@ export function loadDarwinRun(verdictsPath: string, knoxReportPath: string | nul
   const checked = verdicts.filter((v) => !NEVER_CHECKED.includes(v.reason));
   const knox = knoxReportPath ? loadKnoxReport(knoxReportPath) : null;
   return {
-    kept: checked.filter((v) => v.verdict === 'kept').map((v) => ({ ...toFeeLine(v.record), family: v.family })),
+    kept: checked.filter((v) => v.verdict === 'kept').map((v) => asOutput(v.record, v.family)),
     rejected: [
       ...checked.filter((v) => v.verdict === 'rejected').map((v) => ({
-        institutionId: v.record.institutionId, feeName: v.record.feeName, quote: v.record.quote, problems: [`${v.reason}: ${v.note}`],
+        textId: v.record.sourceDocumentId, feeName: v.record.feeName, quote: v.record.quote, problems: [`${v.reason}: ${v.note}`],
       })),
       ...(knox?.rejected ?? []),
     ],
-    read: new Set([...checked.map((v) => v.record.institutionId), ...(knox?.read ?? [])]),
-    unchecked: new Set(verdicts.filter((v) => NEVER_CHECKED.includes(v.reason)).map((v) => v.record.institutionId)),
+    read: new Set([...checked.map((v) => v.record.sourceDocumentId), ...(knox?.read ?? [])]),
+    unchecked: new Set(verdicts.filter((v) => NEVER_CHECKED.includes(v.reason)).map((v) => v.record.sourceDocumentId)),
   };
 }

@@ -10,6 +10,9 @@
   "from": "fixture: db2/src/rosetta/fixtures/tabs.html"
  },
  "expect": [
+  { "outcome": "present", "feeName": "Monthly service fee", "quote": "Monthly service fee $10.00",
+    "priceKind": "flat", "amountUsd": 10, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": "monthly_maintenance" },
   { "outcome": "absent", "feeName": "Dormant account fee", "quote": "Dormant account fee $3.00 per month",
     "priceKind": null, "amountUsd": null, "amountMaxUsd": null, "ratePct": null,
     "product": null, "audience": null, "unit": null, "family": "monthly_maintenance" }

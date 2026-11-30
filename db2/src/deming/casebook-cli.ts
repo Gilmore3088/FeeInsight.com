@@ -2,7 +2,7 @@
 //   node src/deming/casebook-cli.ts
 //       Checks every case file is valid. Exits 1 on any problem.
 //   node src/deming/casebook-cli.ts --fees <knox.json.records.json> [--report <knox.json.report.json>]
-//       Also checks a Knox run (its records or fees file, and its report) against every case.
+//       Also checks a Knox run (its records file, and its report) against every case.
 //   node src/deming/casebook-cli.ts --verdicts <darwin.json.verdicts.json> [--report <knox report>]
 //       Also checks a Darwin run against every case.
 //       Both print pass or fail per case and the count, and exit 1 when any case fails.
@@ -34,6 +34,9 @@ if (positionals[0] === 'texts') {
   console.log(`Wrote ${Object.keys(texts).length} texts to ${values.out}`);
 } else if (positionals.length) {
   console.error(`unknown command "${positionals[0]}"`);
+  process.exit(2);
+} else if (values.report && !values.fees && !values.verdicts) {
+  console.error('--report goes with a run: give --fees <records.json> or --verdicts <verdicts.json> too');
   process.exit(2);
 } else if (values.fees && values.verdicts) {
   console.error('give one run: Knox\'s (--fees) or Darwin\'s (--verdicts), not both');

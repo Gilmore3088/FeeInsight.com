@@ -10,15 +10,21 @@ All plain code: no model, no spending, no switches.
 
 ## What a case is
 One JSON file per case in `db2/casebook/`, named after its id (`C0001-short-name.json`).
+`casebook/INDEX.json` lists every case id ever given, in rising order. A new case adds its id at
+the end. A case is never removed and a number is never reused: a listed id whose file is missing,
+or a file that is not listed, fails validation.
 
 | Field | What it holds |
 |---|---|
 | `id` | `C` and four digits, then a short name. The same as the file name. Never reused. |
 | `causedBy` | The agent whose step went wrong: `magellan`, `rosetta`, `knox` or `darwin`. |
 | `cause` | What went wrong, in plain words. |
-| `text` | The institution id, the stored text's id and page, the excerpt (the text itself) or null when only the id and page are recorded, and where the text comes from: `stored text`, or `fixture: <repo path>`. |
+| `text` | The institution id, the stored text's id and page, the excerpt (the text itself), and where the text comes from: `stored text`, or `fixture: <repo path>`. The excerpt is required for now: DB2's stored texts are not reachable from here yet (no access to the DB2 Supabase project). When they are, a case may give only the text id and page, and the checker will read the stored text itself. |
 | `expect` | One or more outcomes the pipeline must give for that text (below). |
 | `confirmed` | How it was confirmed (`person` or `practice-key review`), by whom, the date, and where the finding is written down. |
+
+Cases are matched to a run by the stored text, never by institution alone: a fee counts for a
+case only when it was read from the case's text (`textId`, the fee record's `sourceDocumentId`).
 
 Each outcome names the fee as the document does (`feeName`), the words that hold it (`quote`), and:
 - **present**: a kept fee like it at this price (`priceKind`, `amountUsd`, `amountMaxUsd`,
@@ -34,8 +40,12 @@ their words, and the same price means the same kind and the same numbers to the 
 ## What the validator refuses
 - A number on an outcome that is not printed in its quote. The casebook never invents a price.
 - A quote that is not in the excerpt word for word.
-- Fixture text that is not in the named fixture file, line for line. Fixture texts use institution
-  and text ids from 900,000,000 up, so they can never be taken for a real institution.
+- Fixture text that is not in the named fixture file. Each excerpt line must equal a whole line
+  of the fixture, trimmed, and be at least 8 characters long. A fixture's lines are split at line
+  breaks, at a written `\n` inside a code string, and at HTML tags. The fixture must be a file
+  inside the repo. Fixture texts use institution and text ids from 900,000,000 up, so they can
+  never be taken for a real institution.
+- A case with no excerpt.
 - A `present` outcome with no price kind; a flat fee with no amount; a range with one end.
 - An unknown agent, a missing cause, a bad id or date, and a model named as the person who
   confirmed.
@@ -49,21 +59,22 @@ npm run casebook -- --verdicts out/darwin-fees.json.verdicts.json --report out/k
 npm run casebook -- texts --out out/casebook-texts.json  # the casebook's texts, for a Knox run
 ```
 With a run, it prints PASS or FAIL per case with the reasons, then "N of M cases pass". It exits
-with 1 when any case fails or any case file has a problem, so CI can gate on it.
+with 1 when any case fails or any case file has a problem, so CI can gate on it; CI runs
+`npm run casebook` on every DB2 change (`.github/workflows/db2.yml`). `--report` on its own is
+refused (exit 2): it goes with `--fees` or `--verdicts`.
 
 To test the pipeline on the casebook: write its texts with `texts`, run Knox on that file
 (`node src/knox/cli.ts --texts out/casebook-texts.json ...`, which spends money through the wrapper),
-then check the fees and report it writes.
+then check the records and report it writes.
 
 The report file matters. It lists every text the run read and every fee the quote check turned
 down. Without it, a case whose text yielded no fee cannot be told apart from a text the run never
 read, so that case fails rather than passing on nothing. A case whose text the run did not read
 always fails: it was not tested.
 
-Give Knox's records file (`<out>.records.json`), not its plain fees file: the records carry each
-fee's family (`overdraft`, `nsf`, `monthly_maintenance`), so a case can catch a fee filed under the
-wrong one. The plain fees file is read too, but has no family; a case that names a family then
-fails and says the run does not give it.
+`--fees` takes Knox's records file (`<out>.records.json`). Each record names the text it was read
+from and its family (`overdraft`, `nsf`, `monthly_maintenance`), so a case can catch a fee filed
+under the wrong one. Knox's plain fees file names no text, so it is refused.
 
 ## Darwin
 `--verdicts` reads Darwin's `<out>.verdicts.json`. A `kept` verdict is a kept fee; a `rejected`
@@ -82,6 +93,9 @@ cases use the repo fixture that holds the same pattern, and say so in `confirmed
 |---|---|---|---|
 | C0001-slash-cell-is-two-prices | Knox | A "$0/$25" cell read as one range from $0 to $25 | fixture `src/knox/knox.test.ts` |
 | C0002-dormant-fee-is-not-monthly-maintenance | Knox | A dormant account fee filed as monthly maintenance | fixture `src/rosetta/fixtures/tabs.html` |
+
+C0002 also needs the real monthly service fee on the same text ($10.00, as the fixture prints it)
+kept as monthly maintenance, so a run that keeps nothing fails it instead of passing.
 
 ### Written down but not yet cases (no text in the repo)
 These become cases when a person adds the practice document's text id, page and excerpt. The

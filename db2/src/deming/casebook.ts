@@ -3,7 +3,7 @@
 // Rules are written out in docs/casebook.md. Change them there and here together.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { PriceKind } from './score.ts';
 import { figuresIn } from '../fees/quote-check.ts';
 import { PRICE_KINDS } from '../fees/record.ts';
@@ -14,6 +14,10 @@ export const CONFIRMED_HOW = ['person', 'practice-key review'] as const;
 /** Institution and text ids from here up belong to texts the casebook carries from a repo
  * fixture, so they can never be mistaken for a real institution or stored text. */
 export const FIXTURE_ID_FLOOR = 900_000_000;
+/** The shortest excerpt line a fixture can supply, so a case cannot rest on a scrap like "$5". */
+export const MIN_FIXTURE_LINE = 8;
+/** The file listing every case id ever given. */
+export const INDEX_FILE = 'INDEX.json';
 
 export type Outcome = (typeof OUTCOMES)[number];
 
@@ -36,7 +40,7 @@ export interface CaseText {
   institutionId: number;
   textId: number;                // the stored text's id
   page: number | null;           // PDF page from 1; null for a web page
-  excerpt: string | null;        // the text itself; null when only the id and page are recorded
+  excerpt: string;               // the text itself (required until DB2's stored texts are reachable)
   from: string;                  // 'stored text', or 'fixture: <repo path>' for repo fixture text
 }
 
@@ -100,7 +104,8 @@ export function validateCase(c: Case, fileName: string, root: string): string[] 
   if (!t || !isId(t.institutionId) || !isId(t.textId)) p.push('the text needs an institution id and a text id');
   else {
     if (t.page != null && !(Number.isInteger(t.page) && t.page >= 1)) p.push('the page must be a whole number from 1, or empty for a web page');
-    if (t.excerpt != null && blank(t.excerpt)) p.push('the excerpt is empty; leave it null and give the text id and page');
+    // Until DB2's stored texts are reachable from here, a case carries its text itself.
+    if (blank(t.excerpt)) p.push('the excerpt is missing: a case carries the text it is about');
     if (blank(t.from)) p.push('where the text comes from is missing');
     else if (t.from.startsWith('fixture:')) p.push(...validateFixture(t, root));
     else if (t.from !== 'stored text') p.push('the text must come from "stored text" or "fixture: <path>"');
@@ -121,17 +126,44 @@ export function validateCase(c: Case, fileName: string, root: string): string[] 
   return p;
 }
 
-/** A fixture text must be the repo's own words: every line of the excerpt is in the fixture file. */
+/** The whole lines of a fixture file: split at line breaks, at a written "\n" inside a code
+ * string, and at HTML tags, each trimmed. */
+export function fixtureLines(file: string): Set<string> {
+  return new Set(file.split(/\r?\n|\\n|<[^>]*>/).map((l) => l.trim()).filter(Boolean));
+}
+
+/** A fixture text must be the repo's own words: every line of the excerpt is a whole line of the
+ * fixture file, at least MIN_FIXTURE_LINE characters long, and the file is inside the repo. */
 function validateFixture(t: CaseText, root: string): string[] {
   const p: string[] = [];
   if (t.institutionId < FIXTURE_ID_FLOOR || t.textId < FIXTURE_ID_FLOOR) p.push(`a fixture text uses ids from ${FIXTURE_ID_FLOOR} up`);
-  if (t.excerpt == null) return [...p, 'a fixture text needs its excerpt'];
-  const path = join(root, t.from.slice('fixture:'.length).trim());
-  if (!existsSync(path)) return [...p, `the fixture ${path} does not exist`];
-  const file = readFileSync(path, 'utf8');
-  for (const line of t.excerpt.split('\n')) {
-    if (line.trim() && !file.includes(line.trim())) p.push(`the excerpt line "${line}" is not in the fixture`);
+  if (blank(t.excerpt)) return p;
+  const repo = resolve(root);
+  const path = resolve(repo, t.from.slice('fixture:'.length).trim());
+  const rel = relative(repo, path);
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return [...p, `the fixture ${t.from} is outside the repo`];
+  if (!existsSync(path)) return [...p, `the fixture ${rel} does not exist`];
+  const lines = fixtureLines(readFileSync(path, 'utf8'));
+  for (const line of t.excerpt!.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    if (line.length < MIN_FIXTURE_LINE) p.push(`the excerpt line "${line}" is shorter than ${MIN_FIXTURE_LINE} characters`);
+    else if (!lines.has(line)) p.push(`the excerpt line "${line}" is not a whole line of the fixture`);
   }
+  return p;
+}
+
+/** The list of every case id ever given (casebook/INDEX.json). A case is never removed and an id
+ * is never reused: every listed id must have its file, and every file must be listed. */
+export function validateIndex(index: unknown, cases: Case[]): string[] {
+  const ids = (index as { ids?: unknown })?.ids;
+  if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) return [`${INDEX_FILE} must hold {"ids": [...]}`];
+  const p: string[] = [];
+  const have = new Set(cases.map((c) => c.id));
+  const listed = new Set(ids);
+  if (listed.size !== ids.length) p.push(`${INDEX_FILE} lists an id twice`);
+  const numbers = ids.map((id) => Number(/^C(\d{4})-/.exec(id)?.[1] ?? NaN));
+  if (numbers.some((n, i) => !(n > (numbers[i - 1] ?? 0)))) p.push(`${INDEX_FILE}: case numbers must rise, so no number is used twice`);
+  for (const id of ids) if (!have.has(id)) p.push(`case ${id} is listed in ${INDEX_FILE} but its file is missing; a case is never removed`);
+  for (const id of have) if (!listed.has(id)) p.push(`case ${id} is not listed in ${INDEX_FILE}`);
   return p;
 }
 
@@ -140,7 +172,7 @@ export function loadCasebook(dir: string, root: string): Casebook {
   const out: Casebook = { cases: [], problems: [] };
   if (!existsSync(dir)) return { cases: [], problems: [`the casebook folder ${dir} does not exist`] };
   const ids = new Set<string>();
-  for (const name of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+  for (const name of readdirSync(dir).filter((n) => n.endsWith('.json') && n !== INDEX_FILE).sort()) {
     let c: Case;
     try { c = JSON.parse(readFileSync(join(dir, name), 'utf8')) as Case; }
     catch (err) { out.problems.push(`${name}: not valid JSON (${(err as Error).message})`); continue; }
@@ -150,15 +182,21 @@ export function loadCasebook(dir: string, root: string): Casebook {
     out.problems.push(...problems.map((q) => `${name}: ${q}`));
     out.cases.push(c);
   }
+  const indexPath = join(dir, INDEX_FILE);
+  if (!existsSync(indexPath)) out.problems.push(`${INDEX_FILE} is missing: it lists every case id ever given`);
+  else {
+    try { out.problems.push(...validateIndex(JSON.parse(readFileSync(indexPath, 'utf8')), out.cases)); }
+    catch (err) { out.problems.push(`${INDEX_FILE}: not valid JSON (${(err as Error).message})`); }
+  }
   return out;
 }
 
 /** The casebook's own texts in the shape Knox's CLI reads (text id to institution, text, pages),
- * so a run of the pipeline on them can be checked. Cases with only a text id are left out. */
+ * so a run of the pipeline on them can be checked. */
 export function casebookTexts(cases: Case[]): Record<string, { institutionId: number; text: string; pageStarts: null }> {
   const out: Record<string, { institutionId: number; text: string; pageStarts: null }> = {};
   for (const c of cases) {
-    if (c.text.excerpt != null) out[c.text.textId] = { institutionId: c.text.institutionId, text: c.text.excerpt, pageStarts: null };
+    if (c.text.excerpt) out[c.text.textId] = { institutionId: c.text.institutionId, text: c.text.excerpt, pageStarts: null };
   }
   return out;
 }

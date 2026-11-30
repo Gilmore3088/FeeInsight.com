@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { casebookTexts, loadCasebook, validateCase, type Case, type Expectation } from './casebook.ts';
+import { casebookTexts, fixtureLines, loadCasebook, validateCase, validateIndex, type Case, type Expectation } from './casebook.ts';
 import { checkCase, checkCasebook, loadDarwinRun, loadKnoxRun, type OutputFee, type RunOutput } from './casebook-check.ts';
 import { createModelClient, InMemoryLedger, type Transport } from '../model/wrapper.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
@@ -12,6 +12,7 @@ import { toFeeLine } from '../fees/record.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const BOOK = join(import.meta.dirname, '..', '..', 'casebook');
+const FILE = 'C0009-test.json';
 
 const QUOTE = 'Monthly service charge | $0 | $0/$25';
 const expectation = (over: Partial<Expectation> = {}): Expectation => ({
@@ -25,11 +26,13 @@ const aCase = (over: Partial<Case> = {}): Case => ({
   confirmed: { how: 'person', by: 'James', on: '2026-11-30', record: 'a review note' },
   ...over,
 });
+const onText = (textId: number) => aCase({ text: { ...aCase().text, textId } });
 const fee = (over: Partial<OutputFee> = {}): OutputFee => ({
-  institutionId: 42, feeName: 'Monthly service charge', quote: QUOTE, priceKind: 'flat', amountUsd: 25,
+  institutionId: 42, textId: 7, feeName: 'Monthly service charge', quote: QUOTE, priceKind: 'flat', amountUsd: 25,
   amountMaxUsd: null, ratePct: null, unit: 'per_month', product: null, audience: 'consumer', ...over,
 });
-const run = (kept: OutputFee[], over: Partial<RunOutput> = {}): RunOutput => ({ kept, rejected: [], read: new Set([42]), ...over });
+const run = (kept: OutputFee[], over: Partial<RunOutput> = {}): RunOutput => ({ kept, rejected: [], read: new Set([7]), ...over });
+const fixtureText = (over: object = {}) => ({ institutionId: 900000009, textId: 900000009, page: null, excerpt: QUOTE, from: 'fixture: db2/src/knox/knox.test.ts', ...over });
 
 test('should_find_the_seed_casebook_valid', () => {
   const book = loadCasebook(BOOK, ROOT);
@@ -38,45 +41,94 @@ test('should_find_the_seed_casebook_valid', () => {
 });
 
 test('should_accept_a_well_formed_case', () => {
-  assert.deepEqual(validateCase(aCase(), 'C0009-test.json', ROOT), []);
+  assert.deepEqual(validateCase(aCase(), FILE, ROOT), []);
+  assert.deepEqual(validateCase(aCase({ text: fixtureText() }), FILE, ROOT), []);
 });
 
 test('should_reject_a_price_that_is_not_printed_in_the_quote', () => {
-  const p = validateCase(aCase({ expect: [expectation({ amountUsd: 35 })] }), 'C0009-test.json', ROOT);
+  const p = validateCase(aCase({ expect: [expectation({ amountUsd: 35 })] }), FILE, ROOT);
   assert.ok(p.some((x) => /\$35 is not printed in the quote/.test(x)), p.join('; '));
 });
 
 test('should_reject_a_quote_that_is_not_in_the_excerpt', () => {
-  const p = validateCase(aCase({ expect: [expectation({ quote: 'NSF fee $25.00' })] }), 'C0009-test.json', ROOT);
+  const p = validateCase(aCase({ expect: [expectation({ quote: 'NSF fee $25.00' })] }), FILE, ROOT);
   assert.ok(p.some((x) => /not in the excerpt/.test(x)));
+});
+
+test('should_reject_a_case_with_no_excerpt', () => {
+  const p = validateCase(aCase({ text: { ...aCase().text, excerpt: null as unknown as string } }), FILE, ROOT);
+  assert.ok(p.some((x) => /excerpt is missing/.test(x)));
 });
 
 test('should_reject_a_bad_id_an_unknown_agent_and_a_model_as_the_person_who_confirmed', () => {
   const p = validateCase(aCase({
     id: 'case-1', causedBy: 'hamilton' as Case['causedBy'],
     confirmed: { how: 'person', by: 'Claude session', on: '2026-11-30', record: 'x' },
-  }), 'C0009-test.json', ROOT);
+  }), FILE, ROOT);
   assert.ok(p.some((x) => /look like C0001/.test(x)));
   assert.ok(p.some((x) => /does not match the file name/.test(x)));
   assert.ok(p.some((x) => /must be one of magellan/.test(x)));
   assert.ok(p.some((x) => /a model cannot/.test(x)));
 });
 
-test('should_reject_fixture_text_that_is_not_in_the_fixture_file', () => {
-  const text = { institutionId: 900000009, textId: 900000009, page: null, excerpt: `Account Fees\n${QUOTE}\nWire fee $99.00`, from: 'fixture: db2/src/knox/knox.test.ts' };
-  const p = validateCase(aCase({ text }), 'C0009-test.json', ROOT);
-  assert.deepEqual(p, ['the excerpt line "Wire fee $99.00" is not in the fixture']);
-  const low = validateCase(aCase({ text: { ...text, institutionId: 42, excerpt: QUOTE } }), 'C0009-test.json', ROOT);
+test('should_take_fixture_lines_split_at_breaks_written_newlines_and_html_tags', () => {
+  const lines = fixtureLines("const T = 'Head\\nNSF Fee $32.00 per item\\nTail';\n<p>Dormant fee $3.00</p>");
+  assert.ok(lines.has('NSF Fee $32.00 per item'));
+  assert.ok(lines.has('Dormant fee $3.00'));
+  assert.ok(!lines.has('NSF Fee'));
+});
+
+test('should_reject_fixture_text_that_is_not_a_whole_fixture_line', () => {
+  const missing = validateCase(aCase({ text: fixtureText({ excerpt: `${QUOTE}\nWire fee $99.00` }) }), FILE, ROOT);
+  assert.deepEqual(missing, ['the excerpt line "Wire fee $99.00" is not a whole line of the fixture']);
+  const part = validateCase(aCase({ text: fixtureText({ excerpt: 'Monthly service charge | $0' }), expect: [expectation({ quote: 'Monthly service charge | $0', priceKind: 'free', amountUsd: null })] }), FILE, ROOT);
+  assert.ok(part.some((x) => /not a whole line/.test(x)));
+  const short = validateCase(aCase({ text: fixtureText({ excerpt: `$5\n${QUOTE}` }) }), FILE, ROOT);
+  assert.ok(short.some((x) => /shorter than 8 characters/.test(x)));
+  const low = validateCase(aCase({ text: fixtureText({ institutionId: 42 }) }), FILE, ROOT);
   assert.ok(low.some((x) => /fixture text uses ids from/.test(x)));
 });
 
+test('should_refuse_a_fixture_path_outside_the_repo', () => {
+  for (const from of ['fixture: ../etc/passwd', 'fixture: /etc/passwd', 'fixture: db2/../../outside.txt']) {
+    const p = validateCase(aCase({ text: fixtureText({ from }) }), FILE, ROOT);
+    assert.ok(p.some((x) => /outside the repo/.test(x)), `${from}: ${p.join('; ')}`);
+  }
+});
+
 test('should_require_a_price_kind_for_a_fee_that_must_be_present', () => {
-  const p = validateCase(aCase({ expect: [expectation({ priceKind: null, amountUsd: null })] }), 'C0009-test.json', ROOT);
+  const p = validateCase(aCase({ expect: [expectation({ priceKind: null, amountUsd: null })] }), FILE, ROOT);
   assert.ok(p.some((x) => /needs its price kind/.test(x)));
+});
+
+test('should_keep_every_listed_case_and_never_reuse_a_number', () => {
+  const cases = [aCase({ id: 'C0001-a' }), aCase({ id: 'C0002-b' })];
+  assert.deepEqual(validateIndex({ ids: ['C0001-a', 'C0002-b'] }, cases), []);
+  assert.match(validateIndex({ ids: ['C0001-a', 'C0002-b', 'C0003-gone'] }, cases).join(), /C0003-gone is listed .* its file is missing/);
+  assert.match(validateIndex({ ids: ['C0001-a'] }, cases).join(), /C0002-b is not listed/);
+  assert.match(validateIndex({ ids: ['C0002-b', 'C0002-c'] }, []).join(), /numbers must rise/);
+  assert.match(validateIndex([], cases).join(), /must hold/);
+});
+
+test('should_fail_the_casebook_when_a_listed_case_file_is_missing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'casebook-'));
+  mkdirSync(join(dir, 'book'));
+  writeFileSync(join(dir, 'book', 'INDEX.json'), JSON.stringify({ ids: ['C0001-gone'] }));
+  assert.match(loadCasebook(join(dir, 'book'), ROOT).problems.join(), /C0001-gone is listed/);
+  writeFileSync(join(dir, 'book', 'INDEX.json'), '{');
+  assert.match(loadCasebook(join(dir, 'book'), ROOT).problems.join(), /INDEX.json: not valid JSON/);
 });
 
 test('should_pass_present_when_the_fee_is_kept_at_that_price', () => {
   assert.deepEqual(checkCase(aCase(), run([fee()])), { id: 'C0009-test', pass: true, reasons: [] });
+});
+
+test('should_match_by_text_not_by_institution', () => {
+  const otherText = run([fee({ textId: 8 })], { read: new Set([7, 8]) });
+  assert.match(checkCase(aCase(), otherText).reasons[0], /no kept fee like it/);
+  const absent = aCase({ expect: [expectation({ outcome: 'absent' })] });
+  assert.equal(checkCase(absent, otherText).pass, true);
+  assert.match(checkCase(aCase(), run([fee()], { read: new Set([8]) })).reasons[0], /did not read this text/);
 });
 
 test('should_fail_present_and_say_what_was_kept_instead', () => {
@@ -116,28 +168,16 @@ test('should_fail_a_case_whose_text_the_run_did_not_read', () => {
 
 test('should_pass_rejected_only_when_the_fee_was_looked_at_and_turned_down', () => {
   const c = aCase({ expect: [expectation({ outcome: 'rejected', priceKind: null, amountUsd: null })] });
-  const turnedDown = { institutionId: 42, feeName: 'Monthly service charge', quote: QUOTE, problems: ['x'] };
+  const turnedDown = { textId: 7, feeName: 'Monthly service charge', quote: QUOTE, problems: ['x'] };
   assert.equal(checkCase(c, run([], { rejected: [turnedDown] })).pass, true);
+  assert.match(checkCase(c, run([], { rejected: [{ ...turnedDown, textId: 8 }] })).reasons[0], /never looked at/);
   assert.match(checkCase(c, run([])).reasons[0], /never looked at/);
   assert.equal(checkCase(c, run([fee()], { rejected: [turnedDown] })).pass, false);
 });
 
 test('should_count_passes_and_failures', () => {
-  const { passed, failed } = checkCasebook([aCase(), aCase({ id: 'C0010-other', text: { ...aCase().text, institutionId: 43 } })], run([fee()]));
+  const { passed, failed } = checkCasebook([aCase(), aCase({ id: 'C0010-other', text: { ...aCase().text, textId: 9 } })], run([fee()]));
   assert.deepEqual([passed, failed], [1, 1]);
-});
-
-test('should_read_a_knox_run_with_its_report', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'casebook-'));
-  writeFileSync(join(dir, 'fees.json'), JSON.stringify([fee()]));
-  writeFileSync(join(dir, 'report.json'), JSON.stringify({ documents: [
-    { textId: 7, institutionId: 42, note: 'submitted', dropped: [{ feeName: 'NSF', quote: 'NSF $5', problems: ['p'] }] },
-    { textId: 8, institutionId: 43, note: 'not read: the run budget of $1 is spent' },
-  ] }));
-  const r = loadKnoxRun(join(dir, 'fees.json'), join(dir, 'report.json'));
-  assert.deepEqual([...r.read!], [42]);
-  assert.deepEqual(r.rejected, [{ feeName: 'NSF', quote: 'NSF $5', problems: ['p'], institutionId: 42 }]);
-  assert.equal(loadKnoxRun(join(dir, 'fees.json'), null).read, null);
 });
 
 const record = (over: object = {}) => ({
@@ -147,12 +187,24 @@ const record = (over: object = {}) => ({
   withdrawalReason: null, quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-2', ...over,
 });
 
-test('should_read_knox_records_with_their_family', () => {
+test('should_read_knox_records_with_their_text_and_family_and_its_report', () => {
   const dir = mkdtempSync(join(tmpdir(), 'casebook-'));
   writeFileSync(join(dir, 'records.json'), JSON.stringify([{ family: 'monthly_maintenance', record: record() }]));
-  const r = loadKnoxRun(join(dir, 'records.json'), null);
-  assert.equal(r.kept[0].family, 'monthly_maintenance');
-  assert.equal(r.kept[0].amountUsd, 25);
+  writeFileSync(join(dir, 'report.json'), JSON.stringify({ documents: [
+    { textId: 7, institutionId: 42, note: 'submitted', dropped: [{ feeName: 'NSF', quote: 'NSF $5', problems: ['p'] }] },
+    { textId: 8, institutionId: 42, note: 'not read: the run budget of $1 is spent' },
+  ] }));
+  const r = loadKnoxRun(join(dir, 'records.json'), join(dir, 'report.json'));
+  assert.deepEqual(r.kept.map((f) => [f.textId, f.family, f.amountUsd]), [[7, 'monthly_maintenance', 25]]);
+  assert.deepEqual([...r.read!], [7]);
+  assert.deepEqual(r.rejected, [{ feeName: 'NSF', quote: 'NSF $5', problems: ['p'], textId: 7 }]);
+  assert.equal(loadKnoxRun(join(dir, 'records.json'), null).read, null);
+});
+
+test('should_refuse_knox_plain_fees_file_since_it_names_no_text', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'casebook-'));
+  writeFileSync(join(dir, 'fees.json'), JSON.stringify([toFeeLine(record() as never)]));
+  assert.throws(() => loadKnoxRun(join(dir, 'fees.json'), null), /records file/);
 });
 
 test('should_read_darwin_verdicts_as_kept_rejected_or_never_checked', () => {
@@ -160,20 +212,20 @@ test('should_read_darwin_verdicts_as_kept_rejected_or_never_checked', () => {
   const v = (verdict: string, reason: string, over: object = {}) => ({ family: 'monthly_maintenance', record: record(over), verdict, reason, note: 'n', correction: null });
   writeFileSync(join(dir, 'v.json'), JSON.stringify([
     v('kept', 'confirmed'),
-    v('rejected', 'wrong_price', { institutionId: 43, feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', amountUsd: 3 }),
-    v('rejected', 'not_checked', { institutionId: 44 }),
-    v('rejected', 'no_stored_text', { institutionId: 44 }),
+    v('rejected', 'wrong_price', { sourceDocumentId: 8, feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', amountUsd: 3 }),
+    v('rejected', 'not_checked', { sourceDocumentId: 9 }),
+    v('rejected', 'no_stored_text', { sourceDocumentId: 9 }),
   ]));
   const r = loadDarwinRun(join(dir, 'v.json'), null);
-  assert.deepEqual(r.kept.map((f) => [f.institutionId, f.family]), [[42, 'monthly_maintenance']]);
-  assert.deepEqual(r.rejected.map((x) => [x.institutionId, x.problems[0]]), [[43, 'wrong_price: n']]);
-  assert.deepEqual([...r.read!], [42, 43]);
-  assert.deepEqual([...r.unchecked!], [44]);
+  assert.deepEqual(r.kept.map((f) => [f.textId, f.family]), [[7, 'monthly_maintenance']]);
+  assert.deepEqual(r.rejected.map((x) => [x.textId, x.problems[0]]), [[8, 'wrong_price: n']]);
+  assert.deepEqual([...r.read!], [7, 8]);
+  assert.deepEqual([...r.unchecked!], [9]);
 
-  const rejectedCase = aCase({ text: { ...aCase().text, institutionId: 43 }, expect: [expectation({ outcome: 'rejected', feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', priceKind: null, amountUsd: null })] });
+  const rejectedCase = aCase({ text: { ...aCase().text, textId: 8 }, expect: [expectation({ outcome: 'rejected', feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', priceKind: null, amountUsd: null })] });
   assert.equal(checkCase(rejectedCase, r).pass, true);
   assert.equal(checkCase(aCase(), r).pass, true);
-  const never = checkCase(aCase({ text: { ...aCase().text, institutionId: 44 } }), { ...r, read: new Set([44]) });
+  const never = checkCase(onText(9), { ...r, read: new Set([9]) });
   assert.match(never.reasons[0], /never checked/);
 });
 
@@ -184,7 +236,8 @@ async function knoxOn(c: Case, submitted: object[]) {
   const client = createModelClient({ transport, prices: { m: { inputPerMillion: 1, outputPerMillion: 1 } }, capUsd: 1, pauseAtUsd: 1, ledger: new InMemoryLedger(), now: () => new Date(0) });
   const t = casebookTexts([c])[c.text.textId];
   const r = await readDocument({ client, model: 'm', runId: 'r', institutionId: t.institutionId, sourceDocumentId: c.text.textId, source: storedTextSource(c.text.textId, t.text, null), now: () => new Date(0) });
-  return run(institutionRecords([r]).map(({ record, family }) => ({ ...toFeeLine(record), family })), { read: new Set([t.institutionId]) });
+  const kept = institutionRecords([r]).map(({ record: x, family }) => ({ ...toFeeLine(x), textId: x.sourceDocumentId, family }));
+  return run(kept, { read: new Set([c.text.textId]) });
 }
 
 test('should_pass_the_slash_cell_case_on_knox_output_once_the_slash_is_split', async () => {
@@ -195,10 +248,11 @@ test('should_pass_the_slash_cell_case_on_knox_output_once_the_slash_is_split', a
   assert.equal(checkCase(c, await knoxOn(c, [flatOnly])).pass, false);
 });
 
-test('should_fail_the_dormant_case_when_knox_files_it_as_monthly_maintenance', async () => {
+test('should_fail_the_dormant_case_when_knox_files_it_as_monthly_maintenance_or_reads_nothing', async () => {
   const c = loadCasebook(BOOK, ROOT).cases.find((x) => x.id === 'C0002-dormant-fee-is-not-monthly-maintenance')!;
-  const dormant = { family: 'monthly_maintenance', feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', page: null, priceKind: 'flat', amountUsd: 3, unit: 'per_month', audience: 'consumer' };
-  assert.equal(checkCase(c, await knoxOn(c, [dormant])).pass, false);
-  const monthly = { ...dormant, feeName: 'Monthly service fee', quote: 'Monthly service fee $10.00', amountUsd: 10 };
+  const monthly = { family: 'monthly_maintenance', feeName: 'Monthly service fee', quote: 'Monthly service fee $10.00', page: null, priceKind: 'flat', amountUsd: 10, unit: 'per_month', audience: 'consumer' };
+  const dormant = { ...monthly, feeName: 'Dormant account fee', quote: 'Dormant account fee $3.00 per month', amountUsd: 3 };
+  assert.equal(checkCase(c, await knoxOn(c, [monthly, dormant])).pass, false);
   assert.equal(checkCase(c, await knoxOn(c, [monthly])).pass, true);
+  assert.equal(checkCase(c, await knoxOn(c, [])).pass, false);
 });
