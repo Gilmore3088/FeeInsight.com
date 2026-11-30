@@ -86,6 +86,21 @@ about 10 are a second Knox row whose key line was taken by a twin row; about 6 a
 has wrong against the text or misses; about 9 are fees outside the families or not in the key.
 Spend: $7.18 for these three runs, $14.00 in all.
 
+## Magellan: the source finder (2026-11-30, branch db2/magellan)
+Built in `src/magellan/` (821 non-test lines; rules in `docs/magellan.md`). A model with one job
+(`prompt.ts`): choose which public links are an institution's fee sources and label each one. Its
+tools are plain code: fetch under robots.txt with an honest User-Agent, 2 s or the Crawl-delay
+between requests to one host, read links and site maps, store each file once by SHA-256 with its
+fetch date, address, type and labels. Budget per institution: 6 model calls and 25 fetches, every
+call through the wrapper ($400 cap, run budget as the pause point). A refusal (401, 403, 429, a bot
+check) marks the institution `blocked_for_automation` at once; it is never retried and sits on the
+review list. Sources over 90 days old are re-fetched. Output rows fit `source_documents` and
+`institutions` as they are, so no migration. Tested only with a fake web and a fake model: no real
+site fetched, no money spent, so the find rate is unknown.
+
+Run: `node src/magellan/cli.ts --institutions <list.json> --out out/magellan --ledger out/ledger.jsonl
+--contact <email or web address> --model <id> --input-price <n> --output-price <n> --budget-usd <n>`.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed.
 - Access to the DB2 Supabase project: the connector here sees only DB1's project.

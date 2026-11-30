@@ -1,0 +1,236 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFetcher, userAgent } from './fetcher.ts';
+import { findSources, MAX_TURNS, parseReply, refreshSources, type MagellanContext } from './find.ts';
+import { runMagellan } from './run.ts';
+import { loadState, reviewList, sha256, visitFor, type MagellanState } from './store.ts';
+import { fakeModel, fakeWeb, PDF_WITH_TEXT, type Page } from './fakes.test.ts';
+
+const SITE = 'https://bank.test';
+const INST = { id: 11, name: 'Test Savings Bank', homeUrl: `${SITE}/` };
+const T0 = new Date('2026-11-30T12:00:00Z');
+const HOME = `<html><title>Home</title><body>
+  <a href="/personal/checking">Checking</a>
+  <a href="/disclosures">Disclosures</a>
+  <a href="/docs/fee-schedule.pdf">Schedule of Fees</a>
+  <a href="/login">Log in</a></body></html>`;
+const SCHEDULE = PDF_WITH_TEXT('Overdraft fee $30');
+
+function setup(pages: Record<string, Page>, replies: (string | object)[], state?: MagellanState, now = T0) {
+  const web = fakeWeb(pages);
+  const model = fakeModel(replies);
+  const outDir = mkdtempSync(join(tmpdir(), 'magellan-'));
+  const ctx: MagellanContext = {
+    fetcher: createFetcher({ http: web.http, userAgent: userAgent('ops@example.test'), now: web.now, sleep: web.sleep }),
+    client: model.client, model: 'm', runId: 'run-1', outDir, state: state ?? { institutions: {}, documents: [] }, now: () => now,
+  };
+  return { web, model, ctx, outDir };
+}
+
+const store = (...docs: object[]) => ({ action: 'store', docs });
+
+test('a reply is read as one JSON object', () => {
+  assert.deepEqual(parseReply('ok {"action":"open","n":[1,"x",2]}'), { action: 'open', n: [1, 2] });
+  assert.deepEqual(parseReply('{"action":"done"}'), { action: 'done', note: '' });
+  assert.equal(parseReply('nothing'), null);
+});
+
+test('tier 1: a home page link to the fee schedule is stored with date, hash, address, type and labels', async () => {
+  // Home page links are numbered in page order: [1] Checking, [2] Disclosures, [3] Schedule of Fees.
+  const { ctx, model, outDir, web } = setup({ [`${SITE}/`]: HOME, [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE }, [
+    store({ n: 3, contentKind: 'consumer_fee_schedule', role: 'primary', printedDate: 'Effective 1/1/2026' }),
+    { action: 'done', note: 'found' },
+  ]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'found');
+  assert.equal(r.turns, 2);
+  const inst = ctx.state.institutions['11'];
+  assert.equal(inst.findTier, 1);
+  assert.equal(inst.sourceStatus, 'found');
+  const [doc] = ctx.state.documents;
+  assert.equal(doc.url, `${SITE}/docs/fee-schedule.pdf`);
+  assert.equal(doc.fetchedAt, T0.toISOString());
+  assert.equal(doc.contentSha256, sha256(SCHEDULE));
+  assert.equal(doc.mimeType, 'application/pdf');
+  assert.equal(doc.format, 'text_pdf');
+  assert.equal(doc.contentKind, 'consumer_fee_schedule');
+  assert.equal(doc.role, 'primary');
+  assert.equal(doc.linkStatus, 'linked');
+  assert.equal(doc.printedDate, 'Effective 1/1/2026');
+  assert.equal(doc.clickPath, 'home page > Schedule of Fees');
+  assert.deepEqual(readFileSync(join(outDir, doc.storagePath)), SCHEDULE);
+  assert.ok(!web.paths().includes(`${SITE}/login`), 'a sign-in page is never fetched');
+  const first = model.requests[0].messages[0].content;
+  assert.doesNotMatch(first, /bank\.test\/login/, 'sign-in links are not shown to the model');
+});
+
+test('tier 2: Magellan opens a disclosures page and stores the schedule linked there; FAQ is a partial source', async () => {
+  const home = `<a href="/disclosures">Disclosures</a><a href="/help/faq">FAQ</a>`;
+  const disclosures = `<p>Our disclosures</p><a href="/files/tis.pdf">Truth in Savings Disclosure</a><a href="/files/fees-2026.pdf">Fee Schedule 2026</a>`;
+  const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/disclosures`]: disclosures, [`${SITE}/files/fees-2026.pdf`]: SCHEDULE,
+    [`${SITE}/help/faq`]: '<p>Is there a fee? Yes, $5.</p>' }, [
+    { action: 'open', n: [1] },
+    store({ n: 4, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'faq_page', role: 'supporting' }),
+    { action: 'done', note: 'stored' },
+  ]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'found');
+  assert.equal(ctx.state.institutions['11'].findTier, 2);
+  const byKind = Object.fromEntries(ctx.state.documents.map((d) => [d.contentKind, d]));
+  assert.equal(byKind.consumer_fee_schedule.clickPath, 'home page > Disclosures > Fee Schedule 2026');
+  assert.equal(byKind.faq_page.role, 'supporting');
+});
+
+test('only partial sources: the institution is assembled, tier 4', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: '<a href="/checking">Checking accounts</a>', [`${SITE}/checking`]: '<p>Monthly fee $10</p>' }, [
+    store({ n: 1, contentKind: 'product_page', role: 'primary' }), { action: 'done', note: 'only a product page' },
+  ]);
+  await findSources(ctx, INST);
+  const inst = ctx.state.institutions['11'];
+  assert.equal(inst.sourceStatus, 'assembled');
+  assert.equal(inst.findTier, 4);
+  assert.equal(ctx.state.documents[0].role, 'supporting', 'a product page cannot be primary');
+  assert.match(ctx.state.documents[0].notes!, /cannot be the primary/);
+});
+
+test('nothing published: tier 5, on the review list with what was checked', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: '<a href="/about">About</a>' }, [{ action: 'done', note: 'no fee pages' }]);
+  await findSources(ctx, INST);
+  const [row] = reviewList(ctx.state);
+  assert.equal(row.reason, 'not_published');
+  assert.equal(row.findTier, 5);
+  assert.match(row.sourceNotes!, /checked 2026-11-30.*0 candidate links/);
+});
+
+test('a refusal stops the institution at once: blocked for automation, on the review list, no more requests', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: HOME, [`${SITE}/docs/fee-schedule.pdf`]: { status: 403 } }, [
+    store({ n: 3, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'other', role: 'supporting' }),
+  ]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.equal(r.turns, 1);
+  const after = web.paths().indexOf(`${SITE}/docs/fee-schedule.pdf`);
+  assert.equal(web.paths().length, after + 1, 'nothing is requested after the refusal');
+  assert.equal(reviewList(ctx.state)[0].reason, 'blocked_for_automation');
+  assert.match(reviewList(ctx.state)[0].sourceNotes!, /refused automated visitors.*403/);
+});
+
+test('robots.txt that forbids the home page: blocked, and no model call is made', async () => {
+  const { ctx, model } = setup({ [`${SITE}/robots.txt`]: 'User-agent: *\nDisallow: /', [`${SITE}/`]: HOME }, [{ action: 'done' }]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.equal(model.requests.length, 0);
+});
+
+test('site map addresses with fee words become candidates', async () => {
+  const { ctx, model } = setup({
+    [`${SITE}/robots.txt`]: `Sitemap: ${SITE}/sm-index.xml`,
+    [`${SITE}/sm-index.xml`]: `<sitemapindex><sitemap><loc>${SITE}/sm-pages.xml</loc></sitemap></sitemapindex>`,
+    [`${SITE}/sm-pages.xml`]: `<urlset><url><loc>${SITE}/about</loc></url><url><loc>${SITE}/forms/fee-schedule.pdf</loc></url></urlset>`,
+    [`${SITE}/`]: '<p>Welcome</p>', [`${SITE}/forms/fee-schedule.pdf`]: SCHEDULE,
+  }, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: 'ok' }]);
+  await findSources(ctx, INST);
+  assert.match(model.requests[0].messages[0].content, /\[1\] \(no text\) \| https:\/\/bank\.test\/forms\/fee-schedule\.pdf \| found on site map/);
+  assert.doesNotMatch(model.requests[0].messages[0].content, /\/about/);
+  assert.equal(ctx.state.documents[0].linkStatus, 'unknown');
+  assert.equal(ctx.state.institutions['11'].findTier, 2);
+});
+
+test('the turn budget ends the search, and every call goes through the capped wrapper', async () => {
+  const { ctx, model } = setup({ [`${SITE}/`]: HOME }, ['not json']);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.turns, MAX_TURNS);
+  assert.match(r.note, /turn budget/);
+  assert.equal(model.ledger.entries.length, MAX_TURNS);
+  assert.ok(model.ledger.entries.every((e) => e.agent === 'magellan' && e.outcome === 'ok'));
+  assert.match(model.requests[1].messages.at(-1)!.content, /not one JSON object/);
+});
+
+test('one primary per institution: a second schedule labelled primary is kept as supporting, with a note', async () => {
+  const home = '<a href="/a/fee-schedule.pdf">Fee Schedule</a><a href="/b/fees.pdf">Fees</a>';
+  const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/a/fee-schedule.pdf`]: SCHEDULE, [`${SITE}/b/fees.pdf`]: PDF_WITH_TEXT('other') }, [
+    store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'consumer_fee_schedule', role: 'primary' }),
+    { action: 'done', note: '' },
+  ]);
+  await findSources(ctx, INST);
+  assert.deepEqual(ctx.state.documents.map((d) => d.role), ['primary', 'supporting']);
+  assert.match(ctx.state.documents[1].notes!, /already stored/);
+});
+
+// ---------- freshness and the run ----------
+
+const DAY = 86_400_000;
+function storedState(fetchedAt: Date, body: Buffer): MagellanState {
+  return {
+    institutions: { '11': { id: 11, name: INST.name, websiteUrl: INST.homeUrl, findTier: 1, sourceStatus: 'found', sourceCheckedAt: fetchedAt.toISOString(), sourceNotes: null } },
+    documents: [{ institutionId: 11, url: `${SITE}/docs/fee-schedule.pdf`, fetchedAt: fetchedAt.toISOString(), contentSha256: sha256(body),
+      mimeType: 'application/pdf', storagePath: 'files/x.pdf', format: 'text_pdf', contentKind: 'consumer_fee_schedule', role: 'primary',
+      linkStatus: 'linked', fetchedVia: 'plain', printedDate: null, clickPath: 'home page > Schedule of Fees', labelledBy: 'magellan old', notes: null }],
+  };
+}
+
+test('what a run does: fresh is left, over 90 days is re-fetched, blocked is never retried', () => {
+  const fresh = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  assert.equal(visitFor(fresh, 11, T0), 'fresh');
+  assert.equal(visitFor(storedState(new Date(T0.getTime() - 91 * DAY), SCHEDULE), 11, T0), 'refresh');
+  assert.equal(visitFor(fresh, 99, T0), 'find');
+  fresh.institutions['11'].sourceStatus = 'blocked_for_automation';
+  assert.equal(visitFor(fresh, 11, T0), 'blocked');
+  fresh.institutions['11'].sourceStatus = 'not_published';
+  assert.equal(visitFor(fresh, 11, T0), 'fresh');
+  fresh.institutions['11'].sourceCheckedAt = new Date(T0.getTime() - 100 * DAY).toISOString();
+  assert.equal(visitFor(fresh, 11, T0), 'find');
+});
+
+test('refresh, same bytes: the fetch date moves on, no new row, no model call', async () => {
+  const { ctx, model } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE }, [], storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE));
+  await refreshSources(ctx, INST);
+  assert.equal(ctx.state.documents.length, 1);
+  assert.equal(ctx.state.documents[0].fetchedAt, T0.toISOString());
+  assert.equal(model.requests.length, 0);
+});
+
+test('refresh, new bytes: a new primary row with the labels carried, the old one superseded', async () => {
+  const NEW = PDF_WITH_TEXT('Overdraft fee $35');
+  const { ctx, outDir } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: NEW }, [], storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE));
+  await refreshSources(ctx, INST);
+  const [old, now] = ctx.state.documents;
+  assert.equal(old.role, 'superseded');
+  assert.equal(now.role, 'primary');
+  assert.equal(now.contentSha256, sha256(NEW));
+  assert.equal(now.contentKind, 'consumer_fee_schedule');
+  assert.match(now.labelledBy, /labels carried/);
+  assert.ok(existsSync(join(outDir, now.storagePath)));
+});
+
+test('refresh, source gone: the old row is superseded and the institution is searched again', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: '<p>new site</p>' }, [{ action: 'done', note: 'nothing now' }], storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE));
+  const r = await refreshSources(ctx, INST);
+  assert.match(r.visit, /refresh, then find/);
+  assert.equal(ctx.state.documents[0].role, 'superseded');
+  assert.equal(ctx.state.institutions['11'].sourceStatus, 'not_published');
+});
+
+test('a run skips blocked institutions without a request, saves state, and lists every institution', async () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  state.institutions['11'].sourceStatus = 'blocked_for_automation';
+  const { ctx, web, outDir } = setup({ 'https://cu.test/': '<p>hi</p>' }, [{ action: 'done', note: 'none' }], state);
+  const r = await runMagellan(ctx, [INST, { id: 12, name: 'Test Credit Union', homeUrl: 'https://cu.test/' }]);
+  assert.ok(!web.paths().some((p) => p.startsWith(SITE)));
+  assert.equal(r.institutions.length, 2);
+  assert.match((r.institutions[0] as { note: string }).note, /review list/);
+  assert.equal(loadState(outDir).institutions['12'].sourceStatus, 'not_published');
+});
+
+test('the spend cap stops the run; institutions not reached are listed, not dropped', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: HOME, 'https://cu.test/': HOME }, [{ action: 'done' }]);
+  ctx.client = fakeModel([{ action: 'done' }], 0.001).client;
+  const r = await runMagellan(ctx, [INST, { id: 12, name: 'Test Credit Union', homeUrl: 'https://cu.test/' }]);
+  assert.match(r.stoppedBy!, /cap/);
+  assert.match((r.institutions[0] as { note: string }).note, /not finished: SpendCapError/);
+  assert.match((r.institutions[1] as { note: string }).note, /not reached/);
+  assert.equal(ctx.state.institutions['11'], undefined, 'an unfinished institution keeps no status, so the next run finds it');
+});
