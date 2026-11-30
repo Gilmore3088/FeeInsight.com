@@ -30,6 +30,7 @@ import {
   casebookStage, CycleStoppedError, darwinStage, knoxStage, rosettaStage, summarize, writeJson,
   type DarwinOut, type Doc, type KnoxOut, type TextSet,
 } from './stages.ts';
+import { chooseFiles, skipCounts } from './select.ts';
 
 export const CAP_USD = APPROVED_CAP_USD;
 export const PAUSE_AT_USD = APPROVED_PAUSE_AT_USD;
@@ -212,16 +213,21 @@ export async function runCycle(
   };
   await stage('rosetta', rosettaInputs, (s) => {
     const r = rosettaStage(sets, files);
-    docs = r.docs;
-    s.counts = r.counts;
+    // Stored files with no price, or whose text another file of the institution already holds,
+    // are not read; each is listed with its reason (select.ts). Stored texts are all read.
+    const chosen = chooseFiles(r.docs.filter((d) => d.textId >= FILE_ID_BASE));
+    const left = new Set(chosen.skipped.map((x) => x.textId));
+    docs = r.docs.filter((d) => !left.has(d.textId));
+    s.counts = { ...r.counts, ...skipCounts(chosen.skipped), handedToKnox: docs.length };
     s.failures.push(...r.failures);
+    const skippedPath = writeJson(stageDir, 'skipped-files.json', chosen.skipped);
     // Whose each document is, when it was fetched and where it came from: Hamilton's input.
     for (const d of docs) {
       const origin = caseIds.has(d.textId) ? 'casebook'
         : d.textId >= FILE_ID_BASE ? 'stored_file' : 'stored_text';
       documents[d.textId] = { institutionId: d.institutionId, fetchedAt: d.fetchedAt, origin };
     }
-    s.outputs = { documents: writeJson(stageDir, 'documents.json', documents) };
+    s.outputs = { documents: writeJson(stageDir, 'documents.json', documents), skipped: skippedPath };
   });
 
   let knox: KnoxOut | null = null;

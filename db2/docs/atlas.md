@@ -7,7 +7,8 @@ Tests: `src/atlas/atlas.test.ts` (run with `npm test`).
 Atlas runs one whole cycle with no person in it, and writes down everything that happened:
 
 1. Magellan finds and fetches sources, when an institution list is given.
-2. Rosetta turns every stored text and stored file into one standard text.
+2. Rosetta turns every stored text and stored file into one standard text; stored files that
+   repeat another file's text or hold no price are listed and not read (below).
 3. Knox reads the fees.
 4. Darwin checks each fee Knox kept.
 5. Deming scores the fees on the practice key.
@@ -46,6 +47,24 @@ Rosetta's stage writes `documents.json` beside the other stage files: for each d
 is, when it was fetched (Magellan's fetch date for a stored file; the `fetchedAt` of a stored
 text when the copy gives one, otherwise unknown) and where it came from (stored text, stored file
 or casebook). Hamilton reads it for the 90-day rule and to leave casebook excerpts out.
+
+## Which stored files Knox reads (`select.ts`)
+Magellan keeps every source it finds, and Rosetta converts every one. Atlas then leaves a stored
+file out of Knox's reading, after conversion and in plain code, when:
+- `no_price`: its text holds no dollar amount, no percentage and no written no-charge price
+  ("free", "no charge", "no fee", "waived");
+- `same_text`: its text is the same as another file of the same institution that is read;
+- `contained`: its whole text is inside another, longer file of the same institution that is read.
+
+Texts are compared after Rosetta's tidy-up, ignoring case and white space, against both readings
+of a PDF page. The primary schedule is always read. A file whose text is incomplete (a page still
+needs image reading) is always read, since its text cannot show what it holds. Files are only
+left out in favour of one that is read, so the words left out are always in front of Knox. Stored
+texts and casebook texts are always read. Nothing is stored differently: the file stays in
+Magellan's folder with its labels. Rosetta's stage counts the files left out by reason
+(`filesSkipped`, `skipped_no_price`, `skipped_same_text`, `skipped_contained`, `skippedChars`,
+`handedToKnox`) and writes each one, with its reason and the file read instead, to
+`skipped-files.json`.
 
 ## The casebook in every cycle
 The casebook's own texts (`casebookTexts`) are read in the same cycle as the practice texts, by

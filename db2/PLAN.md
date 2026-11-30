@@ -539,6 +539,39 @@ run (34 one-call documents matched exactly: 6,288 tokens in, 3,866 out on averag
 million), about $2.3 a run, plus about $0.2 for added fees sent back once and about $0.4 for Darwin
 to check the added fees: a whole-key run from $12.02 to about $14.9 (range about $14.3 to $15.6).
 
+## Fewer files read per institution (2026-11-30, branch db2/magellan-pages)
+Measured on Magellan's stored files and Atlas run `atlas-2026-11-30T21-21-01-844Z` (243 files,
+56 institutions with files, Knox $16.54, Darwin $6.11), by plain code (scratch script, no model,
+no fetching):
+- Files per institution: 1 to 10, median 4. Roles: 48 primary, 195 supporting. Kinds: 64 product
+  pages, 49 consumer schedules, 27 overdraft disclosures, 27 disclosure booklets, 21 account
+  agreements, 13 comparison charts, 10 FAQ pages, 9 business schedules, 6 combined schedules, 6
+  rates sheets, 6 single-service pages, 5 other. 14 files have a page that still needs image
+  reading.
+- Repeats: 2 pairs of files with the same text (4 files) and 3 files wholly inside a longer file
+  of the same institution. 21 files have 90% or more of their lines in another file, but each adds
+  something, so they are read.
+- No price at all (no dollar amount, percentage or no-charge words) with complete text: 9 files.
+- Where matched key fees came from: 1,301 matched fees, 1,013 from the 48 primary files. 170 files
+  gave no matched fee and cost $9.71 of Knox's $16.54; 2.2 of 5.1 million characters are account
+  agreements and 1.1 million are disclosure booklets. 40 institutions' matched fees all come from
+  one file.
+
+Change: Atlas leaves out of Knox's reading the stored files whose text another file of the same
+institution already holds, and files with no price; the primary schedule is always read
+(`src/atlas/select.ts`, `docs/atlas.md`). On the 21-21-01 files that leaves out 11 files: 8 no
+price, 1 same text, 2 contained; 136,059 of 5.1 million characters (2.7%). In that run Knox spent
+$0.38 (36 of 579 turns) and Darwin $0.01 on those 11 files: about 2% of the Knox cost. Re-scoring
+that run's final fees without the 11 files' fees: no key-matched fee lost (1,301 matched before
+and after, on today's practice key file; the run record says 1,302, as the key file has changed
+since). Knox kept 29 fees from the 11 files (28 from the same-text copy, 1 from a contained file);
+none of them was a key-matched fee.
+
+What it does not reach: most of the cost is files that are labelled correctly and hold prices but
+gave no matched fee (account agreements, booklets, product pages). The hard rules keep them as
+valid sources, so cutting that cost needs a different idea (reading only the pages with fee
+lines, say), not leaving files out.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

@@ -100,6 +100,7 @@ export interface FileDocument {
   filePath: string;
   format: Format;
   fetchedAt?: string | null;       // when Magellan fetched it
+  role?: string | null;            // Magellan's role label: the primary schedule is always read
 }
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and

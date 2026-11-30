@@ -544,3 +544,38 @@ test('should_run_a_whole_key_with_every_family_and_record_its_lines_by_family', 
   assert.equal(r3.record.status, 'complete', 'a three-family key still runs');
   assert.equal(r3.record.key!.linesByFamily.monthly_maintenance, 1);
 });
+
+test('should_hand_knox_only_the_stored_files_that_add_a_price_and_list_every_file_left_out', async () => {
+  const { input, ledger, outDir, requests } = setup({ texts: {} });
+  const page = (name: string, body: string) => {
+    const filePath = join(outDir, `${name}.html`);
+    writeFileSync(filePath, `<html><body>${body}</body></html>`);
+    return filePath;
+  };
+  const schedule = '<p>Account Services</p><p>NSF Fee $32.00 per item</p><p>Overdraft Fee $32.00 per item</p>';
+  const files = [
+    { id: 1, path: page('schedule', schedule), role: 'primary' },
+    { id: 2, path: page('copy', schedule), role: 'supporting' },
+    { id: 3, path: page('part', '<p>NSF Fee $32.00 per item</p>'), role: 'supporting' },
+    { id: 4, path: page('about', '<p>Visit any branch to open an account.</p>'), role: 'supporting' },
+  ].map((f) => ({
+    sourceDocumentId: FILE_ID_BASE + f.id, institutionId: 100, filePath: f.path,
+    format: 'web_page' as const, fetchedAt: null, role: f.role,
+  }));
+  input.fetch = async () => ({ files, counts: {}, failures: [], stoppedBy: null, outputs: {} });
+  const { record } = await runCycle(input);
+  ledger.release();
+  const r = stage(record, 'rosetta');
+  assert.equal(r.status, 'ok', JSON.stringify(r.failures));
+  assert.deepEqual([r.counts.converted, r.counts.filesSkipped, r.counts.handedToKnox], [4, 3, 1]);
+  assert.deepEqual(
+    [r.counts.skipped_same_text, r.counts.skipped_contained, r.counts.skipped_no_price], [1, 1, 1]);
+  type Left = { textId: number; reason: string; readInstead: number | null };
+  const skipped: Left[] = JSON.parse(readFileSync(r.outputs.skipped, 'utf8'));
+  const rel = (id: number | null) => (id === null ? null : id - FILE_ID_BASE);
+  assert.deepEqual(skipped.map((s) => [rel(s.textId), s.reason, rel(s.readInstead)]).sort(),
+    [[2, 'same_text', 1], [3, 'contained', 1], [4, 'no_price', null]]);
+  assert.equal(stage(record, 'knox').counts.documents, 1);
+  assert.equal(requests.filter((q) => q.system.startsWith('You are Knox')).length, 1,
+    'only the primary schedule is read');
+});
