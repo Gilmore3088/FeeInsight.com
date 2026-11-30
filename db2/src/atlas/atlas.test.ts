@@ -13,7 +13,7 @@ import {
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
 import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
-import { checkGates, drops, previousRun } from './gates.ts';
+import { checkGates, drops, issueDrafts, previousRun, stepDrops } from './gates.ts';
 import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
 
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item';
@@ -124,8 +124,13 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.status, 'complete');
   assert.deepEqual(record.stages.map((s) => [s.name, s.status]), [
     ['magellan', 'skipped'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
-    ['deming', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
+    ['deming', 'ok'], ['audit', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
   ]);
+  // Deming's step audit ran after the score: one number per step, and its files in the run folder.
+  assert.equal(record.steps!.knoxReadRecallPct, 100);
+  assert.equal(record.steps!.keySideErrors, 0);
+  assert.ok(existsSync(stage(record, 'audit').outputs.md));
+  assert.deepEqual(record.comparison.stepDrops, []);
   assert.equal(stage(record, 'hamilton').counts.published, 4);
   assert.ok(existsSync(join(stage(record, 'hamilton').outputs.version, 'catalog.json')));
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
@@ -401,6 +406,21 @@ test('should_compare_only_with_complete_scored_runs_on_the_same_key', () => {
   assert.deepEqual(drops(s(0.95), s(0.945)), []);
   assert.deepEqual(drops(s(0.95), s(0.93)).map((d) => d.points), [2]);
   assert.ok(checkGates(null).every((g) => !g.pass));
+});
+
+test('should_flag_a_step_number_that_drops_by_more_than_one_point_and_ignore_counts', async () => {
+  const before = { knoxReadRecallPct: 95, rosettaTextCoveragePct: 99.6, keySideErrors: 200, magellanFetchCoveragePct: null };
+  const now = { knoxReadRecallPct: 93.5, rosettaTextCoveragePct: 98.8, keySideErrors: 300, magellanFetchCoveragePct: 80 };
+  assert.deepEqual(stepDrops(before, now), [{ step: 'knoxReadRecallPct', previous: 95, now: 93.5, points: 1.5 }]);
+  assert.deepEqual(stepDrops(null, now), [], 'an older run with no step numbers is not compared');
+  // A run whose step dropped gets an issue draft naming the step.
+  const { input, ledger } = setup();
+  const { record } = await runCycle(input);
+  ledger.release();
+  record.comparison.stepDrops = stepDrops(before, now);
+  const draft = issueDrafts(record, 'run.json').find((d) => d.slug === 'step-dropped')!;
+  assert.match(draft.title, /knoxReadRecallPct/);
+  assert.match(draft.body, /95% to 93.5%, down 1.5 points/);
 });
 
 const SITE = 'https://site.example';

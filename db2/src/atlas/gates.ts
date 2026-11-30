@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Drop, Failure, GateResult, Metric, RunRecord, ScoreSummary } from './record.ts';
+import type { Drop, Failure, GateResult, Metric, RunRecord, ScoreSummary, StepDrop } from './record.ts';
 
 /** PLAN.md, "The bar": precision 97%, recall 85%, coverage 90%. */
 export const GATES: Record<Metric, number> = { precision: 0.97, recall: 0.85, coverage: 0.9 };
@@ -53,6 +53,22 @@ export function drops(previous: ScoreSummary | null, now: ScoreSummary | null): 
     if (p == null || n == null) continue;
     const points = Math.round((p - n) * 1000) / 10;
     if (points > MAX_DROP_POINTS) out.push({ metric, previous: p, now: n, points });
+  }
+  return out;
+}
+
+/** Every step number (a percentage, `...Pct`) that fell by more than MAX_DROP_POINTS since the
+ * previous run. Counts are not compared: they say how many, not how well. */
+export function stepDrops(
+  previous: Record<string, number | null> | null | undefined, now: Record<string, number | null> | null,
+): StepDrop[] {
+  if (!previous || !now) return [];
+  const out: StepDrop[] = [];
+  for (const [step, n] of Object.entries(now)) {
+    const p = previous[step];
+    if (!step.endsWith('Pct') || p == null || n == null) continue;
+    const points = Math.round((p - n) * 10) / 10;
+    if (points > MAX_DROP_POINTS) out.push({ step, previous: p, now: n, points });
   }
   return out;
 }
@@ -118,6 +134,16 @@ export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
         '\nThe bar is not passed for this run (barPassed false). Two runs of one version have ' +
         'differed by about 2 points (PLAN.md), so a drop inside that noise does not fail the run ' +
         'yet: James decides when a drop becomes a hard fail.' + foot,
+    });
+  }
+  const stepped = r.comparison.stepDrops ?? [];
+  if (stepped.length) {
+    drafts.push({
+      slug: 'step-dropped',
+      title: `Atlas: ${stepped.map((d) => d.step).join(', ')} dropped by more than ${MAX_DROP_POINTS} point since the last run`,
+      body: `Deming's step audit, compared with run ${r.comparison.previousRunId}:\n` +
+        stepped.map((d) => `- ${d.step}: ${d.previous}% to ${d.now}%, down ${d.points} points`).join('\n') +
+        '\nThe audit (audit.md in the run folder) names the top losses at that step.' + foot,
     });
   }
   return drafts;

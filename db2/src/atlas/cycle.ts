@@ -4,7 +4,7 @@
 // budget; it stops cleanly at the cap or pause and says where. Every stage, count, spend and
 // failure goes in the run record. Plain code: Atlas makes no model call of its own.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient, SpendCapError, SpendPausedError,
@@ -21,7 +21,10 @@ import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
-import { checkGates, drops, issueDrafts, previousRun, writeIssueDrafts } from './gates.ts';
+import { auditRun } from '../deming-audit/audit.ts';
+import type { KnoxDocReport } from '../deming-audit/text.ts';
+import { writeAudit } from '../deming-audit/report.ts';
+import { checkGates, drops, issueDrafts, previousRun, stepDrops, writeIssueDrafts } from './gates.ts';
 import {
   FILE_ID_BASE, newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
   type StageRecord, type Stop, type StoredText,
@@ -106,6 +109,7 @@ export interface CycleInput {
   cycleBudgetUsd: number;
   texts: Record<string, StoredText>; // stored texts from the read-only copy
   textsPath: string;
+  keyTexts?: Record<string, StoredText>; // the stored texts the key was recorded from (default: texts)
   key: KeyFile;                      // the practice key
   keyPath: string;
   casebook?: Casebook;               // Deming's casebook; its texts are read in the same cycle
@@ -285,6 +289,28 @@ export async function runCycle(
       + 'Knox\'s own score is kept beside it.';
   });
 
+  // Deming's step audit: every key line and every extra traced to the step that lost or made it.
+  let steps: RunRecord['steps'] = null;
+  await stage('audit', { key: input.keyPath }, (s) => {
+    if (!knoxOut || !darwinOut) {
+      s.status = 'skipped';
+      s.note = 'not run: Knox or Darwin produced no output';
+      return;
+    }
+    const review = stages.get('magellan')?.outputs.reviewList;
+    const a = auditRun({
+      key: input.key, docs: docs.filter((d) => !caseIds.has(d.textId)),
+      ownTexts: input.keyTexts ?? input.texts, knox: knoxOut.records.filter(isPractice),
+      reports: knoxOut.documents as unknown as KnoxDocReport[], verdicts: darwinOut.verdicts.filter(isPractice),
+      notFetched: review && existsSync(review) ? JSON.parse(readFileSync(review, 'utf8')) : [],
+      magellanRan: stages.get('magellan')?.status === 'ok',
+    });
+    steps = a.headline;
+    s.counts = Object.fromEntries(Object.entries(a.headline).filter(([, v]) => v != null)) as Record<string, number>;
+    s.outputs = writeAudit(stageDir, runId, a);
+    s.note = 'One number per step; audit.md lists each step\'s top losses.';
+  });
+
   if (book) {
     await stage('casebook', { cases: book.cases.length }, (s) => {
       if (!bookUsable) {
@@ -375,7 +401,7 @@ export async function runCycle(
       ledgerAtStartUsd, ledgerAtEndUsd: ledger.total(), spentUsd: ledger.total() - ledgerAtStartUsd,
     },
     stages: ordered, score, gates, gatesPassed, barPassed: gatesPassed && dropped.length === 0,
-    comparison: { previousRunId: prev?.runId ?? null, drops: dropped },
+    steps, comparison: { previousRunId: prev?.runId ?? null, drops: dropped, stepDrops: stepDrops(prev?.steps, steps) },
     issues: [],
   };
   const recordPath = join(runsDir, `${runId}.json`);

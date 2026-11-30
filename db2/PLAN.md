@@ -539,7 +539,44 @@ run (34 one-call documents matched exactly: 6,288 tokens in, 3,866 out on averag
 million), about $2.3 a run, plus about $0.2 for added fees sent back once and about $0.4 for Darwin
 to check the added fees: a whole-key run from $12.02 to about $14.9 (range about $14.3 to $15.6).
 
+## Deming's step audit: a loss funnel every cycle (2026-11-30, branch db2/step-audit)
+Plain code, no model (`src/deming-audit/`, rules in `docs/audit.md`); Atlas runs it as the `audit`
+stage after the score. It does by code what the cause tables above did by hand: every key line goes
+to the first step that lost it (key, Magellan, Rosetta, Knox's excerpt, Knox's read, Darwin,
+Deming's pairing) and every extra to the step it came from. `audit.json` and `audit.md` go in the
+run folder; the run record carries one number per step, and Atlas flags a step that drops by more
+than 1 point since the last complete run (issue draft, not a fail). Scorer rule and keys unchanged.
+
+| Step number | 23-03-30 (stored texts) | 21-21-01 (Magellan's files) |
+|---|---|---|
+| Magellan fetch coverage | 100% (Magellan not run) | 86.3% |
+| Rosetta text coverage | 97.9% | 95.4% |
+| Knox excerpt coverage | 99.8% | 99.7% |
+| Knox read recall | 92.7% | 87.4% |
+| Quote check pass | 95.3% | 99.5% |
+| Darwin decision accuracy | 84.9% | 71.4% |
+| Scorer-limit losses | 36 | 32 |
+| Key-side errors | 232 (133 outside the families) | 288 (160 outside) |
+
+Against the hand table of #3060 (run 22-09-37, the 365 lines in the families; the same 135
+outside), automated / hand: (a) 4 / 8, (b) 105 / 108, (c) 0 / 0, (d) 69 / 61, (e) 1 / 3, (f) 39 /
+51, (g) 102 / 97, (h) 45 / 37. The hand table's lines are not listed, so the differences cannot be
+matched line by line. Where they likely come from: the audit names Knox's family, unit or price
+before the scorer whenever a fee on the line differs in one of them ((d) up 8, (f) down 12); (g)
+holds 9 key lines whose dollar price their own quote does not print; and a name and price on one
+page but far apart count as columns split ((h) up 8). Today's picker rebuilds Knox's first message,
+so (a) is an estimate for a run read with an older one.
+
+What it shows. On the best run (23-03-30) the biggest step loss is Knox's read, 137 lines: 50 of
+them were shown again in the second look and still not added, 21 were filed under another family. On Magellan's
+files, 254 lines are lost before any reading: 147 at institutions that refuse automated visitors,
+107 where the stored documents do not print the line; 63 more sit only in scanned pages not yet
+read (Rosetta OCR, #3059). The key's own errors are the largest single group on both runs.
+
 ## Waiting on James
+- Size: Deming's scorer is 1,179 lines and its step audit (`src/deming-audit/`) 618, counted on
+  their own lines by `npm run size`; together they would be over the 1,500 per agent. Keep the
+  audit as its own folder, or trim Deming?
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.
 - Decide the scoring rule and practice-key fixes (#3041) before any sealed-key score.
