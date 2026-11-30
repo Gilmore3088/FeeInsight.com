@@ -22,7 +22,7 @@ import { peerInstitutionIds, type PeerFilterSet } from "./fee-index";
 import { activeInstitutionFilter } from "./fee-stats";
 import { getHomeMarket, getMarketInstitutionIds, type PeerMarket } from "./peer-markets";
 import { cachedPublicRead } from "./public-read-cache";
-import { ASSET_TIER_RANGES } from "@/lib/hamilton/peer-index";
+import { ASSET_TIER_RANGES } from "@/lib/peer-filter-words";
 import { DISTRICT_NAMES } from "@/lib/fed-districts";
 import { STATE_NAMES } from "@/lib/us-states";
 
