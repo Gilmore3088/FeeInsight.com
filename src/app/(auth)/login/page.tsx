@@ -30,11 +30,11 @@ export default async function LoginPage({
   const registerHref = params.from
     ? `/register?from=${encodeURIComponent(params.from)}`
     : "/register";
-  // Signed-out visitors to /pro land here. A prospect who has never paid needs the way to
-  // the plans, not only a sign-in form.
+  // Signed-out visitors to /pro land here. A visitor without Hamilton needs a way to ask for
+  // access, not only a sign-in form (no plans or prices on the site: James, 2026-11-30).
   const proPlansHref =
     destination === "/pro" || destination.startsWith("/pro/") || destination.startsWith("/pro?")
-      ? `/subscribe?from=${encodeURIComponent(destination)}#pro`
+      ? "/for-institutions#demo"
       : null;
 
   return (
@@ -49,9 +49,9 @@ export default async function LoginPage({
       </UtilityFootnote>
       {proPlansHref && (
         <p className="mt-2 text-center text-[14px] text-ink-muted">
-          New to Pro?{" "}
+          New to Hamilton?{" "}
           <Link href={proPlansHref} className={UTILITY_LINK}>
-            See plans and prices
+            Request access
           </Link>
         </p>
       )}

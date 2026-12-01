@@ -125,9 +125,9 @@ export function institutionHref(id: number, fee: string): string {
   return fee ? `/institution/${id}?${new URLSearchParams({ fee }).toString()}` : `/institution/${id}`;
 }
 
-/** The Hamilton plans, priced for the picked institution (/subscribe reads `inst` for the asset tier). */
-export function plansHref(id: number | null): string {
-  return id === null ? "/subscribe" : `/subscribe?inst=${id}`;
+/** What Hamilton is, on /for-institutions. No plans or prices on the public site (James, 2026-11-30). */
+export function plansHref(): string {
+  return "/for-institutions#hamilton";
 }
 
 /** How a sentence names a benchmark: "U.S.", "Florida bank", "U.S. credit union". */

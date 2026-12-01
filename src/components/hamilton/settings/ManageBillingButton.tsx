@@ -23,7 +23,7 @@ export function ManageBillingButton({
   if (!hasStripeAccount || subscriptionStatus === "none") {
     return (
       <a
-        href="/subscribe"
+        href="/for-institutions#demo"
         className={className}
         style={{
           display: "inline-block",

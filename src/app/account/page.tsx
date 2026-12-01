@@ -15,7 +15,6 @@ import {
   getPendingWorkspaceInvitationsForEmail,
   getUserInstitutionMemberships,
 } from "@/lib/hamilton/institution-membership";
-import { PRO_TIERS } from "@/lib/pro-tiers";
 import { apiIncludedInTier } from "@/lib/api-subscriber-access";
 import { findApiPayer, getSubscriberKey } from "@/lib/api-subscriber-keys";
 import { getApiUsageSummary } from "@/lib/api-usage-summary";
@@ -126,7 +125,7 @@ export default async function AccountPage({
           selectedInstitutionId: workspaceContext?.selectedInstitutionId ?? null,
         }),
       }
-    : { kind: "free", fromAnnualUsd: Math.min(...PRO_TIERS.map((tier) => tier.annualUsd)) };
+    : { kind: "free" };
 
   return (
     <div className="min-h-screen bg-paper">

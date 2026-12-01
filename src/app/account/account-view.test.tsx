@@ -21,7 +21,7 @@ const base: AccountViewData = {
   justSubscribed: false,
   statusUser: { role: "viewer", subscription_status: "none", stripe_customer_id: null, past_due_since: null },
   invitations: [],
-  plan: { kind: "free", fromAnnualUsd: 1_500 },
+  plan: { kind: "free" },
   subscriptions: [],
   reports: null,
   emailConfirmed: true,
@@ -55,14 +55,14 @@ function section(name: string) {
 describe("AccountView", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("free: banks and reports first, then plan, organization and sign-in, with the lowest Pro price", () => {
+  it("free: banks and reports first, then plan, organization and sign-in, with no price", () => {
     render(<AccountView data={base} />);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Banks you follow", "Your reports", "Your plan", "Your organization", "Sign-in"]);
-    expect(section("Your plan")).toHaveTextContent("From $1,500 a year");
-    expect(within(section("Your plan")).getByRole("link", { name: "See Hamilton plans" })).toHaveAttribute(
+    expect(section("Your plan")).not.toHaveTextContent("$");
+    expect(within(section("Your plan")).getByRole("link", { name: "Request access" })).toHaveAttribute(
       "href",
-      "/subscribe?from=%2Faccount",
+      "/for-institutions#demo",
     );
     expect(screen.queryByText(/Quick Actions|Institution Authority|API Keys/i)).toBeNull();
   });
@@ -83,7 +83,7 @@ describe("AccountView", () => {
     expect(screen.getByRole("switch", { name: "Monday digest" })).toHaveAttribute("aria-checked", "false");
   });
 
-  it("ended Pro: the plan says so and offers Restart Hamilton once", () => {
+  it("ended Pro: the plan says so and offers Ask to restart Hamilton once", () => {
     render(
       <AccountView
         data={{
@@ -93,8 +93,8 @@ describe("AccountView", () => {
       />,
     );
     expect(section("Your plan")).toHaveTextContent("Your Hamilton subscription has ended.");
-    expect(screen.getAllByRole("link", { name: "Restart Hamilton" })).toHaveLength(1);
-    expect(screen.queryByRole("link", { name: "See Hamilton plans" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Ask to restart Hamilton" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Request access" })).toBeNull();
   });
 
   it("every account shows Sign out at the top", () => {
@@ -203,10 +203,10 @@ describe("AccountView", () => {
     expect(screen.queryByRole("region", { name: "API and Claude connector" })).toBeNull();
   });
 
-  it("api: the $1,500 plan sees that the API comes with the $3,000 and $5,000 plans", () => {
+  it("api: an account without the API sees which accounts include it, with no price", () => {
     render(<AccountView data={{ ...base, plan: proPlan, apiAccess: { kind: "upgrade" } }} />);
     const card = section("API and Claude connector");
-    expect(card).toHaveTextContent("come with the $3,000 and $5,000 plans");
+    expect(card).toHaveTextContent("come with Hamilton accounts with API access");
     expect(within(card).queryByRole("button")).toBeNull();
   });
 

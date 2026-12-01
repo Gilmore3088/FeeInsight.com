@@ -199,7 +199,6 @@ async function buildSitemap(dbAvailable: boolean, health: ReadHealth): Promise<M
     entry("", dataUpdated, "daily", 1.0),
     entry("/for-institutions", dataUpdated, "weekly", 0.9),
     entry("/for-consumers", undefined, "monthly", 0.8),
-    entry("/subscribe", undefined, "monthly", 0.8),
     entry("/about", undefined, "monthly", 0.7),
     entry("/methodology", undefined, "monthly", 0.8),
     entry("/institutions", dataUpdated, "weekly", 0.9),

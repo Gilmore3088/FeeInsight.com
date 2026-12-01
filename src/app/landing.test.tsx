@@ -7,8 +7,6 @@ import type { FeeCategorySummary } from "@/lib/data-store/fees";
 import { REPORT_OFFER } from "@/lib/constants";
 import { financialPeerComparison } from "@/lib/data-store/financial-peer-contract";
 import { buildRevenueContext } from "@/lib/custom-report/revenue-context";
-import { WORKSPACE_SEAT_LIMIT } from "@/lib/hamilton/workspace-seats";
-import { PRO_TIERS, annualPerMonthLabel, tierAmountLabel } from "@/lib/pro-tiers";
 import type { PublicStatsSummary } from "@/lib/public-stats";
 import { histogram, institutionsFor, statsFor } from "./(public)/fees/(index)/index-view";
 import { LandingHero, LandingProof } from "./landing-hero";
@@ -17,7 +15,6 @@ import { buildIndexCard, plainFeeName } from "./landing-index";
 import { institutionCardFees } from "./landing-index-actions";
 import { IndexCard } from "./landing-index-card";
 import { cardHref, cellBars, hasMedian, measurePhrase, noFeeSentence, positionSentence, US, type IndexCardData } from "./landing-index-view";
-import { LandingPricing, pricingLine } from "./landing-pricing";
 import { ASK_MS, EVIDENCE, LEAD_MS, a, OUTPUTS, STEP_MS, WATCH, cardFigure, feeWords } from "./landing-research";
 import { buildOneQuestionView, pickQuestionLine, questionFor, shortFeeName } from "./landing-one-question";
 import { LandingDeliverable, deliverablePage } from "./landing-deliverable";
@@ -192,7 +189,7 @@ describe("hero Bank Fee Index card: your institution", () => {
       "/fees?fee=monthly_maintenance&state=FL&charter=bank&q=Institution+5#explorer",
     );
     expect(screen.getByRole("link", { name: /See its fees/ }).getAttribute("href")).toBe("/institution/5?fee=monthly_maintenance");
-    expect(screen.getByRole("link", { name: /Explore Hamilton/ }).getAttribute("href")).toBe("/subscribe?inst=5");
+    expect(screen.getByRole("link", { name: /Explore Hamilton/ }).getAttribute("href")).toBe("/for-institutions#hamilton");
   });
 
   it("words the position neutrally", () => {
@@ -259,7 +256,7 @@ describe("hero Bank Fee Index card: your institution", () => {
         positionSentence("Harbor Bank", "median monthly maintenance price across its accounts", 1200, medianOf(withInstitution, US, 0), "U.S."),
       );
       expect(screen.getByRole("link", { name: /See its fees/ }).getAttribute("href")).toBe("/institution/77?fee=monthly_maintenance");
-      expect(screen.getByRole("link", { name: /Explore Hamilton/ }).getAttribute("href")).toBe("/subscribe?inst=77");
+      expect(screen.getByRole("link", { name: /Explore Hamilton/ }).getAttribute("href")).toBe("/for-institutions#hamilton");
       expect(screen.getByRole("link", { name: /See this fee in the index/ }).getAttribute("href")).toBe(
         "/fees?fee=monthly_maintenance&q=Harbor+Bank#explorer",
       );
@@ -346,9 +343,9 @@ describe("Hamilton introduction", () => {
     expect(text(html)).not.toMatch(/Hamilton Pro|Knox|Darwin|revenue impact|should charge|—/i);
   });
 
-  it("has one primary action, the subscription, and a quiet link down to the demo", () => {
+  it("has one primary action, the access request, and a quiet link down to the demo", () => {
     const html = renderToStaticMarkup(<LandingHamilton />);
-    expect(html).toMatch(/<a href="\/subscribe"[^>]*data-event="upgrade_click" data-placement="home_hamilton">Get Hamilton for your institution</);
+    expect(html).toMatch(/<a href="\/for-institutions#demo"[^>]*data-event="upgrade_click" data-placement="home_hamilton">Get Hamilton for your institution</);
     expect(html.match(/data-event=/g)).toHaveLength(1);
     expect(html).toMatch(/<a href="#research"[^>]*>See it work/);
     expect(html.match(/<a /g)).toHaveLength(2);
@@ -553,7 +550,7 @@ describe("one question section", () => {
 
   it("asks for the subscription first, with the sample report beside it", () => {
     const html = full();
-    expect(html).toMatch(/<a href="\/subscribe"[^>]*data-event="upgrade_click" data-placement="home_research"[^>]*>Explore Hamilton</);
+    expect(html).toMatch(/<a href="\/for-institutions#demo"[^>]*data-event="upgrade_click" data-placement="home_research"[^>]*>Explore Hamilton</);
     expect(html).toMatch(/<a href="\/reports\/sample-competitive-fee-position"[^>]*data-event="sample_report_click" data-placement="home_research"[^>]*>View sample report</);
     expect(html).toMatch(/data-event="sample_report_click" data-placement="home_research_report"[^>]*>Open the sample report</);
     // No email field or question input.
@@ -796,7 +793,7 @@ describe("sample report page", () => {
     expect(words).not.toMatch(/Deposit service charges|million|Frost/i);
     expect(html).not.toContain(REPORT_OFFER.priceLabel);
     expect(html).not.toMatch(/\bbuy\b|request_report_click|\/month/i);
-    expect(html).toMatch(/<a href="\/subscribe"[^>]*data-event="upgrade_click" data-placement="home_deliverable"[^>]*>Get Hamilton for your institution</);
+    expect(html).toMatch(/<a href="\/for-institutions#demo"[^>]*data-event="upgrade_click" data-placement="home_deliverable"[^>]*>Get Hamilton for your institution</);
     expect(html).toMatch(/<a href="\/reports\/sample-competitive-fee-position"[^>]*data-event="sample_report_click" data-placement="home_deliverable"[^>]*>Open the full sample/);
     expect(html.match(/<a /g)).toHaveLength(2);
   });
@@ -821,7 +818,6 @@ describe("licence rule", () => {
         <LandingHamilton />
         <LandingResearch />
         <LandingDeliverable report={sampleWorkflowReport()} preparedOn={new Date("2026-10-18T15:00:00Z")} />
-        <LandingPricing />
       </>,
     );
     const words = [html, ...EVIDENCE.map((e) => `${e.name} ${e.detail}`)].join(" ");
@@ -833,29 +829,11 @@ describe("licence rule", () => {
   });
 });
 
-describe("pricing", () => {
-  it("takes every price from PRO_TIERS and offers the plan and a conversation", () => {
-    const html = renderToStaticMarkup(<LandingPricing />);
-    expect(html).toContain("One plan for your whole pricing team.");
-    // Pro is sold annually only (James, Oct 26): yearly prices, no monthly plan.
-    expect(html).toContain(pricingLine().replace("'", "&#x27;"));
-    expect(pricingLine()).toBe(`Priced by your institution's total assets, for up to ${WORKSPACE_SEAT_LIMIT} people, billed yearly.`);
-    expect(pricingLine(3)).toBe("Priced by your institution's total assets, for up to 3 people, billed yearly.");
-    for (const tier of PRO_TIERS) {
-      expect(html).toContain(tier.assetsLabel);
-      expect(html).toContain(tierAmountLabel(tier.key));
-      expect(html).toContain(`${annualPerMonthLabel(tier.key)} a month`);
-    }
-    expect(html).not.toContain("/ month");
-    expect(html).toMatch(/<a href="\/subscribe"[^>]*data-event="upgrade_click" data-placement="home_pricing">Choose your plan</);
-    expect(html).toMatch(/<a href="\/for-institutions#demo"[^>]*data-event="contact_sales" data-placement="home_pricing_demo">Ask for a demo</);
-    // The FAQ link (James, Oct 18) opens the plan page's questions.
-    expect(html).toMatch(/<a [^>]*href="\/subscribe#faq"[^>]*>Questions\? Read the FAQ</);
-    // No eyebrow; the seat count is said once, in the subhead; no report offer.
-    expect(html).not.toMatch(/uppercase/);
-    expect(html).not.toContain("users.");
-    expect(html.match(new RegExp(`up to ${WORKSPACE_SEAT_LIMIT}`, "gi"))).toHaveLength(1);
-    expect(html).not.toContain(REPORT_OFFER.priceLabel);
+describe("no pricing", () => {
+  it("shows no plans or prices anywhere on the homepage (James, 2026-11-30)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(`${process.cwd()}/src/app/page.tsx`, "utf8");
+    expect(source).not.toMatch(/LandingPricing|\/subscribe/);
   });
 });
 
@@ -868,7 +846,6 @@ describe("page copy", () => {
         <LandingHamilton />
         <LandingResearch report={sampleWorkflowReport()} />
         <LandingDeliverable report={sampleWorkflowReport()} preparedOn={new Date("2026-10-18T15:00:00Z")} />
-        <LandingPricing />
       </>,
     );
     const words = html.replace(/<[^>]+>/g, " ");
@@ -877,7 +854,7 @@ describe("page copy", () => {
 });
 
 describe("page order", () => {
-  it("runs the critique's six sections: hero, live data, Hamilton, evidence, deliverable, plans", async () => {
+  it("runs the critique's sections: hero, live data, Hamilton, evidence, deliverable (no plans)", async () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(`${process.cwd()}/src/app/page.tsx`, "utf8");
     const main = source.slice(source.indexOf("<main"), source.indexOf("</main>"));
@@ -887,7 +864,6 @@ describe("page order", () => {
       "<LandingHamilton",
       "<LandingResearch",
       "<LandingDeliverable",
-      "<LandingPricing",
     ]);
   });
 });

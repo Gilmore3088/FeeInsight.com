@@ -393,7 +393,7 @@ function Roster({ set, fee }: { set: PeerExplorerSet; fee: ExplorerFeeKey }) {
             onClick={() => setMode(option)}
             className={`min-h-9 rounded-full px-3.5 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${mode === option ? "bg-ink text-on-ink" : "text-ink-soft hover:text-ink"}`}
           >
-            {option === "coverage" ? "Coverage" : "Pricing"}
+            {option === "coverage" ? "Coverage" : "Fees"}
           </button>
         ))}
       </div>

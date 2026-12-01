@@ -33,7 +33,6 @@ describe("CustomerFooter", () => {
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Product",
       "Reports",
-      "Pricing",
       "For consumers",
       "About",
       "Contact",

@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import type { FrameVideo } from "@/components/marketing/frame-media";
 import { FrameMedia } from "@/components/marketing/frame-media";
 import { TrackLink } from "@/components/track-link";
-import { REPORT_OFFER, REPORT_PRICE_INLINE } from "@/lib/constants";
+import { REPORT_OFFER } from "@/lib/constants";
 import { formatCompactDollars } from "@/lib/format";
 import { feeIncomeTerms, formatReportQuarter, type NormalizedFinancial } from "./financial-units";
 import { SERIF } from "./profile-serif";
@@ -226,7 +226,7 @@ export function HamiltonBand({
                 href={reportOfferHref}
                 className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-ink underline decoration-border underline-offset-[6px] hover:decoration-ink"
               >
-                Order a {REPORT_OFFER.name} {REPORT_PRICE_INLINE}
+                Request a {REPORT_OFFER.name}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             )}

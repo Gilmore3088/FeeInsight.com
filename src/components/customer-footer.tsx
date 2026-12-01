@@ -15,7 +15,6 @@ import { CONTACT_EMAIL, LEGAL_ENTITY_NAME, SITE_NAME, TRADEMARK_NOTICE } from "@
 export const FOOTER_LINKS: readonly { label: string; href: string }[] = [
   { label: "Product", href: "/for-institutions" },
   { label: "Reports", href: "/reports" },
-  { label: "Pricing", href: "/subscribe" },
   { label: "For consumers", href: "/for-consumers" },
   { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },

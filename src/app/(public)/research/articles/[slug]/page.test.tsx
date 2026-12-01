@@ -145,20 +145,20 @@ describe("research article page", () => {
     await renderPage();
     const summary = screen.getByText("How these numbers are built");
     expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
-    expect(screen.getAllByRole("link", { name: "See Hamilton plans" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Ask for a demo" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Request access" })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Ask for a demo" })).toBeNull();
   });
 
   it("keeps the paid report as one text link to the request form under Hamilton's band", async () => {
     await renderPage();
     const band = document.getElementById("hamilton-heading")!.closest("section")!;
     const report = within(band).getByRole("link", {
-      name: "Request the Competitive Fee Position Report, from $300",
+      name: "Request the Competitive Fee Position Report",
     });
     expect(report.getAttribute("href")).toBe("/reports?report=institution#request");
     const links = within(band).getAllByRole("link").map((link) => link.textContent);
-    expect(links[0]).toBe("See Hamilton plans");
-    expect(links.at(-1)).toBe("Request the Competitive Fee Position Report, from $300");
+    expect(links[0]).toBe("Request access");
+    expect(links.at(-1)).toBe("Request the Competitive Fee Position Report");
   });
 
   it("offers the sample report when it is live", async () => {

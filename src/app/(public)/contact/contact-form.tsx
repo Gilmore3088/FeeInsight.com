@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { HoneypotField, honeypotValue } from "@/components/public/honeypot-field";
 import { LEAD_HONEYPOT_FIELD } from "@/lib/lead-capture";
 import { readFirstTouch } from "@/lib/marketing-touch";
-import { REPORT_OFFER, REPORT_PRICE_INLINE } from "@/lib/constants";
+import { REPORT_OFFER } from "@/lib/constants";
 import { DEMO_REQUEST_NAV } from "@/components/nav-items";
 import { PAGE_HEADER } from "@/components/public/page-header";
 
@@ -13,7 +13,7 @@ const INQUIRY_TYPES = [
   // Pro first, the one-off report second (site v3 brief 03 section 4: Pro is the goal).
   // Short enough to show whole in the select at 375px (growth OS review M2).
   { value: "demo", label: "Hamilton demo" },
-  { value: "report", label: `${REPORT_OFFER.name} (${REPORT_PRICE_INLINE})` },
+  { value: "report", label: REPORT_OFFER.name },
   { value: "enterprise", label: "Hamilton (seats, invoicing)" },
   { value: "billing", label: "Billing or my subscription" },
   { value: "partnership", label: "Data licensing / API" },

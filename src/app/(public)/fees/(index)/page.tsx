@@ -7,7 +7,7 @@ import { FEE_FAMILIES, getDisplayName } from "@/lib/fee-taxonomy";
 import { getFeeDefinition } from "@/lib/fee-definitions";
 import { BreadcrumbJsonLd } from "@/components/breadcrumb-jsonld";
 import { PRODUCT_NAME, SITE_URL } from "@/lib/constants";
-import { DEMO_REQUEST_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { Logo } from "@/brand/components";
 import { getPublicFeeTypes, getPublicSnapshot } from "@/lib/public-stats";
 import { getCurrentUser } from "@/lib/auth";
@@ -253,7 +253,7 @@ export default async function BankFeeIndexPage({ searchParams }: PageProps) {
         <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 sm:px-6">
           <nav aria-label="Index sections" className="flex gap-1 text-[14px]">
             {[
-              { href: "#explorer", label: "Pricing" },
+              { href: "#explorer", label: "Fees" },
               { href: "#states", label: "States" },
               { href: "#institutions", label: "Institutions" },
               { href: "#catalog", label: "Categories" },
@@ -629,8 +629,8 @@ export default async function BankFeeIndexPage({ searchParams }: PageProps) {
               <Link href={PRO_PLANS_NAV.href} className="inline-flex min-h-11 items-center rounded-full bg-paper px-6 text-[15px] font-semibold text-ink">
                 {PRO_PLANS_NAV.label}
               </Link>
-              <Link href={DEMO_REQUEST_NAV.href} className="text-[15px] font-semibold text-on-ink underline decoration-on-ink/40 underline-offset-4 hover:decoration-on-ink">
-                {DEMO_REQUEST_NAV.label}
+              <Link href={SAMPLE_ANALYSIS_NAV.href} className="text-[15px] font-semibold text-on-ink underline decoration-on-ink/40 underline-offset-4 hover:decoration-on-ink">
+                {SAMPLE_ANALYSIS_NAV.label}
               </Link>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import { isInPaymentGrace } from "@/lib/access";
 import type { User } from "@/lib/auth";
-import { tierAmountLabel, type ProTier } from "@/lib/pro-tiers";
+import { type ProTier } from "@/lib/pro-tiers";
 
 /**
  * Self-serve API keys for Pro subscribers (James, 16 Oct 2026): the $300 and $500 plans
@@ -27,8 +27,11 @@ export const API_MONTHLY_CALLS_LABEL = API_MONTHLY_CALLS.toLocaleString("en-US")
  */
 export const BURST_CALLS_PER_MINUTE = 60;
 
-/** "$3,000 and $5,000 plans": the yearly prices of the plans that include the API. */
-export const API_PLANS_LABEL = `${API_INCLUDED_TIERS.map((tier) => tierAmountLabel(tier)).join(" and ")} plans`;
+/**
+ * How text names the Hamilton accounts that include the API. Never a price: no plans or prices
+ * appear on the site or in the API's own words (James, 2026-11-30).
+ */
+export const API_PLANS_LABEL = "Hamilton accounts with API access";
 
 export function apiIncludedInTier(tier: ProTier | null | undefined): boolean {
   return tier != null && API_INCLUDED_TIERS.includes(tier);

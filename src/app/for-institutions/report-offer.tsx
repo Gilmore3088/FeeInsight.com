@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { REPORT_OFFER, REPORT_PRICE_INLINE } from "@/lib/constants";
+import { REPORT_OFFER } from "@/lib/constants";
 import { SAMPLE_REPORT_HREF, SANS } from "@/app/landing-shared";
 import { EYEBROW, SECTION_H2, SECTION_INNER } from "./section-styles";
 import { REPORT_SHOWCASE } from "@/lib/report-showcase";
@@ -22,7 +22,7 @@ export function ReportOfferSection({ sampleLive }: { sampleLive: boolean }) {
             {REPORT_OFFER.name}
           </h2>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-soft">
-            Your fees against named local competitors in one PDF, {REPORT_PRICE_INLINE}, with no subscription.
+            Your fees against named local competitors in one PDF.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
             <ReportFormLink className="fi-btn fi-btn-secondary justify-center">

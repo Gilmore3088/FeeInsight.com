@@ -52,6 +52,13 @@ const nextConfig: NextConfig = {
         destination: "/reports/benchmark/national",
         permanent: false,
       },
+      // No plans or prices on the site (James, 2026-11-30): the old plans page, and every link
+      // still pointing at it, lands on the access request. Temporary, so it can come back.
+      {
+        source: "/subscribe",
+        destination: "/for-institutions#demo",
+        permanent: false,
+      },
     ];
   },
 

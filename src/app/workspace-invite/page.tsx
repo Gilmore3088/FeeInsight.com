@@ -159,11 +159,11 @@ export default async function WorkspaceInvitePage({
               <p className="text-[14px] leading-relaxed text-ink-muted">
                 Open the invite link the account owner sent you. No link? Ask them to invite this exact
                 email from Hamilton Settings.
-                {!hasAccess && " For a workspace of your own, see the Hamilton plans."}
+                {!hasAccess && " For a workspace of your own, ask for access."}
               </p>
               {!hasAccess && (
-                <Link href="/subscribe" className={utilityButton("secondary")}>
-                  See Hamilton plans
+                <Link href="/for-institutions#demo" className={utilityButton("secondary")}>
+                  Request access
                 </Link>
               )}
             </div>

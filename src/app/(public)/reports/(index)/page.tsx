@@ -31,7 +31,7 @@ export const revalidate = 86400;
 
 export const metadata: Metadata = {
   title: `${REPORT_OFFER.name} for Banks and Credit Unions`,
-  description: `See where your fees stand against your local competitors. The ${REPORT_OFFER.name}, from $${REPORT_OFFER.fromPriceUsd}, with a source for every figure.`,
+  description: `See where your fees stand against your local competitors. The ${REPORT_OFFER.name}, with a source for every figure.`,
 };
 
 const QUERY_DEADLINE_MS = 5_000;
@@ -128,10 +128,7 @@ export default async function ReportsPage() {
               )}
             </div>
             <p className="mt-5 flex flex-wrap gap-x-2 gap-y-1 text-[14px] text-ink-muted">
-              <span className="whitespace-nowrap">Starting at ${REPORT_OFFER.fromPriceUsd}</span>
-              <span className="whitespace-nowrap">
-                <span aria-hidden="true">· </span>No payment to request
-              </span>
+              <span className="whitespace-nowrap">No payment to request</span>
               <span className="whitespace-nowrap">
                 <span aria-hidden="true">· </span>Scope confirmed within one business day
               </span>
@@ -186,7 +183,7 @@ export default async function ReportsPage() {
               Get a custom competitive fee report.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">
-              Starting at ${REPORT_OFFER.fromPriceUsd}. We&apos;ll confirm your scope and price within one business day.
+              We&apos;ll confirm your scope within one business day.
             </p>
             <ul className="mt-6 space-y-3">
               {TRUST.map((item) => (

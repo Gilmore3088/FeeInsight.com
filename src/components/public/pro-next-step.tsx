@@ -1,2 +1,2 @@
-/** Where the Pro strip's link goes: the Pro plans on /subscribe (below Free and Report on a phone). */
-export const PRO_PLANS_HREF = "/subscribe#pro";
+/** Where the Hamilton strip's link goes: the access request (no plans or prices: James, 2026-11-30). */
+export const PRO_PLANS_HREF = "/for-institutions#demo";

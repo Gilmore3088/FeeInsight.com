@@ -86,7 +86,7 @@ describe("about copy", () => {
     expect(ABOUT_PRODUCTS.map((p) => p.name)).toEqual(["The Bank Fee Index", "Hamilton"]);
     expect(ABOUT_PRODUCTS[1].kind).toBe("The Fee Insight workspace");
     expect(ABOUT_PRODUCTS[0].role).toContain("with links to their source schedules");
-    expect(ABOUT_PRODUCTS[1].link).toEqual({ href: "/subscribe", label: "See Hamilton plans" });
+    expect(ABOUT_PRODUCTS[1].link).toEqual({ href: "/for-institutions#demo", label: "Request access" });
   });
 
   it("limits the no-recommendation line to the public index", () => {
