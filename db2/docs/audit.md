@@ -43,8 +43,10 @@ passed every step. Each step's number is passed / in.
 | Darwin | Darwin kept that fee | rejected, with Darwin's reason |
 | Deming | the fee is paired with the key line | under 60% alike and the name test fails; the products differ; the fee was paired with another key line (twin key line); paired with a fee at another price |
 
-Out of scope and the key's own defects are checked first, and counted apart, but only for a line
-that was lost: a line the reader
+Scope is a property of the key line: it is judged for every scored line, matched or not, and an
+out-of-scope line leaves the funnel at scope and is in no later step's count, so `outOfScopeLines`
+is the same for every run on one key. The key's own defects are checked next, only for a line that
+was lost: a line the reader
 matched is matched whatever its quote looks like. "Its own stored text" is the text the line was
 recorded from; when the run does not have it (Atlas `--key-texts`, the CLI's `--texts`), that check
 is skipped and said so, never passed.
@@ -55,7 +57,8 @@ its name and every figure are on one page but not together (a table whose column
 separately); or not at all. Whole and near count as printed.
 
 A key quote often runs on over several fees. Its **own cell** is the cell that prints the key's
-price and the cells of words just before it, back to the previous priced cell; its **own name** is
+price (for a free or varying line, the cell that says free, no charge or varies) and the cells of
+words just before it, back to the previous priced cell; its **own name** is
 that part before the price, with brackets and conditions ("waived", "unless", "if", "when",
 "except") left out. Loan, mortgage and credit-card words are looked for in the own name only, so
 another fee's loan words, or "waived for members with a loan", do not put a line out of scope; a
@@ -63,7 +66,8 @@ another fee's loan words, or "waived for members with a loan", do not put a line
 
 A reader fee stands on a key line's printed line when the two quotes are the same words, or the
 reader's quote is 60% alike the key's own cell: then a different family, unit or price is Knox's
-misreading. When the reader's quote only sits inside a longer key quote, it stands on the line only
+misreading, but only when the reader's fee name shares a word with the key's own name; a fee of
+another name is another fee, and the key line is "nothing reported". When the reader's quote only sits inside a longer key quote, it stands on the line only
 at the key's price and not in another known family; otherwise it is another fee of the run-on line,
 and the key line is "nothing reported".
 

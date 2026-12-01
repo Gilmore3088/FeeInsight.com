@@ -127,9 +127,9 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
     ['deming', 'ok'], ['audit', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
   ]);
   // Deming's step audit ran after the score: one number per step, and its files in the run folder.
-  assert.equal(record.steps!.knoxReadRecallPct, 100);
+  // This key names its lines in free words, not a family's key names, so every line is out of scope.
+  assert.equal(record.steps!.outOfScopeLines, 4);
   assert.equal(record.steps!.keyDefects, 0);
-  assert.equal(record.steps!.outOfScopeLines, 0);
   assert.ok(existsSync(stage(record, 'audit').outputs.md));
   assert.deepEqual(record.comparison.stepDrops, []);
   assert.equal(stage(record, 'hamilton').counts.published, 4);

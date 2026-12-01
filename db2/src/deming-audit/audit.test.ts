@@ -213,3 +213,25 @@ test('should_write_audit_json_and_one_table_per_step', () => {
   assert.equal(JSON.parse(readFileSync(paths.json, 'utf8')).lines.length, 12);
   assert.equal(auditMarkdown(a, 'run-1'), md);
 });
+
+test('should_count_scope_for_every_scored_line_matched_or_not', () => {
+  const lines = [keyLine(1, 7, 'other fee', 'NSF Fee | $30.00 per item', 'flat', 30), ...LINES.slice(1)];
+  const a = auditRun(input({ key: { ...KEY, lines } }));
+  const l = a.lines[0];
+  assert.equal(l.outcome, 'matched');
+  assert.equal(l.scope, 'outside the families');
+  assert.deepEqual(a.steps.slice(0, 2).map((s) => [s.step, s.in, s.lost]), [['scope', 11, 2], ['key', 9, 1]]);
+  assert.equal(a.headline.outOfScopeLines, 2);
+});
+
+test('should_find_a_free_lines_own_cell_by_its_free_words', () => {
+  const line = keyLine(1, 7, 'notary fee', 'Wire Fee | $15.00 | Notary | Free', 'free', null);
+  assert.equal(ownCell(line.quote, line), 'Notary | Free');
+});
+
+test('should_not_call_a_fee_with_another_name_a_misreading_of_the_key_line', () => {
+  const other = fee('research_copy', 'Research', 'Stop Payment | $25.00', 25);
+  const a = auditRun(input({ knox: [other], verdicts: [{ ...other, verdict: 'kept', reason: 'confirmed' }], reports: [{ textId: 7 }] }));
+  const l = lineOf(a, 'Stop Payment | $25.00');
+  assert.deepEqual([l.step, l.reason], ['knox_read', 'nothing reported on the line']);
+});

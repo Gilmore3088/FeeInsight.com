@@ -51,13 +51,16 @@ function grouped<T>(items: T[], keyOf: (t: T) => string, example: (t: T) => stri
     }));
 }
 
-/** The funnel: a line lost at a step passed every step before it; a matched line passed them all. */
+/** The funnel: a line lost at a step passed every step before it; a matched line passed them all.
+ * Scope is a property of the key line: an out-of-scope line leaves at scope, matched or not, so
+ * the scope count is the same for every run on one key. */
 export function stepCards(lines: LineTrace[]): StepCard[] {
   const scored = lines.filter((l) => l.outcome !== 'unscored');
+  const stepOf = (l: LineTrace) => (l.scope ? 'scope' : l.step);
   return STEPS.map((step, at) => {
-    const reaching = scored.filter((l) => l.step == null || STEPS.indexOf(l.step) >= at);
-    const lost = reaching.filter((l) => l.step === step);
-    const reasons = grouped(lost, (l) => l.reason ?? '', (l) => `inst ${l.institutionId}, ${l.feeName}, ${l.price}: "${cut(l.quote)}"${l.detail ? ` (${l.detail})` : ''}`)
+    const reaching = scored.filter((l) => { const s = stepOf(l); return s == null || STEPS.indexOf(s) >= at; });
+    const lost = reaching.filter((l) => stepOf(l) === step);
+    const reasons = grouped(lost, (l) => (step === 'scope' ? l.scope : l.reason) ?? '', (l) => `inst ${l.institutionId}, ${l.feeName}, ${l.price}: "${cut(l.quote)}"${l.detail ? ` (${l.detail})` : ''}`)
       .map((g) => ({ reason: g.key, count: g.count, institutions: g.institutions, examples: g.examples }));
     return { step, in: reaching.length, passed: reaching.length - lost.length, lost: lost.length, reasons };
   });

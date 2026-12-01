@@ -22,10 +22,13 @@ const CONDITION = /\b(?:waived|unless|if|when|except)\b/i;
 /** The words that name a fee in its own cell: before its price, before any condition. */
 export function ownName(quote: string, price: Pick<FeeLine, 'priceKind' | 'amountUsd' | 'ratePct'>): string {
   const cell = ownCell(quote, price);
-  return cell.split(/\$|\d+(?:\.\d+)?\s*%/)[0].replace(/\([^)|]*\)?/g, ' ').split(CONDITION)[0];
+  return cell.split(/\$|\d+(?:\.\d+)?\s*%|\b(?:free|no (?:charge|fee|cost)|n\/c|varies)\b/i)[0].replace(/\([^)|]*\)?/g, ' ').split(CONDITION)[0];
 }
 
 const CELLS = /\||\n|\t|;/;
+// The words that print a free or a varying price, for finding a free or varying fee's own cell.
+const FREE_WORDS = /\b(free|no (?:charge|fee|cost)|n\/c|none|waived|complimentary)\b/i;
+const VARIES_WORDS = /\b(var(?:y|ies|iable)|depend|based on|see )/i;
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 /** The part of a quote that is this fee's own: the cell that prints its price and the cells of
@@ -36,9 +39,12 @@ export function ownCell(quote: string, price: Pick<FeeLine, 'priceKind' | 'amoun
   const cells = quote.split(CELLS);
   const figs = cells.map((c) => figuresIn(c));
   const priced = (i: number) => figs[i].money.length + figs[i].percents.length > 0;
-  const at = cells.findIndex((_, i) => (price.priceKind === 'rate'
-    ? figs[i].percents.some((p) => price.ratePct != null && near(p, price.ratePct))
-    : figs[i].money.some((m) => price.amountUsd != null && near(m, price.amountUsd))));
+  const at = cells.findIndex((c, i) => {
+    if (price.priceKind === 'rate') return figs[i].percents.some((p) => price.ratePct != null && near(p, price.ratePct));
+    if (price.priceKind === 'free') return FREE_WORDS.test(c) || figs[i].money.some((m) => near(m, 0));
+    if (price.priceKind === 'varies') return VARIES_WORDS.test(c);
+    return figs[i].money.some((m) => price.amountUsd != null && near(m, price.amountUsd));
+  });
   if (at < 0) return cells.find((c) => /[a-z]/i.test(c)) ?? quote;
   let from = at;
   while (from > 0 && !priced(from - 1)) from--;

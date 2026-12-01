@@ -18,6 +18,7 @@ export interface Row { family: string; record: FeeRecord; verdict?: 'kept' | 're
 
 export interface LineTrace {
   index: number;                 // the line's place in the key's `lines`
+  scope: string | null;          // why the key line is outside what DB2 reads, matched or not
   institutionId: number;
   family: string | null;
   feeName: string;
@@ -82,9 +83,11 @@ export function sameLine(a: string, b: string): boolean {
  * price and not in another known family: otherwise it is another fee on the run-on line. */
 function onKeyLine(k: FeeLine, r: FeeLine): boolean {
   if (!sameLine(k.quote, r.quote)) return false;
-  if (squash(k.quote) === squash(r.quote) || overlap(ownCell(k.quote, k), r.quote) >= SAME_FEE) return true;
+  const alike = squash(k.quote) === squash(r.quote) || overlap(ownCell(k.quote, k), r.quote) >= SAME_FEE;
   const kf = familyOf(k, true), rf = familyOf(r, false);
-  return !(kf && rf && kf !== rf) && samePrice(k, r);
+  if (!alike && ((kf && rf && kf !== rf) || !samePrice(k, r))) return false;
+  // A difference is a misreading only when the reader's fee name shares a word with the key's own name.
+  return misread(k, r) == null || overlap(ownName(k.quote, k), r.feeName) > 0;
 }
 
 const rowKey = (r: Row) => `${r.record.sourceDocumentId}|${r.family}|${r.record.feeName}|${r.record.quote}|${priceKey(r.record)}`;
@@ -131,7 +134,7 @@ export function traceInstitution(input: InstitutionInput): { lines: LineTrace[];
     const s = scoredIdx.indexOf(i);
     const t: LineTrace = {
       index: i, institutionId: l.institutionId, family: familyOf(k, true), feeName: l.feeName, quote: l.quote,
-      price: priceText(k), outcome: 'lost', step: null, reason: null, detail: null,
+      price: priceText(k), outcome: 'lost', step: null, reason: null, detail: null, scope: null,
       magellan: { documents: docs.length, printed: bestFound(docs, l.quote, (d) => d.pages.flatMap((p) => p.anyTexts)) },
       rosetta: {
         printed: bestFound(docs, l.quote, (d) => d.pages.flatMap((p) => p.texts)), page: null, method: null, ocrConfidence: null,
@@ -166,11 +169,11 @@ export function traceInstitution(input: InstitutionInput): { lines: LineTrace[];
     }
     const fp = jF.pairs.find((p) => p.k === s);
     t.deming = fp ? (samePrice(k, finalLines[fp.r]) ? 'matched' : 'wrong_price') : 'not_paired';
+    t.scope = outOfScope(l);
     if (t.deming === 'matched') { t.outcome = 'matched'; lines.push(t); return; }
 
     // Lost: the first step that went wrong, the key's own errors first.
-    const scope = outOfScope(l);
-    if (scope) lose('scope', scope);
+    if (t.scope) lose('scope', t.scope);
     const defect = keyDefect(l, input.ownTexts.get(l.textId));
     if (defect) lose('key', defect);
     if (!docs.length) lose('magellan', `no document stored for the institution${input.notFetched ? ` (${input.notFetched})` : ''}`);
