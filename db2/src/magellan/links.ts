@@ -10,16 +10,18 @@ export interface Link { url: string; text: string }
 const FEE_WORDS: [RegExp, number][] = [
   [/fee[\s_-]*schedule|schedule[\s_-]*of[\s_-]*(fees|charges)/i, 10],
   [/truth[\s_-]*in[\s_-]*savings|\btis\b/i, 6],
-  [/service[\s_-]*(fees|charges)|fees?[\s_-]*(and|&)[\s_-]*charges/i, 6],
+  [/service[\s_-]*(fees?|charges?)|fees?[\s_-]*(and|&)[\s_-]*charges/i, 6],
   [/\bfees?\b/i, 5],
   [/overdraft|\bnsf\b|insufficient/i, 4],
   [/disclosures?/i, 4],
+  [/deposit[\s_-]*products?/i, 5],
   [/account[\s_-]*agreement|deposit[\s_-]*agreement|terms[\s_-]*and[\s_-]*conditions/i, 3],
+  [/\bcra\b|community[\s_-]*reinvestment|public[\s_-]*file/i, 3],
   [/\brates?\b|pricing/i, 2],
   [/checking|savings|compare[\s_-]*accounts|faq/i, 2],
   [/forms|documents|resources|library/i, 2],
 ];
-const OUT_OF_SCOPE = /mortgage|home[\s_-]*loan|heloc|auto[\s_-]*loan|\bloans?\b|trust[\s_-]*services|wealth|invest|insurance/i;
+const OUT_OF_SCOPE = /mortgage|home[\s_-]*loan|heloc|auto[\s_-]*loan|\bloans?\b|trust[\s_-]*services|wealth|\binvest|insurance/i; // "reinvestment" (CRA) is not investing
 // Pages a public reader never needs: signing in, applying, or sending something.
 const SKIP = /log[\s_-]*in|sign[\s_-]*in|sign[\s_-]*on|logon|log[\s_-]*on|login|signin|register|enroll|apply|open[\s_-]*an?[\s_-]*account|contact[\s_-]*us|careers|\.(jpg|jpeg|gif|svg|css|js|zip|mp4|mp3)(\?|$)/i;
 
@@ -45,7 +47,33 @@ export function extractLinks(html: string, base: string): Link[] {
   for (const m of html.matchAll(/<(?:iframe|embed|object)\b[^>]*\b(?:src|data)\s*=\s*("([^"]*)"|'([^']*)')/gi)) {
     add(m[2] ?? m[3] ?? '', 'embedded document');
   }
+  for (const l of scriptedLinks(html)) add(l.url, l.text);
   return [...out.values()];
+}
+
+const SCRIPTED_TEXT_CHARS = 500;
+// A quoted address inside an onclick: a full or rooted address, or a file name with a page or
+// document extension.
+const QUOTED_ADDRESS = /(['"])((?:https?:\/\/|\.{0,2}\/)[^'"\s]+|[^'"\s()]+\.(?:pdf|docx?|html?|aspx?|php)(?:\?[^'"\s]*)?)\1/i;
+
+/** Links a page holds in a `data-href` attribute or an `onclick` handler (a button that opens a
+ * file), with the element's text. Addresses are read as text; nothing on the page is run. */
+function scriptedLinks(html: string): Link[] {
+  const out: Link[] = [];
+  for (const m of html.matchAll(/<([a-z][a-z0-9]*)\b([^>]*)>/gi)) {
+    const tag = m[2];
+    if (!/(?:data-href|onclick)\s*=/i.test(tag)) continue;
+    const dataHref = attr(tag, 'data-href');
+    const onclick = decodeEntities(attr(tag, 'onclick'));
+    const url = dataHref || QUOTED_ADDRESS.exec(onclick)?.[2] || '';
+    if (!url) continue;
+    const after = m.index! + m[0].length;
+    const rest = html.slice(after, after + SCRIPTED_TEXT_CHARS);
+    const close = rest.search(new RegExp(`</${m[1]}\\s*>`, 'i'));
+    const inner = close >= 0 ? rest.slice(0, close).replace(/<[^>]*>/g, ' ').trim() : '';
+    out.push({ url, text: inner || attr(tag, 'title') || attr(tag, 'aria-label') });
+  }
+  return out;
 }
 
 /** The addresses in a site map or site map index. */

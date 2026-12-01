@@ -61,6 +61,8 @@ export interface InstitutionState {
   // home page landed and where its stored sources sit), and how many runs in a row its site was
   // down or busy.
   seenHosts?: string[];
+  // The home host and where the home page landed: only a refusal there blocks the institution.
+  homeHosts?: string[];
   busyRuns?: number;
   refusedElsewhere?: string[];   // other hosts that refused a chosen source when nothing was kept
 }

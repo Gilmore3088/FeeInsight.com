@@ -47,8 +47,48 @@ that is not). Without an institution list nothing is fetched and the stage is ma
 
 Rosetta's stage writes `documents.json` beside the other stage files: for each document, whose it
 is, when it was fetched (Magellan's fetch date for a stored file; the `fetchedAt` of a stored
-text when the copy gives one, otherwise unknown) and where it came from (stored text, stored file
-or casebook). Hamilton reads it for the 90-day rule and to leave casebook excerpts out.
+text when the copy gives one, otherwise unknown) and where it came from (stored text, stored file,
+person supplied or casebook). Hamilton reads it for the 90-day rule and to leave casebook excerpts out.
+
+## Files a person supplied
+Some institutions refuse automated visitors, so Magellan marks them `blocked_for_automation` and
+puts them on the review list. A person can download such an institution's fee schedule by hand
+and give it to the cycle with `--supplied-files <dir>` (`supplied.ts`):
+
+```
+<dir>/manifest.json          [{ "institutionId": 80, "file": "fee-schedule.pdf",
+                                "sourceUrl": "https://...", "obtainedAt": "2026-12-01", "note": "..." }]
+<dir>/<institutionId>/<file>
+```
+
+`sourceUrl` is where the person got the file and `obtainedAt` when; it stands as the fetch date,
+so Hamilton's 90-day rule applies. Each file gets an id in the stored-file range from its
+institution and bytes, as Magellan's files do, and goes to Rosetta, Knox and Darwin like any
+fetched file. `documents.json` labels it `person_supplied`; the Rosetta stage counts it
+(`personSupplied`), names the folder and file count in its inputs, and writes
+`supplied-files.json` (each file's address and source). Hamilton gives it no special trust: the
+quote check, Darwin and every publish rule apply as to a fetched file. A file whose bytes
+Magellan already stored for the same institution is read once, as Magellan's
+(`suppliedAlreadyFetched`). `--supplied-files` needs `--institutions`: each entry must name an
+institution on that list. Each of these is a Rosetta failure naming the item (`suppliedNotRead`),
+so nothing is dropped silently:
+- a missing manifest, or an entry without a source address;
+- an `obtainedAt` that is not a strict ISO date (`2026-12-01` or `2026-12-01T10:15:00Z`), names a
+  day that does not exist (`2026-02-30`), or is in the future;
+- an institution not on the list, or a listed file that is not there, or whose name differs from
+  the file's in case only (names must match exactly);
+- a link (file, institution folder or manifest), or anything whose real path is outside the folder
+  (a hard link cannot be told from a real file, so copy files in; never hard-link them);
+- a file in an institution folder that the manifest does not list;
+- anything at the top level other than `manifest.json` and institution folders named by id.
+
+Entries starting with a dot (`.git`, `.DS_Store`) are skipped. A file whose `sourceUrl` is not on
+the institution's site (its home page's registrable domain, subdomains included) is still read,
+since a schedule may sit on a document host. It is counted (`suppliedSourceOffSite`) and named
+in the Rosetta stage's note in the run record, for a person to confirm. Without the option
+nothing is supplied. Deming's standalone audit command
+(`src/deming-audit/cli.ts`) still reads only `magellan-files.json`; the audit inside the cycle
+sees supplied files.
 
 ## The casebook in every cycle
 The casebook's own texts (`casebookTexts`) are read in the same cycle as the practice texts, by

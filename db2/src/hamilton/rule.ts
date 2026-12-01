@@ -49,8 +49,9 @@ export function runBlock(run: RunGate): string | null {
 }
 
 /** Where a document came from, as Atlas records it. Fees from casebook excerpts are tests and
- * are never published. */
-export type Origin = 'stored_text' | 'stored_file' | 'casebook';
+ * are never published. A person-supplied file gets no special trust: the same rule as any
+ * fetched document, with the date the person got it as its fetch date. */
+export type Origin = 'stored_text' | 'stored_file' | 'person_supplied' | 'casebook';
 export interface DocumentInfo {
   institutionId: number; fetchedAt: string | null; origin: Origin;
   ocrPages?: number[];           // pages whose text was read from the image (Rosetta's OCR)

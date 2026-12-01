@@ -111,8 +111,10 @@ export interface FileDocument {
   institutionId: number;
   filePath: string;
   format: Format;
-  fetchedAt?: string | null;       // when Magellan fetched it
-  url?: string | null;             // the address Magellan fetched it from
+  fetchedAt?: string | null;       // when Magellan fetched it, or when a person got it
+  url?: string | null;             // the address Magellan fetched it from, or a person got it from
+  origin?: 'person_supplied';      // set only for a file a person supplied (supplied.ts)
+  sourceUrl?: string;              // where a person-supplied file came from (the same as url)
 }
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and

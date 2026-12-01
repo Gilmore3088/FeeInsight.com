@@ -9,7 +9,9 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import { MAX_BYTES, PRODUCT_TOKEN, type Fetcher, type FetchResult } from './fetcher.ts';
 import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, robotsDirective,
   sitemapUrls } from './links.ts';
-import { candidateLines, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
+import { candidateLines, deeperMessage, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
+import { searchDeeper } from './deeper.ts';
+import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
 
@@ -17,7 +19,7 @@ export const MAX_TURNS = 6;           // model calls per institution
 export const MAX_FETCHES = 25;        // page and file requests per institution (robots.txt not counted)
 export const MAX_REPLY_TOKENS = 1200;
 export const MAX_CANDIDATES = 40;     // links shown to the model at a time
-const MAX_SITEMAPS = 3;
+export const MAX_SITEMAPS = 3;        // site map files read by the first search
 const MAX_OPEN = 3, MAX_STORE = 5;
 
 export interface MagellanContext {
@@ -40,6 +42,7 @@ export interface InstitutionReport {
   costUsd: number;
   fetches: number;
   note: string;
+  deeper?: { sitemaps: number; pages: number; links: number }; // the deeper search, when it ran
 }
 
 type Reply = { action: 'open'; n: number[] } | { action: 'store'; docs: any[] } | { action: 'done'; note: string } | null;
@@ -66,19 +69,30 @@ class Session {
   refusal: string | null = null;   // the institution's own site refused: blocked for automation
   ownBusy: string | null = null;   // the institution's own site is down or busy: try next run
   disallowed = 0;                  // addresses the model chose that robots.txt forbids
-  otherRefusals = new Set<string>(); // other sites that refused a source the model chose
-  ownHosts: Set<string>;
+  otherRefusals = new Set<string>(); // other hosts that refused a source the model chose
+  ownHosts: Set<string>;             // every host the institution was seen on (memory only)
+  homeHosts: Set<string>;            // its configured home host, and landing hosts on its domain (kept)
+  runHomeHosts = new Set<string>();  // a landing host on another domain: home for this run only
 
   ctx: MagellanContext;
   inst: InstitutionInput;
   shown = new Set<number>();
+  fetched = new Set<string>();       // addresses asked for in this session
+  sitemapQueue: string[] = [];
+  sitemapsRead = 0;
+  sitemapsSeen = new Set<string>();  // site map addresses asked for or landed on
 
   constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string) {
     this.ctx = ctx;
     this.inst = inst;
-    // The institution's own hosts: its home page, where the home page landed before, and where its
-    // stored sources sit. A refusal on any of them is the institution's own.
-    this.ownHosts = new Set([siteOf(inst.homeUrl), ...(ctx.state.institutions[String(inst.id)]?.seenHosts ?? []),
+    const prev = ctx.state.institutions[String(inst.id)];
+    // Only the home host (and where the home page landed) speaks for the institution: a refusal
+    // or outage there blocks or pauses it. Any other host, a subdomain too, is skipped on its own.
+    // Only landing hosts on the configured home host's registrable domain are kept across runs.
+    const domain = registrableDomain(inst.homeUrl);
+    this.homeHosts = new Set([siteOf(inst.homeUrl),
+      ...(prev?.homeHosts ?? []).filter((h) => registrableDomain(h) === domain)]);
+    this.ownHosts = new Set([...this.homeHosts, ...(prev?.seenHosts ?? []),
       ...ctx.state.documents.filter((d) => d.institutionId === inst.id && !d.refusedAt).map((d) => siteOf(d.url))]);
     // Hosts that refused in earlier runs are never asked again, also as a redirect hop.
     for (const [host, h] of Object.entries(ctx.state.refusedHosts ?? {})) {
@@ -93,19 +107,32 @@ class Session {
     if (!inst) return;
     for (const d of this.stored) this.ownHosts.add(siteOf(d.url));
     inst.seenHosts = [...this.ownHosts].sort();
+    inst.homeHosts = [...this.homeHosts].sort();
     inst.busyRuns = this.ownBusy ? (inst.busyRuns ?? 0) + 1 : 0;
   }
 
-  /** The institution's own site, by host without "www.", counting subdomains. */
-  isOwn(host: string): boolean {
+  /** The institution's home host, without "www.". A subdomain is not the home host. */
+  isHome(host: string): boolean {
     const h = siteOf(`https://${host}`);
-    return [...this.ownHosts].some((o) => h === o || h.endsWith(`.${o}`) || o.endsWith(`.${h}`));
+    return this.homeHosts.has(h) || this.runHomeHosts.has(h);
+  }
+
+  /** The same site as the home page: the home host or one of its subdomains. */
+  isSameSite(url: string): boolean {
+    return [...this.homeHosts, ...this.runHomeHosts].some((o) => onSite(url, o));
+  }
+
+  /** Where the home page landed: kept as home when on the configured domain, else this run only. */
+  landedOn(url: string): void {
+    this.ownHosts.add(siteOf(url));
+    const same = registrableDomain(url) === registrableDomain(this.inst.homeUrl);
+    (same ? this.homeHosts : this.runHomeHosts).add(siteOf(url));
   }
 
   /** Every request goes through here, so the budget and refusals are counted in one place. A
-   * refusal or outage of the institution's own site stops the work on it; one of another host
-   * (a document host, say) only skips that source. Any refusal on the way to the home page is
-   * the institution's own. */
+   * refusal or outage of the home host stops the work on the institution; one of any other host
+   * (a subdomain or a document host) only skips that source, and the host is never asked again.
+   * Any refusal on the way to the home page is the institution's own. */
   async get(url: string, home = false): Promise<FetchResult> {
     if (this.refusal) return { kind: 'refused', url, host: '', reason: this.refusal };
     if (this.report.fetches >= MAX_FETCHES) {
@@ -119,6 +146,7 @@ class Session {
         reason: `${known.reason}, at ${known.at} (institution ${known.institutionId}); not asked again` };
     } else {
       this.report.fetches++;
+      this.fetched.add(url);
       r = await this.ctx.fetcher.get(url);
     }
     // Every host the fetcher saw refuse (a robots.txt redirect hop too) is kept for later runs.
@@ -127,8 +155,8 @@ class Session {
         (this.ctx.state.refusedHosts ??= {})[host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason };
       }
     }
-    if (r.kind === 'ok' && home) this.ownHosts.add(siteOf(r.url));
-    const own = (r.kind === 'refused' || r.kind === 'busy') && (home || this.isOwn(r.host));
+    if (r.kind === 'ok' && home) this.landedOn(r.url);
+    const own = (r.kind === 'refused' || r.kind === 'busy') && (home || this.isHome(r.host));
     if (r.kind === 'refused' && !own) this.otherRefusals.add(r.host);
     if (r.kind === 'refused' && own) this.refusal = `host ${r.host}: ${r.reason}`;
     if (r.kind === 'busy' && own) this.ownBusy = `host ${r.host}: ${r.reason}`;
@@ -158,10 +186,30 @@ class Session {
   }
 
   async readSitemaps(origin: string) {
-    const queue = [...new Set([...(await this.ctx.fetcher.sitemapsOf(origin)), `${origin}/sitemap.xml`])];
-    for (let i = 0; i < queue.length && i < MAX_SITEMAPS && !this.stopped(); i++) {
-      const r = await this.get(queue[i]);
+    // The site maps robots.txt names, then always the home site's /sitemap.xml: a named one may
+    // fail, refuse, be partial (news only), be empty or be a soft-404 page. When /sitemap.xml
+    // redirects to a site map already read, its contents are not read twice.
+    this.sitemapQueue = [...new Set([...(await this.ctx.fetcher.sitemapsOf(origin)), `${origin}/sitemap.xml`])];
+    await this.readMoreSitemaps(MAX_SITEMAPS, false);
+  }
+
+  /** Reads queued site maps until `upTo` have been read in all. With `sameSiteOnly`, only site
+   * maps and addresses on the home page's own site are used (the deeper search). Returns how
+   * many site map files this call fetched. */
+  async readMoreSitemaps(upTo: number, sameSiteOnly: boolean): Promise<number> {
+    let read = 0;
+    const queue = this.sitemapQueue;
+    while (this.sitemapsRead < upTo && queue.length && !this.stopped()) {
+      const next = queue.shift()!;
+      if (this.sitemapsSeen.has(next) || (sameSiteOnly && !this.isSameSite(next))) continue;
+      this.sitemapsSeen.add(next);
+      this.sitemapsRead++;
+      read++;
+      const r = await this.get(next);
       if (r.kind !== 'ok') continue;
+      // A redirect to a site map already read (the same index listed twice) is not read again.
+      if (r.url !== next && this.sitemapsSeen.has(r.url)) continue;
+      this.sitemapsSeen.add(r.url);
       let xml: string;
       try {
         const zipped = r.body[0] === 0x1f && r.body[1] === 0x8b;
@@ -175,8 +223,9 @@ class Session {
         queue.push(...urls.sort((a, b) => feeScore({ url: b, text: '' }) - feeScore({ url: a, text: '' })));
         continue;
       }
-      for (const u of urls) this.addCandidate(u, '', 'site map', ['site map'], 2);
+      for (const u of urls) if (!sameSiteOnly || this.isSameSite(u)) this.addCandidate(u, '', 'site map', ['site map'], 2);
     }
+    return read;
   }
 
   async open(ns: number[]): Promise<string> {
@@ -276,24 +325,42 @@ export async function findSources(ctx: MagellanContext, inst: InstitutionInput, 
   return finish(s, home);
 }
 
+/** The search: the model's turns, then, when no fee schedule was stored and turns are left, the
+ * deeper search in plain code, whose new links go back to the model in the same conversation and
+ * the same turn budget. */
 async function converse(s: Session, homeHtml: string) {
   const messages: Message[] = [{ role: 'user', content: firstMessage(s.inst.name, s.inst.homeUrl, s.nextCandidates(), pageGlimpse(homeHtml, 800)) }];
-  for (let turn = 1; turn <= MAX_TURNS; turn++) {
+  const next = await talk(s, messages, 1);
+  if (next > MAX_TURNS || s.stopped() || s.stored.some((d) => d.role === 'primary')) return;
+  const d = await searchDeeper(s, MAX_SITEMAPS);
+  s.report.deeper = { sitemaps: d.sitemaps, pages: d.pages, links: d.found.length };
+  if (!d.found.length || s.stopped()) return;
+  messages.push({ role: 'user', content: deeperMessage(d.found, MAX_FETCHES - s.report.fetches, MAX_TURNS - next + 1) });
+  await talk(s, messages, next);
+}
+
+/** The model's turns from `first` on. Returns the next turn number (over MAX_TURNS when used up). */
+async function talk(s: Session, messages: Message[], first: number): Promise<number> {
+  for (let turn = first; turn <= MAX_TURNS; turn++) {
     const text = await s.ask(messages);
     messages.push({ role: 'assistant', content: text });
     const reply = parseReply(text);
-    if (reply?.action === 'done') { s.report.note = `done on turn ${turn}: ${reply.note}`.trim(); return; }
+    if (reply?.action === 'done') {
+      s.report.note = [s.report.note, `done on turn ${turn}: ${reply.note}`.trim()].filter(Boolean).join('; ');
+      return turn + 1;
+    }
     let answer = !reply ? 'That was not one JSON object with "action" set to "open", "store" or "done". Reply with one JSON object only.'
       : reply.action === 'open' ? await s.open(reply.n) : await s.store(reply.docs);
-    if (s.refusal) { s.report.note = `stopped on turn ${turn}: the site refused automated visitors`; return; }
-    if (s.ownBusy) { s.report.note = `stopped on turn ${turn}: the site is down or busy`; return; }
+    if (s.refusal) { s.report.note = `stopped on turn ${turn}: the site refused automated visitors`; return MAX_TURNS + 1; }
+    if (s.ownBusy) { s.report.note = `stopped on turn ${turn}: the site is down or busy`; return MAX_TURNS + 1; }
     const more = s.nextCandidates();
     if (more.length) answer += `\n\nMore links (${more.length}):\n${candidateLines(more)}`;
     answer += `\n\nFetches left: ${MAX_FETCHES - s.report.fetches}. Turns left: ${MAX_TURNS - turn}.`;
     if (turn === MAX_TURNS - 1) answer += ' Your next reply is your last: store what you need, or say done.';
     messages.push({ role: 'user', content: answer });
   }
-  s.report.note = `turn budget of ${MAX_TURNS} used`;
+  s.report.note = [s.report.note, `turn budget of ${MAX_TURNS} used`].filter(Boolean).join('; ');
+  return MAX_TURNS + 1;
 }
 
 /** Sets the institution's status from what happened, in plain code. */
@@ -345,9 +412,9 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
 /** Re-fetch each stored source older than 90 days; fresher ones are left alone. Same bytes: the
  * fetch date moves on. New bytes: a new row with the labels carried over, the old one superseded.
  * A source the site says is gone (404, 410), or that now says noindex, is superseded and sends the
- * institution back to a full find. A refusal by a host the institution was seen on blocks it. A
- * refusal by any other host (a redirect elsewhere) marks that row, so it is not asked again and
- * sits on the review list. Anything else (busy, forbidden, out of budget) leaves the row as it is,
+ * institution back to a full find. A refusal by the home host blocks it. A refusal by any other
+ * host (a subdomain, a document host, a redirect elsewhere) marks that row, so it is not asked
+ * again and sits on the review list. Anything else (busy, forbidden, out of budget) leaves the row as it is,
  * noted, to be tried next run. No model call unless a full find follows. */
 export async function refreshSources(ctx: MagellanContext, inst: InstitutionInput): Promise<InstitutionReport> {
   const s = new Session(ctx, inst, 'refresh');
@@ -371,8 +438,8 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       d.notes = [d.notes, `${noindex ? 'now asks not to be indexed' : 'gone'} at ${now}: ${why}`].filter(Boolean).join('; ');
       return findSources(ctx, inst, `refresh, then find (${d.url}: ${why})`);
     }
-    // Counted for a host other than the home page's (an outage of the home site is busyRuns).
-    if (r.kind === 'disallowed' || (r.kind === 'busy' && !sameSite(r.host, siteOf(inst.homeUrl)))) {
+    // Counted for a host other than the home host (an outage of the home host is busyRuns).
+    if (r.kind === 'disallowed' || (r.kind === 'busy' && !s.isHome(r.host))) {
       d.unavailableRuns = (d.unavailableRuns ?? 0) + 1;
       if (d.unavailableRuns >= UNAVAILABLE_RUNS_FOR_REVIEW) {
         d.notes = [d.notes, `unavailable ${d.unavailableRuns} runs in a row (${r.reason}); no longer retried; on the review list`].filter(Boolean).join('; ');
@@ -408,14 +475,4 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
 
 function hostOf(url: string): string {
   try { return new URL(url).host; } catch { return ''; }
-}
-
-function sameSite(host: string, site: string): boolean {
-  const h = siteOf(`https://${host}`);
-  return h === site || h.endsWith(`.${site}`);
-}
-
-/** A host without a leading "www.", so the home page and its own subdomains count as one site. */
-function siteOf(url: string): string {
-  try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return url; }
 }

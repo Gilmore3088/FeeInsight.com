@@ -4,7 +4,7 @@
 
 import { CONTENT_KINDS } from './store.ts';
 
-export const MAGELLAN_PROMPT_VERSION = 'magellan-prompt-1';
+export const MAGELLAN_PROMPT_VERSION = 'magellan-prompt-2';
 
 export const SYSTEM_PROMPT = `You are Magellan. Your one job: for one bank or credit union, find its current
 consumer fee schedule and its other public fee sources, so they can be stored and read later.
@@ -39,6 +39,14 @@ export interface Candidate { n: number; url: string; text: string; foundOn: stri
 
 export function candidateLines(cands: Candidate[]): string {
   return cands.map((c) => `[${c.n}] ${c.text || '(no text)'} | ${c.url} | found on ${c.foundOn}`).join('\n');
+}
+
+/** After "done" with no fee schedule stored: the links plain code's deeper search found. */
+export function deeperMessage(cands: Candidate[], fetchesLeft: number, turnsLeft: number): string {
+  return 'No fee schedule is stored yet. Plain code searched further on the same site (more of its ' +
+    `site maps, and pages not yet opened) and found these links (${cands.length}):\n${candidateLines(cands)}\n\n` +
+    'Store any that are fee sources, open a page to look further, or say done.' +
+    `\n\nFetches left: ${fetchesLeft}. Turns left: ${turnsLeft}.`;
 }
 
 export function firstMessage(name: string, homeUrl: string, cands: Candidate[], glimpse: string): string {

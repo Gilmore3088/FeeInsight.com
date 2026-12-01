@@ -26,6 +26,7 @@ import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
 import type { KnoxDocReport } from '../deming-audit/text.ts';
 import { writeAudit } from '../deming-audit/report.ts';
+import { withSupplied, type SuppliedFiles } from './supplied.ts';
 import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops, writeIssueDrafts } from './gates.ts';
 import {
   FILE_ID_BASE, newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
@@ -116,6 +117,7 @@ export interface CycleInput {
   keyPath: string;
   casebook?: Casebook;               // Deming's casebook; its texts are read in the same cycle
   fetch?: FetchStage;                // Magellan (fetch.ts), when an institution list is given
+  supplied?: SuppliedFiles;          // files a person supplied (supplied.ts), read like stored files
   now: () => Date;
   log?: (line: string) => void;
   feePages?: boolean;                // Knox sees only a long document's fee pages (default on)
@@ -214,17 +216,24 @@ export async function runCycle(
 
   let docs: Doc[] = [];
   const documents: Record<string, DocumentInfo> = {};
+  const supplied = withSupplied(files, input.supplied);
   const rosettaInputs = {
     texts: input.textsPath, sets: sets.map((t) => t.from), files: files.length,
+    ...(input.supplied ? { suppliedFrom: input.supplied.dir, suppliedFiles: supplied.files.length } : {}),
   };
   await stage('rosetta', rosettaInputs, (s) => {
-    const r = rosettaStage(sets, files);
+    const r = rosettaStage(sets, [...files, ...supplied.files]);
     docs = r.docs;
-    s.counts = r.counts;
-    s.failures.push(...r.failures);
+    s.counts = { ...r.counts, ...supplied.counts };
+    s.failures.push(...supplied.failures, ...r.failures);
+    // Read, but listed in the run record: a supplied file whose source is off the institution's site.
+    if (supplied.mismatches.length) {
+      s.note = `person-supplied sources off the institution's site: ${supplied.mismatches.map((m) => `${m.item}: ${m.detail}`).join('; ')}`;
+    }
+    const suppliedIds = new Set(supplied.files.map((f) => f.sourceDocumentId));
     // Whose each document is, when it was fetched and where it came from: Hamilton's input.
     for (const d of docs) {
-      const origin = caseIds.has(d.textId) ? 'casebook'
+      const origin = caseIds.has(d.textId) ? 'casebook' : suppliedIds.has(d.textId) ? 'person_supplied'
         : d.textId >= FILE_ID_BASE ? 'stored_file' : 'stored_text';
       const ocrPages = d.source.pages.filter((p) => p.method === 'ocr_tesseract' && p.page != null).map((p) => p.page!);
       documents[d.textId] = {
@@ -232,6 +241,7 @@ export async function runCycle(
       };
     }
     s.outputs = { documents: writeJson(stageDir, 'documents.json', documents) };
+    if (input.supplied) s.outputs.suppliedFiles = writeJson(stageDir, 'supplied-files.json', supplied.files);
   });
 
   const feePagesOn = input.feePages !== false;

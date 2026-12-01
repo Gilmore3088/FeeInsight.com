@@ -4,6 +4,11 @@
 //     --budget-usd <n, at most 200> [--out out/atlas] [--casebook casebook] [--root ..]
 //     [--institutions <list.json> --contact <email or web address> [--magellan-out out/magellan]]
 //     [--publish-out out/hamilton] [--key-texts <texts the key was recorded from>] [--no-fee-pages]
+//     [--supplied-files <dir>]
+// --supplied-files reads files a person got by hand for institutions Magellan cannot reach
+// (<dir>/<institutionId>/<file>, listed in <dir>/manifest.json with source address and date;
+// src/atlas/supplied.ts). They go through Rosetta, Knox and Darwin like fetched files, labelled
+// person_supplied.
 // With --institutions, Magellan runs first: it finds and fetches each institution's sources
 // under robots.txt, with a User-Agent that names the operator's --contact, and Rosetta converts
 // its current stored files with the stored texts. Without it, nothing is fetched.
@@ -29,6 +34,7 @@ import {
   cycleClient, readCasebook, refuseSealedPath, refuseSealedKey, runCycle, PAUSE_AT_USD,
 } from './cycle.ts';
 import { checkInstitutionList, magellanStage } from './fetch.ts';
+import { loadSuppliedFiles } from './supplied.ts';
 import type { FetchStage, StoredText } from './record.ts';
 
 const { values } = parseArgs({ options: {
@@ -41,6 +47,7 @@ const { values } = parseArgs({ options: {
   'magellan-out': { type: 'string', default: 'out/magellan' },
   'publish-out': { type: 'string', default: 'out/hamilton' },
   'fee-pages': { type: 'boolean', default: true },
+  'supplied-files': { type: 'string' },
 }, allowNegative: true });
 const inPrice = Number(values['input-price']);
 const outPrice = Number(values['output-price']);
@@ -52,7 +59,7 @@ if (!values.texts || !values.key || !values.ledger || !values.model || !pricesOk
     `--model <id> --input-price <n> --output-price <n> --budget-usd <n, at most ${PAUSE_AT_USD}> ` +
     '[--out out/atlas] [--casebook casebook] [--root ..] '
     + '[--institutions <list.json> --contact <email or web address> '
-    + '[--magellan-out out/magellan]] [--publish-out out/hamilton] [--no-fee-pages]');
+    + '[--magellan-out out/magellan]] [--publish-out out/hamilton] [--no-fee-pages] [--supplied-files <dir>]');
   process.exit(2);
 }
 if (values.institutions && !values.contact?.trim()) {
@@ -79,14 +86,22 @@ const keyTexts = values['key-texts'] ? JSON.parse(readFileSync(values['key-texts
 const casebook = readCasebook(values.casebook!, values.root!);
 
 let fetch: FetchStage | undefined;
+let list: InstitutionInput[] = [];
 if (values.institutions) {
-  const list = JSON.parse(readFileSync(values.institutions, 'utf8')) as InstitutionInput[];
+  list = JSON.parse(readFileSync(values.institutions, 'utf8')) as InstitutionInput[];
   const problems = checkInstitutionList(list);
   if (problems.length) { console.error(problems.join('\n')); process.exit(2); }
   fetch = magellanStage({ list, outDir: values['magellan-out']!, contact: values.contact! });
 }
-const ledger = new FileLedger(values.ledger);
 const now = () => new Date();
+// Files a person supplied for institutions Magellan cannot reach: read like stored files. Each
+// must name an institution on the list, whose home page says which site its source should be on.
+if (values['supplied-files'] && !values.institutions) {
+  console.error('--supplied-files needs --institutions: each supplied file must name a listed institution');
+  process.exit(2);
+}
+const supplied = values['supplied-files'] ? loadSuppliedFiles(values['supplied-files'], now(), list) : undefined;
+const ledger = new FileLedger(values.ledger);
 try {
   const client = cycleClient({
     transport: anthropicTransport({ apiKey }),
@@ -97,7 +112,7 @@ try {
     runId: `atlas-${now().toISOString().replace(/[:.]/g, '-')}`,
     outDir: values.out!, publishDir: values['publish-out']!,
     client, ledger, model: values.model, cycleBudgetUsd: budget,
-    texts, textsPath: values.texts, keyTexts, key, keyPath, casebook, fetch,
+    texts, textsPath: values.texts, keyTexts, key, keyPath, casebook, fetch, supplied,
     now, log: (line) => console.error(line), feePages: values['fee-pages'],
   });
   console.log(recordPath);

@@ -11,6 +11,7 @@ import {
   CAP_USD, cycleClient, readCasebook, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
 } from './cycle.ts';
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
+import { loadSuppliedFiles } from './supplied.ts';
 import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops } from './gates.ts';
@@ -605,4 +606,57 @@ test('should_run_a_whole_key_with_every_family_and_record_its_lines_by_family', 
   three.ledger.release();
   assert.equal(r3.record.status, 'complete', 'a three-family key still runs');
   assert.equal(r3.record.key!.linesByFamily.monthly_maintenance, 1);
+});
+
+// ---------- person-supplied files (src/atlas/supplied.ts) ----------
+
+const SUPPLIED_LIST = [{ id: 200, name: 'Institution 200', homeUrl: 'https://www.bank200.test/' }];
+
+test('should_read_person_supplied_files_like_fetched_files_and_label_them_in_the_run_record', async () => {
+  const { input, ledger, outDir } = setup({ texts: { 7: TEXTS[7] } });
+  const dir = join(outDir, 'supplied');
+  mkdirSync(join(dir, '200'), { recursive: true });
+  const page = `<html><body><p>${TEXT.replace(/\n/g, '</p><p>')}</p></body></html>`;
+  writeFileSync(join(dir, '200', 'fee-schedule.html'), page);
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify([{ institutionId: 200, file: 'fee-schedule.html',
+    sourceUrl: 'https://bank200.test/fees', obtainedAt: '2026-11-25' }]));
+  input.supplied = loadSuppliedFiles(dir, T0, SUPPLIED_LIST);
+  const { record } = await runCycle(input);
+  ledger.release();
+  const r = stage(record, 'rosetta');
+  assert.equal(r.status, 'ok', JSON.stringify(r.failures));
+  assert.equal(r.counts.personSupplied, 1);
+  assert.equal(r.inputs.suppliedFiles, 1);
+  const id = fileIdOf(200, sha256(Buffer.from(page)));
+  const documents = JSON.parse(readFileSync(r.outputs.documents, 'utf8'));
+  assert.deepEqual(documents[id], { institutionId: 200, fetchedAt: '2026-11-25T00:00:00.000Z', origin: 'person_supplied' });
+  const [listed] = JSON.parse(readFileSync(r.outputs.suppliedFiles, 'utf8'));
+  assert.equal(listed.sourceUrl, 'https://bank200.test/fees');
+  // Read, checked, scored and published like any fetched document: no special trust, no extra step.
+  assert.equal(record.score.final!.recall, 1);
+  assert.equal(stage(record, 'hamilton').counts.published, 4);
+  const catalog = JSON.parse(readFileSync(join(stage(record, 'hamilton').outputs.version, 'catalog.json'), 'utf8'));
+  const rows = (Array.isArray(catalog) ? catalog : catalog.fees ?? catalog.rows) as { institutionId: number; sourceDocumentId: number }[];
+  assert.ok(rows.some((f) => f.institutionId === 200 && f.sourceDocumentId === id));
+});
+
+test('should_fail_rosetta_and_name_each_supplied_file_that_has_no_source_or_date', async () => {
+  const { input, ledger, outDir } = setup();
+  const dir = join(outDir, 'supplied');
+  mkdirSync(join(dir, '200'), { recursive: true });
+  writeFileSync(join(dir, '200', 'unlisted.pdf'), 'x');
+  writeFileSync(join(dir, '200', 'cdn.html'), `<p>${TEXT}</p>`);
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify([{ institutionId: 200, file: 'cdn.html',
+    sourceUrl: 'https://docs-cdn.test/bank200/fees', obtainedAt: '2026-11-25' }]));
+  input.supplied = loadSuppliedFiles(dir, T0, SUPPLIED_LIST);
+  const { record } = await runCycle(input);
+  ledger.release();
+  const r = stage(record, 'rosetta');
+  assert.equal(r.status, 'failed');
+  assert.equal(r.counts.suppliedNotRead, 1);
+  assert.match(r.failures[0].detail, /not in manifest\.json/);
+  // An off-site source is read, and the mismatch is in the run record for a person to confirm.
+  assert.equal(r.counts.personSupplied, 1);
+  assert.equal(r.counts.suppliedSourceOffSite, 1);
+  assert.match(r.note, /docs-cdn\.test is not on the institution's site \(bank200\.test\)/);
 });

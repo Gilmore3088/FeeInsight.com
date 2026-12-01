@@ -357,14 +357,15 @@ test('the run file and review list are written after each institution, with the 
 
 const OLD = new Date(T0.getTime() - 100 * DAY);
 
-test('refresh: a refusal by the host holding a stored source blocks the institution, even off the home host', async () => {
+test('refresh: a refusal by a stored source\'s host off the home host marks that row only; the institution is not blocked', async () => {
   const state = storedState(OLD, SCHEDULE);
   state.documents[0].url = 'https://docs-cdn.test/bank/fees.pdf';
   const { ctx } = setup({ 'https://docs-cdn.test/bank/fees.pdf': { status: 403 } }, [], state);
   const r = await refreshSources(ctx, INST);
-  assert.equal(r.status, 'blocked_for_automation');
-  assert.equal(reviewList(ctx.state)[0].reason, 'blocked_for_automation');
-  assert.match(ctx.state.institutions['11'].sourceNotes!, /docs-cdn\.test/);
+  assert.equal(r.status, 'found');
+  assert.equal(ctx.state.documents[0].refusedHost, 'docs-cdn.test');
+  assert.equal(reviewList(ctx.state)[0].reason, 'source_host_refused');
+  assert.ok(ctx.state.refusedHosts?.['docs-cdn.test'], 'the host is never asked again');
 });
 
 test('refresh: a redirect to an unrelated host that refuses marks the row, puts it on the review list, and is not asked again', async () => {
