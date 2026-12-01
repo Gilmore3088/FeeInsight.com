@@ -20,17 +20,31 @@ fetched again.
 | Status and find tier of the institution | plain code, from what was stored | `find.ts` (`finish`) |
 
 Budgets per institution: 6 model calls (`MAX_TURNS`), 25 page and file requests (`MAX_FETCHES`;
-robots.txt reads are not counted), 3 site map files. The run's spend is held by the wrapper's cap
+robots.txt reads are not counted), 3 site map files, and for the deeper search 6 more site map
+files (`MAX_DEEP_SITEMAPS`), 3 pages (`MAX_DEEP_PAGES`) and 20 links shown (`MAX_DEEP_LINKS`),
+all inside the same 25 fetches and 6 model calls. The run's spend is held by the wrapper's cap
 ($400) and a run budget (`--budget-usd`, at most the $200 pause point) set as the wrapper's pause
 point. Every call is in the ledger with agent `magellan`.
 
 ## How it finds (the tiers in `docs/sources.md`)
-1. Fetch the home page and rank its links (anchors, frames and embedded files) by generic fee
-   words. Sign-in, apply, enroll and contact links are never candidates.
+1. Fetch the home page and rank its links (anchors, frames, embedded files, and addresses held in
+   a `data-href` attribute or an `onclick` handler, read as text and never run) by generic fee
+   words ("deposit products", CRA public file and "schedule" count too). Sign-in, apply, enroll
+   and contact links are never candidates.
 2. Read the site maps named in robots.txt and `/sitemap.xml` (zipped `.xml.gz` ones are opened;
-   one that cannot be opened is noted); addresses with fee words become candidates too.
+   one that cannot be opened is noted; each site map is read once); addresses with fee words
+   become candidates too.
 3. The model sees the best 40 candidates, and may open up to 3 pages a turn (a disclosures or
    forms page) to see their text and links, store up to 5 sources a turn, or say done.
+4. The deeper search (`deeper.ts`, plain code). When the model is done and no fee schedule is
+   stored, and turns are left, plain code looks further on the same site (the home host and its
+   subdomains): more site map files (a site map index's own files included), then up to 3
+   same-site pages not yet opened, best fee words first, whose links are added. Same-site links
+   that say fee, schedule, disclosure or deposit products and were never shown go back to the
+   model in the same conversation, which stores, opens or says done as before. The model still
+   chooses and labels every source; the deeper search only finds links. It fetches through the
+   same session, so robots.txt, refusals, spacing, the User-Agent and the fetch budget all hold.
+   The run file says what it did (`deeper`: site maps read, pages opened, links shown).
 
 The institution's status is then set in plain code:
 | Outcome | `source_status` | `find_tier` |
@@ -39,7 +53,7 @@ The institution's status is then set in plain code:
 | The same, reached by opening pages or from the site map | `found` | 2 |
 | Only partial sources (product, FAQ, overdraft, Truth in Savings and so on) | `assembled` | 4 |
 | Nothing found | `not_published` | 5 |
-| The institution's own site refused; or robots.txt forbids the home page; or nothing was stored and robots.txt forbade an address the model chose | `blocked_for_automation` | none |
+| The home host refused; or robots.txt forbids the home page; or nothing was stored and robots.txt forbade an address the model chose | `blocked_for_automation` | none |
 | The home page could not be fetched, or the own site went down or busy before a schedule was stored | `not_searched` (searched again next run) | none |
 
 Tier 3 (a real browser) is not built. A page with almost no text without its scripts is labelled
@@ -82,24 +96,28 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
   (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
   again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
-  - Magellan remembers the hosts each institution was seen on (`seenHosts`: its home page host,
-    where the home page landed, and the hosts of its stored sources; subdomains count). When any
-    of them refuses, or anything on the way to the home page does, all work on the institution
-    stops and it is marked `blocked_for_automation`. Later runs skip it: a person clears it by
-    supplying the source by hand (`fetched_via = 'manual'`). Nothing is retried around a refusal.
-  - When an unrelated host refuses: during a search, only that source is skipped, with a note;
-    during a re-fetch (a stored address now redirects there), the row is marked with the host and
-    time (`refusedHost`, `refusedAt`), is never fetched again, and the institution goes on the
-    review list (`source_host_refused`). A search that keeps nothing because other sites refused
-    is also listed as `source_host_refused` (`refusedElsewhere`), not as not published.
-  - The own-host test is deliberately broad: any stored source's host counts as the institution's
-    own. A document host shared by many institutions that refuses therefore blocks each
-    institution that stored a source there. That errs on the side of asking a person, which the
-    hard rules prefer; it is the reviewer-accepted design (review of #3046).
+  - Only the **home host** speaks for the institution (`homeHosts`: the home page's host and where
+    the home page landed, without "www."). When it refuses, or anything on the way to the home
+    page does, all work on the institution stops and it is marked `blocked_for_automation`. Later
+    runs skip it: a person clears it by supplying the source by hand (Atlas's `--supplied-files`,
+    `docs/atlas.md`). Nothing is retried around a refusal.
+  - When any other host refuses, a subdomain of the home site included (a `b-dev.` or `docs.`
+    host whose robots.txt answers 403, say): during a search, only that source is skipped, with a
+    note, and the host is never asked again; during a re-fetch (a stored source's host, or a
+    redirect elsewhere), the row is marked with the host and time (`refusedHost`, `refusedAt`), is
+    never fetched again, and the institution goes on the review list (`source_host_refused`). A
+    search that keeps nothing because other hosts refused is also listed as `source_host_refused`
+    (`refusedElsewhere`), not as not published. So nothing is fetched from a host that said no,
+    and the person sees every such source on the review list.
+  - This replaces the broad own-host test of #3046 (any host the institution was seen on, its
+    subdomains and stored sources' hosts included, blocked the whole institution). The end-to-end
+    study of 2026-12-01 found it blocked Texas Capital Bank because a development subdomain's
+    robots.txt answered 403 while the home page loaded fine. `seenHosts` is still kept as memory.
 - **Busy or down**: a 5xx or no answer leaves that host alone for the rest of the run. It is not a
   refusal and blocks nothing; stored rows are left as they are and the next run tries again. An
   institution whose own site is down or busy three runs in a row (`busyRuns`) goes on the review
-  list (`site_down_or_busy`). A stale source on a host other than the home page's that is busy, or
+  list (`site_down_or_busy`); a busy subdomain or other host only skips its source. A stale
+  source on a host other than the home host that is busy, or
   that robots.txt now forbids, is counted per row (`unavailableRuns`); after three runs in a row it
   is no longer retried and the institution goes on the review list (`source_host_unavailable`). A
   successful fetch starts the count over.
@@ -118,7 +136,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
 | `blocked_for_automation` | Nothing, ever, until a person clears it |
 
-`seenHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
+`seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently

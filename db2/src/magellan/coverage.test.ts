@@ -1,0 +1,194 @@
+// Magellan reaches more fee schedules: a refusal is scoped to the host that refused, and a search
+// with no fee schedule looks further on the same site. Fake web and fake model only: no real site
+// is fetched and no money is spent.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFetcher, userAgent } from './fetcher.ts';
+import { findSources, MAX_SITEMAPS, type MagellanContext } from './find.ts';
+import { MAX_DEEP_PAGES, MAX_DEEP_SITEMAPS } from './deeper.ts';
+import { extractLinks } from './links.ts';
+import { reviewList, type MagellanState } from './store.ts';
+import { fakeModel, fakeWeb, PDF_WITH_TEXT, type Page } from './fakes.test.ts';
+
+const SITE = 'https://bank.test';
+const INST = { id: 21, name: 'Test State Bank', homeUrl: `${SITE}/` };
+const T0 = new Date('2026-12-01T12:00:00Z');
+const SCHEDULE = PDF_WITH_TEXT('Overdraft fee $30');
+
+function setup(pages: Record<string, Page>, replies: (string | object)[], state?: MagellanState) {
+  const web = fakeWeb(pages);
+  const model = fakeModel(replies);
+  const ctx: MagellanContext = {
+    fetcher: createFetcher({ http: web.http, userAgent: userAgent('ops@example.test'), now: web.now, sleep: web.sleep }),
+    client: model.client, model: 'm', runId: 'run-1', outDir: mkdtempSync(join(tmpdir(), 'magellan-cov-')),
+    state: state ?? { institutions: {}, documents: [] }, now: () => T0,
+  };
+  return { web, model, ctx };
+}
+const store = (...docs: object[]) => ({ action: 'store', docs });
+const done = { action: 'done', note: 'nothing more' };
+const lastMessage = (m: ReturnType<typeof fakeModel>, i: number) => m.requests[i].messages.at(-1)!.content;
+const sitemap = (urls: string[]) => `<urlset>${urls.map((u) => `<url><loc>${u}</loc></url>`).join('')}</urlset>`;
+
+// ---------- 1. a refusal is scoped to the host that refused ----------
+
+test('should_skip_only_the_subdomain_when_its_robots_txt_refuses_and_keep_searching_the_institution', async () => {
+  const home = '<a href="https://b-dev.bank.test/fees.pdf">Fee Schedule</a><a href="/checking">Checking accounts</a>';
+  const { ctx, web } = setup({
+    [`${SITE}/`]: home, 'https://b-dev.bank.test/robots.txt': { status: 403 },
+    [`${SITE}/checking`]: '<p>Monthly fee $10</p>',
+  }, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'product_page', role: 'supporting' }), done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'assembled', 'the institution is not blocked');
+  assert.ok(r.problems.some((p) => /refused: https:\/\/b-dev\.bank\.test\/fees\.pdf: .*403.*another site/.test(p)));
+  assert.ok(ctx.state.refusedHosts?.['b-dev.bank.test'], 'the refusing host is kept, never asked again');
+  assert.ok(!web.paths().includes('https://b-dev.bank.test/fees.pdf'), 'nothing on the refusing host is fetched');
+  assert.deepEqual(ctx.state.institutions['21'].homeHosts, ['bank.test']);
+});
+
+test('should_still_block_the_institution_when_the_home_hosts_robots_txt_refuses', async () => {
+  const { ctx, model } = setup({ [`${SITE}/robots.txt`]: { status: 403 }, [`${SITE}/`]: '<p>hi</p>' }, [done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.equal(model.requests.length, 0);
+});
+
+test('should_still_block_when_the_www_home_host_refuses_mid_search', async () => {
+  const inst = { ...INST, homeUrl: 'https://www.bank.test/' };
+  const { ctx } = setup({ 'https://www.bank.test/': '<a href="https://bank.test/disclosures">Disclosures</a>',
+    'https://bank.test/disclosures': { status: 403 } }, [{ action: 'open', n: [1] }, done]);
+  const r = await findSources(ctx, inst);
+  assert.equal(r.status, 'blocked_for_automation', 'bank.test and www.bank.test are one home host');
+});
+
+test('should_block_when_the_host_the_home_page_landed_on_refuses_later', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: { status: 301, headers: { location: 'https://newname.test/' } },
+    'https://newname.test/': '<a href="/disclosures">Disclosures</a>', 'https://newname.test/disclosures': { status: 403 } },
+  [{ action: 'open', n: [1] }, done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.deepEqual(ctx.state.institutions['21'].homeHosts, ['bank.test', 'newname.test']);
+});
+
+test('should_skip_a_busy_subdomain_without_stopping_the_search', async () => {
+  const home = '<a href="https://docs.bank.test/fees.pdf">Fee Schedule</a><a href="/fees.pdf">Schedule of Fees 2026</a>';
+  const { ctx } = setup({ [`${SITE}/`]: home, 'https://docs.bank.test/fees.pdf': { status: 503 }, [`${SITE}/fees.pdf`]: SCHEDULE },
+    [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }),
+      store({ n: 2, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'found');
+  assert.equal(ctx.state.institutions['21'].busyRuns, 0, 'a busy subdomain is not the home site being down');
+});
+
+test('should_put_the_institution_on_the_review_list_when_only_a_refusing_subdomain_held_a_source', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: '<a href="https://b-dev.bank.test/fees.pdf">Fee Schedule</a>',
+    'https://b-dev.bank.test/robots.txt': { status: 403 } },
+  [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+  await findSources(ctx, INST);
+  assert.equal(reviewList(ctx.state)[0].reason, 'source_host_refused');
+});
+
+// ---------- 2. search harder when no fee schedule is found ----------
+
+test('should_read_links_held_in_data_href_and_onclick', () => {
+  const html = `<button data-href="/docs/fee-schedule.pdf">Schedule of Fees</button>
+    <div class="x" onclick="window.open('/docs/Loan%20and%20Deposit%20Products.pdf','_blank')"><span>Loan and Deposit Products</span></div>
+    <span onclick="location.href=&quot;https://bank.test/tis.pdf&quot;" title="Truth in Savings"></span>
+    <button onclick="toggleMenu()">Menu</button>`;
+  const links = extractLinks(html, `${SITE}/cra`);
+  assert.deepEqual(links.map((l) => [l.url, l.text]), [
+    [`${SITE}/docs/fee-schedule.pdf`, 'Schedule of Fees'],
+    [`${SITE}/docs/Loan%20and%20Deposit%20Products.pdf`, 'Loan and Deposit Products'],
+    [`${SITE}/tis.pdf`, 'Truth in Savings'],
+  ]);
+});
+
+test('should_search_further_site_maps_when_nothing_was_found_and_show_the_model_what_it_found', async () => {
+  const children = Array.from({ length: 6 }, (_, i) => `${SITE}/sitemap-${i + 1}.xml`);
+  const pages: Record<string, Page> = {
+    [`${SITE}/`]: '<a href="/about">About us</a>',
+    [`${SITE}/sitemap.xml`]: sitemap(children),
+    [children[3]]: sitemap([`${SITE}/wp-content/uploads/schedule-of-fees.pdf`, 'https://other.test/fee-schedule.pdf']),
+    [`${SITE}/wp-content/uploads/schedule-of-fees.pdf`]: SCHEDULE,
+  };
+  for (const c of children.slice(0, 3)) pages[c] = sitemap([`${SITE}/about`]);
+  const { ctx, model, web } = setup(pages, [done, store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'found');
+  assert.equal(ctx.state.institutions['21'].findTier, 2);
+  assert.match(lastMessage(model, 1), /No fee schedule is stored yet/);
+  assert.match(lastMessage(model, 1), /schedule-of-fees\.pdf/);
+  assert.doesNotMatch(lastMessage(model, 1), /other\.test/, 'same site only');
+  assert.ok(!web.paths().includes('https://other.test/fee-schedule.pdf'));
+  assert.ok(r.deeper && r.deeper.sitemaps > 0);
+  assert.equal(model.requests.length, 3, 'the same turn budget: no extra model calls beyond it');
+});
+
+test('should_open_unopened_same_site_pages_and_pick_up_their_onclick_documents', async () => {
+  const pdf = `${SITE}/docs/Loan%20and%20Deposit%20Products.pdf`;
+  const { ctx, model, web } = setup({
+    [`${SITE}/`]: '<a href="/cra">Community Reinvestment Act</a><a href="https://elsewhere.test/disclosures">Disclosures</a>',
+    [`${SITE}/cra`]: `<p>Public file</p><div onclick="window.open('/docs/Loan%20and%20Deposit%20Products.pdf')">Loan and Deposit Products</div>`,
+    [pdf]: SCHEDULE,
+  }, [done, store({ n: 3, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+  const r = await findSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/cra`), 'the CRA page is opened by plain code');
+  assert.ok(!web.paths().includes('https://elsewhere.test/disclosures'), 'another site\'s page is not opened');
+  assert.match(lastMessage(model, 1), /\[3\] Loan and Deposit Products/);
+  assert.equal(r.status, 'found');
+  assert.equal(r.deeper?.pages, 1);
+});
+
+test('should_not_search_further_when_a_fee_schedule_was_stored', async () => {
+  const { ctx, model } = setup({ [`${SITE}/`]: '<a href="/fees.pdf">Fee Schedule</a>', [`${SITE}/fees.pdf`]: SCHEDULE },
+    [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.deeper, undefined);
+  assert.equal(model.requests.length, 2);
+});
+
+test('should_not_ask_the_model_again_when_the_deeper_search_finds_nothing_new', async () => {
+  const { ctx, model } = setup({ [`${SITE}/`]: '<a href="/about">About us</a>' }, [done]);
+  const r = await findSources(ctx, INST);
+  assert.equal(r.status, 'not_published');
+  assert.equal(model.requests.length, 1);
+  assert.deepEqual(r.deeper, { sitemaps: 0, pages: 0, links: 0 });
+});
+
+test('should_bound_the_deeper_search_by_its_named_limits', async () => {
+  const children = Array.from({ length: 30 }, (_, i) => `${SITE}/sm-${i}.xml`);
+  const pageUrls = Array.from({ length: 10 }, (_, i) => `${SITE}/disclosures-${i}`);
+  const pages: Record<string, Page> = { [`${SITE}/`]: '<p>hi</p>', [`${SITE}/sitemap.xml`]: sitemap(children) };
+  for (const c of children) pages[c] = sitemap(pageUrls);
+  for (const p of pageUrls) pages[p] = '<p>nothing</p>';
+  const { ctx, web } = setup(pages, [done]);
+  const r = await findSources(ctx, INST);
+  const sitemapsAsked = web.paths().filter((p) => /sitemap\.xml$|sm-\d+\.xml$/.test(p)).length;
+  assert.equal(sitemapsAsked, MAX_SITEMAPS + MAX_DEEP_SITEMAPS);
+  assert.equal(web.paths().filter((p) => /disclosures-\d$/.test(p)).length, MAX_DEEP_PAGES);
+  assert.equal(r.deeper?.pages, MAX_DEEP_PAGES);
+});
+
+test('should_read_each_site_map_once_even_when_two_indexes_or_a_redirect_name_it', async () => {
+  const index = sitemap([`${SITE}/page-sitemap.xml`]);
+  const { ctx, web } = setup({
+    [`${SITE}/robots.txt`]: `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap_index.xml`,
+    [`${SITE}/`]: '<p>hi</p>', [`${SITE}/sitemap_index.xml`]: index,
+    [`${SITE}/sitemap.xml`]: { status: 301, headers: { location: `${SITE}/sitemap_index.xml` } },
+    [`${SITE}/page-sitemap.xml`]: sitemap([`${SITE}/about`]),
+  }, [done]);
+  await findSources(ctx, INST);
+  assert.equal(web.paths().filter((p) => p === `${SITE}/page-sitemap.xml`).length, 1);
+});
+
+test('should_space_deeper_requests_and_send_the_contact_user_agent', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: '<a href="/disclosures">Disclosures</a>', [`${SITE}/disclosures`]: '<p>x</p>' }, [done]);
+  await findSources(ctx, INST);
+  const toSite = web.requests.filter((q) => q.url.startsWith(SITE));
+  for (let i = 1; i < toSite.length; i++) assert.ok(toSite[i].at - toSite[i - 1].at >= 2000);
+  assert.ok(web.requests.every((q) => /contact ops@example\.test/.test(q.headers['user-agent'])));
+});

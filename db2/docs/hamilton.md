@@ -30,6 +30,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 |---|---|
 | Rejected by Darwin | counted by reason in `summary.json` (Darwin's report lists each one) |
 | From a casebook excerpt | counted as `caseTextFees`; never published (an excerpt is a test) |
+| From a person-supplied file (origin `person_supplied`) | no special trust: every row below applies as to a fetched file, with the date the person got it as the fetch date |
 | Kept, flag `disputed_type` or `incomplete_audience` | `held.json`, until James decides |
 | Kept, quoted from a page read from a scan (OCR) | `held.json`, `ocr_unconfirmed`, until a person confirms it |
 | Kept, but not passed today's quote check (`canGoLive` in `src/fees/publish.ts`) | `held.json`, `quote_check_not_current` |

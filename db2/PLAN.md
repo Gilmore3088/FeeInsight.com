@@ -683,6 +683,27 @@ characters: stored texts 599,939 to 408,086 (32% cut), Magellan files 2,947,495 
 cut). 9 of 243 Magellan documents print no price (all gave 0 fees; $0.18 in that run). Spend saved
 is not measured: only a paid run can show it, and whether recall holds.
 
+## Magellan reaches more fee schedules (2026-12-01, branch db2/magellan-coverage)
+From the end-to-end study of 2026-12-01 (fetch coverage 84.4%; report in the runs folder,
+`atlas/e2e-study-2026-12-01.md`). Plain code, no new model calls or budgets.
+1. A refusal blocks an institution only when its home host refuses (`homeHosts`). Any other host,
+   a subdomain included, is skipped on its own, never asked again, and listed for review. Texas
+   Capital Bank (69) was blocked because `b-dev.` answered 403 to robots.txt. Ceiling about +0.7
+   to +1.1 recall.
+2. When no fee schedule is stored, a deeper same-site search (`deeper.ts`): up to 6 more site map
+   files and 3 unopened pages, and links held in `data-href` or `onclick` everywhere; new fee
+   document links go back to the model in the same conversation and turn budget. Targets 1390
+   and 61, ceiling +1.4 to +3.1 recall.
+3. Atlas takes files a person supplied for blocked institutions (`--supplied-files <dir>`, with a
+   manifest of source address and date), labelled `person_supplied`, read and published with no
+   special trust. Ceiling about +6.9 recall once the 6 blocked institutions' files are supplied.
+Live check (polite fetcher, contact hello@feeinsight.com, a scripted stand-in for the model, so no
+spend): 69 is no longer blocked (`b-dev.` and `b-stage.` skipped alone) and the deeper search
+surfaced its "Personal-Banking-Fee-Schedule.pdf"; 1390's "Loan and Deposit Products" file on the
+CRA page surfaced; 61's "Schedule of Fees" link was still not found (its forms page gave no
+fee-document link; why is not yet known, possibly a script-built list, tier 3). The real model's choice and the score change wait on a paid run.
+Not changed: noindex handling (needs James), the quote check, Deming.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

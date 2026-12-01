@@ -107,7 +107,9 @@ export interface FileDocument {
   institutionId: number;
   filePath: string;
   format: Format;
-  fetchedAt?: string | null;       // when Magellan fetched it
+  fetchedAt?: string | null;       // when Magellan fetched it, or when a person got it
+  origin?: 'person_supplied';      // set only for a file a person supplied (supplied.ts)
+  sourceUrl?: string;              // where a person-supplied file came from
 }
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and
