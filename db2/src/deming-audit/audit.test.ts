@@ -8,6 +8,7 @@ import type { FeeRecord, Unit } from '../fees/record.ts';
 import type { PriceKind } from '../deming/score.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { auditRun, type AuditInput } from './audit.ts';
+import { FEE_PAGES_VERSION } from '../knox/fee-pages.ts';
 import { noFeeName, outOfScope, ownCell, priceNotInQuote } from './key-side.ts';
 import { auditMarkdown, writeAudit } from './report.ts';
 import { locate, squashed } from './text.ts';
@@ -269,4 +270,11 @@ test('should_still_call_a_fee_of_the_same_name_in_another_family_a_misreading', 
     verdicts: [{ ...other, verdict: 'kept', reason: 'confirmed' }], reports: [{ textId: 7 }],
   }));
   assert.deepEqual([a.lines[0].step, a.lines[0].reason], ['knox_read', 'filed under another family than the key\'s']);
+});
+
+test('should_say_which_fee_page_selection_the_first_message_was_rebuilt_with', () => {
+  assert.ok(auditRun(input()).notes.some((n) => n.includes('whole documents')), 'a run before the selection: whole text');
+  assert.ok(auditRun(input({ feePages: 'off' })).notes.some((n) => n.includes('whole documents')));
+  assert.ok(auditRun(input({ feePages: FEE_PAGES_VERSION })).notes.some((n) => n.includes('rebuilt the same way')));
+  assert.ok(auditRun(input({ feePages: 'knox-fee-pages-0' })).notes.some((n) => n.includes('may differ from what Knox was shown')));
 });

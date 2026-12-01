@@ -55,6 +55,7 @@ const notFetched = reviewPath && existsSync(reviewPath) ? JSON.parse(readFileSyn
 const audit = auditRun({
   key, docs, ownTexts: texts, knox: read('knox-records.json'), reports: read('knox-report.json').documents,
   verdicts: read('darwin-verdicts.json'), notFetched, magellanRan: magellan?.status === 'ok',
+  feePages: record.versions?.knoxFeePages,
 });
 const paths = writeAudit(dir, basename(dir), audit);
 console.log(JSON.stringify({ ...audit.counts, ...audit.headline }, null, 1));

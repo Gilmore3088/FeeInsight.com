@@ -65,7 +65,7 @@ export function scanFigures(text: string): { text: string; figures: Figure[] } {
 const has = (list: number[], n: number) => list.some((v) => Math.abs(v - n) < 1e-9);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
-const FREE_PHRASE = /(?<![a-z])(free|no\s+charge|no\s+fee|n\/c|waived|included|complimentary|none)(?![a-z])/i;
+export const FREE_PHRASE = /(?<![a-z])(free|no\s+charge|no\s+fee|n\/c|waived|included|complimentary|none)(?![a-z])/i;
 const UP_TO = /(?<![a-z])(up\s+to|not\s+to\s+exceed|no\s+more\s+than|maximum|max)(?![a-z])/i;
 // Words that say nothing about which fee it is.
 const FILLER = new Set(['fee', 'fees', 'charge', 'charges', 'the', 'and', 'for', 'per', 'each']);

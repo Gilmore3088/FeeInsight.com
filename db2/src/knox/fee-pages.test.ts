@@ -6,8 +6,10 @@ import type { StandardSource } from '../rosetta/convert.ts';
 import { readDocument } from './read.ts';
 import { check, excerpt } from './tools.ts';
 import {
-  FEE_PAGES_VERSION, isHeading, isPriceLine, NO_PRICES_NOTE, selectFeePages, SHORT_DOC_CHARS, skipMarker, trimPage,
+  FEE_PAGES_VERSION, isHeading, isPriceLine, NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages, SHORT_DOC_CHARS, skipMarker, trimPage,
 } from './fee-pages.ts';
+import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
+import { normalizeText } from '../rosetta/normalize.ts';
 import type { FeeRecord } from '../fees/record.ts';
 
 const T0 = new Date('2026-11-30T00:00:00Z');
@@ -32,8 +34,62 @@ test('should_count_dollars_percents_free_entries_and_varies_as_prices', () => {
   for (const l of ['Stop payment $30.00', 'Foreign transaction 3% of the amount', 'Coin counting 5 percent',
     'Teen Checking | FREE', 'Paper statement No charge', 'Fee waived with e-statements', 'Wire research | varies',
     'Copies at cost', 'Returned item 25.00', 'Stop payment S30.00', 'Notary | N/C']) assert.ok(isPriceLine(l), l);
-  for (const l of ['Call us toll-free at 1-800-555-0100', 'Section 4.2 of this agreement', 'Dated 12/31/2026'])
+  // A toll-free number counts too (the quote check's free words): showing a line too many is safe.
+  for (const l of ['Section 4.2 of this agreement', 'Dated 12/31/2026', 'within 30 days of the statement'])
     assert.ok(!isPriceLine(l), l);
+});
+
+test('should_count_every_price_form_the_quote_check_accepts_as_a_priced_line', () => {
+  // Money, percents and cents as the quote check reads them, and every one of its free words.
+  const money = ['Stop payment $30', 'Wire $1,500.00', 'Returned item 30.00', 'Statement copy .25 each', 'Coin counting 10¢ per roll',
+    'Paper statement fee 50 cents per statement', 'Foreign transaction 1.5%', 'Coin counting 3 percent'];
+  for (const l of money) {
+    const f = figuresIn(l);
+    assert.ok(f.money.length + f.percents.length > 0, `the quote check reads a price in: ${l}`);
+    assert.ok(isPriceLine(l), l);
+  }
+  const free = ['Teen Checking free', 'Notary no charge', 'Online banking no fee', 'Notary N/C', 'Fee waived',
+    'Online banking: Included', 'Coin wrappers complimentary', 'Monthly fee: None'];
+  for (const l of free) {
+    assert.ok(FREE_PHRASE.test(normalizeText(l)), `the quote check reads a free entry in: ${l}`);
+    assert.ok(isPriceLine(l), l);
+  }
+});
+
+test('should_keep_a_coin_services_block_of_cents_and_included_lines_between_prose_gaps', () => {
+  const block = ['COIN SERVICES', 'Coin counting for members', '10¢ per roll', 'Coin wrappers: Included',
+    'Paper statement fee 50 cents per statement', 'Online banking: Included'];
+  const text = longDoc(prose(40), [''], block, [''], prose(40)); // about 7,000 characters
+  assert.ok(text.length > 6_500 && text.length > SHORT_DOC_CHARS);
+  const sel = selectFeePages(storedTextSource(11, text, null));
+  assert.ok(sel.trimmed);
+  const shown = sel.source.pages[0].text;
+  for (const l of ['10¢ per roll', 'Coin wrappers: Included', 'Paper statement fee 50 cents per statement', 'Online banking: Included'])
+    assert.ok(shown.includes(l), l);
+  assert.ok(shown.includes('Coin counting for members'));
+  assert.match(shown, /lines skipped/);
+});
+
+test('should_not_skip_a_document_whose_only_prices_are_cents_and_included', async () => {
+  const s = storedTextSource(12, 'ACCOUNT SERVICES\nCoin counting 10¢ per roll\nOnline banking: Included\nPaper statement: 50 cents', null);
+  const sel = selectFeePages(s);
+  assert.equal(sel.pricedLines, 3);
+  const { c, requests } = client(['{"action":"submit","fees":[]}']);
+  const r = await readDocument(input(c, s));
+  assert.equal(r.notReadNoPrices, false);
+  assert.ok(requests.length >= 1);
+});
+
+test('should_give_a_document_with_no_readable_page_its_own_note', async () => {
+  const s: StandardSource = {
+    sourceDocumentId: 13, format: 'image_pdf', fileSha256: 'x', converterVersion: 'c', needsImageReading: true, textChars: 0,
+    pages: [{ page: 1, method: 'pdf_text', text: 'Stop payment $30.00', needsImageReading: true }],
+  };
+  const { c, requests } = client(['{"action":"submit","fees":[]}']);
+  const r = await readDocument(input(c, s));
+  assert.equal(requests.length, 0);
+  assert.equal(r.note, NO_READABLE_PAGE_NOTE);
+  assert.equal(r.notReadNoPrices, false);
 });
 
 test('should_take_a_short_label_as_a_heading_but_not_a_sentence', () => {

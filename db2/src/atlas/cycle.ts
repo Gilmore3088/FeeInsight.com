@@ -311,7 +311,7 @@ export async function runCycle(
       ownTexts: input.keyTexts ?? input.texts, knox: knoxOut.records.filter(isPractice),
       reports: knoxOut.documents as unknown as KnoxDocReport[], verdicts: darwinOut.verdicts.filter(isPractice),
       notFetched: review && existsSync(review) ? JSON.parse(readFileSync(review, 'utf8')) : [],
-      magellanRan: stages.get('magellan')?.status === 'ok',
+      magellanRan: stages.get('magellan')?.status === 'ok', feePages: feePagesVersion,
     });
     steps = a.headline;
     s.counts = Object.fromEntries(Object.entries(a.headline).filter(([, v]) => v != null)) as Record<string, number>;

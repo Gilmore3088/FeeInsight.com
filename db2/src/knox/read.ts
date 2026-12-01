@@ -12,7 +12,7 @@ import { settleUnit } from '../fees/units.ts';
 import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
 import { secondLookMessage, unquotedLines } from './second-look.ts';
-import { NO_PRICES_NOTE, selectFeePages } from './fee-pages.ts';
+import { NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages } from './fee-pages.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -158,6 +158,7 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
   if (input.feePages !== false) {
     const sel = selectFeePages(input.source);
     out.selection = { linesIn: sel.linesIn, linesKept: sel.linesKept, pricedLines: sel.pricedLines, trimmed: sel.trimmed };
+    if (sel.readablePages === 0) { out.note = NO_READABLE_PAGE_NOTE; return out; }
     if (sel.pricedLines === 0) { out.note = NO_PRICES_NOTE; out.notReadNoPrices = true; return out; }
     shown = sel.source;
   }

@@ -116,11 +116,12 @@ function pageView(p: StandardPage): PageView {
  * look showed the priced lines none of them covers, so only lines Knox did not report are rebuilt. */
 export function docView(
   textId: number, institutionId: number, source: StandardSource, report: KnoxDocReport | undefined, keptQuotes: string[],
+  feePages = false, // the run showed Knox only the fee pages (its versions.knoxFeePages is not "off")
 ): DocView {
   const pages = source.pages.map(pageView);
   // Knox's first message is rebuilt from what it was shown: the fee pages when the run used them
   // (nothing for a document with no printed price), else the whole text.
-  const sel = report?.selection ? selectFeePages(source) : null;
+  const sel = feePages ? selectFeePages(source) : null;
   const shownText = (limit?: number) => (sel ? (sel.pricedLines ? excerpt(sel.source, limit).text : '') : excerpt(source, limit).text);
   return {
     textId, institutionId, pages,

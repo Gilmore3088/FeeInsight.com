@@ -5,6 +5,8 @@
 // Knox's searches, the second look and Darwin all read the whole stored text.
 
 import { isReadable, type StandardPage, type StandardSource } from '../rosetta/convert.ts';
+import { normalizeText } from '../rosetta/normalize.ts';
+import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
 
 export const FEE_PAGES_VERSION = 'knox-fee-pages-1';
 
@@ -24,22 +26,24 @@ export interface Windows { before: number; after: number; shortChars: number }
 export const WINDOWS: Windows = { before: LINES_BEFORE, after: LINES_AFTER, shortChars: SHORT_DOC_CHARS };
 
 export const NO_PRICES_NOTE = 'no printed prices; not read';
+export const NO_READABLE_PAGE_NOTE = 'no readable page (every page needs image reading and none was read); not read';
 
-// A printed price. Digit runs are bounded so a long run of digits cannot make the scan slow.
-const PRICE_PATTERNS = [
-  /\$\s*\.?\d/,                                      // $25, $ 25.00, $.50
-  /\d{1,6}(?:\.\d{1,4})?\s*(?:%|percent\b)/i,         // 1.5%, 3 percent
-  /(?:^|[^\d.,])\d{1,5}\.\d{2}(?![\d%])/,             // 25.00 in a table with no "$", or OCR's "S25.00"
+// A printed price is first what the quote check itself reads as one (src/fees/quote-check.ts:
+// money, percents, cents and its free words), so the two cannot drift; on top of that a few forms
+// Knox may hand in or OCR may print. Digit runs are bounded so a long run cannot make a scan slow.
+const EXTRA_PRICES = [
+  /(?:^|[^\d.,])S\d{1,5}\.\d{2}(?![\d%])/,             // OCR's "S25.00" for "$25.00"
   /\b\d{1,6}\s*(?:dollars?|usd)\b/i,                  // 25 dollars
-  /(?<!toll[- ])\bfree\b/i,                           // a free entry, but not a toll-free number
-  /\bno[- ](?:fees?|charges?|cost|cost to you)\b|\bn\/c\b|\bwaived?\b|\bcomplimentary\b/i,
-  /\bvar(?:y|ies)\b|\bat cost\b|\bactual cost\b|\bcost plus\b/i,
-  /(?:^|\|)\s*(?:none|n\/a|-)\s*(?:\||$)/i,          // a table cell that says there is no charge
+  /\bno[- ](?:fees?|charges?|cost)\b/i,               // "no fees for", "no cost"
+  /\bvar(?:y|ies)\b|\bat cost\b|\bactual cost\b|\bcost plus\b/i, // a price that varies
+  /(?:^|\|)\s*(?:n\/a|-)\s*(?:\||$)/i,                // a table cell that says there is no charge
 ];
 
 /** Whether a line prints a price, a free entry or a price that varies. */
 export function isPriceLine(line: string): boolean {
-  return PRICE_PATTERNS.some((p) => p.test(line));
+  const { money, percents } = figuresIn(line);
+  if (money.length || percents.length || FREE_PHRASE.test(normalizeText(line))) return true;
+  return EXTRA_PRICES.some((p) => p.test(line));
 }
 
 const SENTENCE_END = /[.,;)]\s*$/;
@@ -108,6 +112,7 @@ export interface Selection {
   linesIn: number;          // lines of the readable pages
   linesKept: number;        // lines shown (markers not counted)
   pricedLines: number;      // lines that print a price; 0 means the document is not read
+  readablePages: number;    // pages Knox may quote; 0 means there is nothing to read at all
   trimmed: boolean;         // false when the document was short and shown whole
 }
 
@@ -123,7 +128,7 @@ export function selectFeePages(source: StandardSource, w: Windows = WINDOWS): Se
   const pricedLines = pages.reduce((n, p) => n + p.text.split('\n').filter(isPriceLine).length, 0);
   const chars = pages.reduce((n, p) => n + p.text.length, 0);
   if (chars < w.shortChars || pricedLines === 0) {
-    return { source, linesIn, linesKept: linesIn, pricedLines, trimmed: false };
+    return { source, linesIn, linesKept: linesIn, pricedLines, readablePages: pages.length, trimmed: false };
   }
   let linesKept = 0;
   const kept: StandardPage[] = [];
@@ -133,5 +138,5 @@ export function selectFeePages(source: StandardSource, w: Windows = WINDOWS): Se
     if (t.linesKept) kept.push({ ...p, text: t.text, altText: undefined, checkText: undefined });
   }
   const textChars = kept.reduce((n, p) => n + p.text.length, 0);
-  return { source: { ...source, pages: kept, textChars }, linesIn, linesKept, pricedLines, trimmed: true };
+  return { source: { ...source, pages: kept, textChars }, linesIn, linesKept, pricedLines, readablePages: pages.length, trimmed: true };
 }
