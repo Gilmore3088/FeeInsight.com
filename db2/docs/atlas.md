@@ -73,9 +73,12 @@ Magellan already stored for the same institution is read once, as Magellan's
 institution on that list. Each of these is a Rosetta failure naming the item (`suppliedNotRead`),
 so nothing is dropped silently:
 - a missing manifest, or an entry without a source address;
-- an `obtainedAt` that is not a strict ISO date (`2026-12-01` or `2026-12-01T10:15:00Z`) or is in the future;
-- an institution not on the list, or a listed file that is not there;
-- a link (file, institution folder or manifest), or anything whose real path is outside the folder;
+- an `obtainedAt` that is not a strict ISO date (`2026-12-01` or `2026-12-01T10:15:00Z`), names a
+  day that does not exist (`2026-02-30`), or is in the future;
+- an institution not on the list, or a listed file that is not there, or whose name differs from
+  the file's in case only (names must match exactly);
+- a link (file, institution folder or manifest), or anything whose real path is outside the folder
+  (a hard link cannot be told from a real file, so copy files in; never hard-link them);
 - a file in an institution folder that the manifest does not list;
 - anything at the top level other than `manifest.json` and institution folders named by id.
 

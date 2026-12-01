@@ -11,6 +11,7 @@ import { createFetcher, userAgent } from './fetcher.ts';
 import { findSources, MAX_SITEMAPS, type MagellanContext } from './find.ts';
 import { MAX_DEEP_PAGES, MAX_DEEP_SITEMAPS, searchDeeper, type DeepSession } from './deeper.ts';
 import { extractLinks } from './links.ts';
+import { onSite, registrableDomain, siteOf } from './site.ts';
 import { reviewList, type MagellanState } from './store.ts';
 import { fakeModel, fakeWeb, PDF_WITH_TEXT, type Page } from './fakes.test.ts';
 
@@ -204,7 +205,41 @@ test('should_read_each_site_map_once_even_when_two_indexes_or_a_redirect_name_it
   await findSources(ctx, INST);
   assert.equal(web.paths().filter((p) => p === `${SITE}/sitemap_index.xml`).length, 1);
   assert.equal(web.paths().filter((p) => p === `${SITE}/page-sitemap.xml`).length, 1);
-  assert.ok(!web.paths().includes(`${SITE}/sitemap.xml`), '/sitemap.xml is read only when robots.txt names none');
+  assert.ok(!web.paths().includes(`${SITE}/sitemap.xml`), 'the fallback is skipped once a home-site site map was read');
+});
+
+test('should_read_the_home_sites_sitemap_xml_when_every_site_map_robots_names_fails', async () => {
+  // The Texas Capital pattern: robots.txt names site maps on development hosts that refuse.
+  const { ctx, model, web } = setup({
+    [`${SITE}/robots.txt`]: 'User-agent: *\nAllow: /\nSitemap: https://b-dev.bank.test/sitemap.xml\nSitemap: https://b-stage.bank.test/sitemap.xml',
+    'https://b-dev.bank.test/robots.txt': { status: 403 }, 'https://b-stage.bank.test/robots.txt': { status: 403 },
+    [`${SITE}/`]: '<a href="/about">About us</a>',
+    [`${SITE}/sitemap.xml`]: sitemap([`${SITE}/docs/fee-schedule.pdf`]),
+    [`${SITE}/docs/fee-schedule.pdf`]: SCHEDULE,
+  }, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+  const r = await findSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/sitemap.xml`));
+  assert.match(model.requests[0].messages[0].content, /bank\.test\/docs\/fee-schedule\.pdf/);
+  assert.equal(r.status, 'found');
+});
+
+test('should_treat_ips_two_part_suffixes_state_us_names_and_trailing_dots_as_sites', () => {
+  assert.equal(registrableDomain('https://online.bank.com/'), 'bank.com');
+  assert.equal(registrableDomain('https://www.bank.co.uk/'), 'bank.co.uk');
+  assert.equal(registrableDomain('https://cu.com.br/'), 'cu.com.br');
+  assert.equal(registrableDomain('https://www.citybank.austin.tx.us/'), 'austin.tx.us');
+  assert.equal(registrableDomain('https://10.1.2.3/x'), '10.1.2.3');
+  assert.equal(registrableDomain('https://[2001:db8::1]/x'), '[2001:db8::1]');
+  assert.equal(registrableDomain('bank.com.'), 'bank.com');
+  assert.equal(siteOf('https://www.bank.test./fees'), 'bank.test');
+  assert.ok(onSite('https://docs.bank.test./f.pdf', 'bank.test.'));
+});
+
+test('should_count_a_trailing_dot_home_host_as_home', async () => {
+  const { ctx } = setup({ 'https://bank.test./': { status: 403 } }, []);
+  const r = await findSources(ctx, { ...INST, homeUrl: 'https://bank.test./' });
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.deepEqual(ctx.state.institutions['21'].homeHosts, ['bank.test']);
 });
 
 test('should_obey_robots_disallow_during_the_deeper_search', async () => {

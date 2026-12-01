@@ -81,6 +81,8 @@ class Session {
   sitemapQueue: string[] = [];
   sitemapsRead = 0;
   sitemapsSeen = new Set<string>();  // site map addresses asked for or landed on
+  sitemapFallback = '';              // the home site's /sitemap.xml
+  homeSitemapRead = false;           // a site map on the home site was read
 
   constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string) {
     this.ctx = ctx;
@@ -186,10 +188,11 @@ class Session {
   }
 
   async readSitemaps(origin: string) {
-    // The site maps robots.txt names; /sitemap.xml only when it names none (it often redirects to
-    // one robots.txt already names, which would be fetched twice).
-    const named = await this.ctx.fetcher.sitemapsOf(origin);
-    this.sitemapQueue = [...new Set(named.length ? named : [`${origin}/sitemap.xml`])];
+    // The site maps robots.txt names, then the home site's /sitemap.xml. The fallback is skipped
+    // once a site map on the home site has been read (it often redirects to one robots.txt names,
+    // which would be fetched twice), but read when every named one failed or sits elsewhere.
+    this.sitemapFallback = `${origin}/sitemap.xml`;
+    this.sitemapQueue = [...new Set([...(await this.ctx.fetcher.sitemapsOf(origin)), this.sitemapFallback])];
     await this.readMoreSitemaps(MAX_SITEMAPS, false);
   }
 
@@ -202,6 +205,7 @@ class Session {
     while (this.sitemapsRead < upTo && queue.length && !this.stopped()) {
       const next = queue.shift()!;
       if (this.sitemapsSeen.has(next) || (sameSiteOnly && !this.isSameSite(next))) continue;
+      if (next === this.sitemapFallback && this.homeSitemapRead) continue;
       this.sitemapsSeen.add(next);
       this.sitemapsRead++;
       read++;
@@ -210,6 +214,7 @@ class Session {
       // A redirect to a site map already read (the same index listed twice) is not read again.
       if (r.url !== next && this.sitemapsSeen.has(r.url)) continue;
       this.sitemapsSeen.add(r.url);
+      if (this.isSameSite(r.url)) this.homeSitemapRead = true;
       let xml: string;
       try {
         const zipped = r.body[0] === 0x1f && r.body[1] === 0x8b;

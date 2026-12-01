@@ -31,9 +31,11 @@ point. Every call is in the ledger with agent `magellan`.
    a `data-href` attribute or an `onclick` handler, read as text and never run) by generic fee
    words ("deposit products", a CRA public file and a service charge schedule count too; a bare
    "schedule" does not). Sign-in, apply, enroll and contact links are never candidates.
-2. Read the site maps named in robots.txt, or `/sitemap.xml` when it names none (zipped
-   `.xml.gz` ones are opened; one that cannot be opened is noted; each site map is read once,
-   also when two indexes or a redirect name it); addresses with fee words become candidates too.
+2. Read the site maps named in robots.txt, then the home site's `/sitemap.xml`, unless a site map
+   on the home site was already read (it often redirects to a named one). So when every named
+   site map fails or sits on a host that refuses, `/sitemap.xml` is still read. Zipped `.xml.gz`
+   ones are opened; one that cannot be opened is noted; each site map is read once, also when two
+   indexes or a redirect name it. Addresses with fee words become candidates too.
 3. The model sees the best 40 candidates, and may open up to 3 pages a turn (a disclosures or
    forms page) to see their text and links, store up to 5 sources a turn, or say done.
 4. The deeper search (`deeper.ts`, plain code). When the model is done and no fee schedule is

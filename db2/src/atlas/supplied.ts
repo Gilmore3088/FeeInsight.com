@@ -31,6 +31,13 @@ const PAGE_EXT = /\.html?$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 const INSTITUTION_FOLDER = /^[1-9]\d*$/;
 
+/** The date part names a day that exists (no 2026-02-30 or 2026-13-01): it survives a round trip. */
+function realDay(iso: string): boolean {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
 /** Why one manifest entry cannot be used, or null. */
 export function entryProblem(e: Partial<SuppliedEntry>, now: Date): string | null {
   if (!Number.isInteger(e?.institutionId) || (e.institutionId as number) <= 0) return 'needs a whole-number institutionId';
@@ -40,7 +47,8 @@ export function entryProblem(e: Partial<SuppliedEntry>, now: Date): string | nul
   let url: URL | null = null;
   try { url = new URL(String(e.sourceUrl)); } catch { /* checked below */ }
   if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return 'needs the web address the file came from (sourceUrl)';
-  const at = typeof e.obtainedAt === 'string' && ISO_DATE.test(e.obtainedAt) ? Date.parse(e.obtainedAt) : NaN;
+  const at = typeof e.obtainedAt === 'string' && ISO_DATE.test(e.obtainedAt) && realDay(e.obtainedAt)
+    ? Date.parse(e.obtainedAt) : NaN;
   if (Number.isNaN(at)) return 'needs the date the person got the file (obtainedAt), as an ISO date such as 2026-12-01';
   if (at > now.getTime()) return 'obtainedAt is in the future';
   return null;
@@ -71,6 +79,17 @@ function insideProblem(path: string, root: string, kind: 'file' | 'folder'): str
   return null;
 }
 
+/** The manifest's name must match the folder listing exactly, case included: on a disk that
+ * ignores case, "Fees.pdf" would open "fees.pdf" and the listing would then call it unlisted. */
+function exactName(dir: string, institutionId: number, file: string, listed: Set<string>): string | null {
+  const names = readdirSync(join(dir, String(institutionId)));
+  if (names.includes(file)) return null;
+  const near = names.find((n) => n.toLowerCase() === file.toLowerCase());
+  if (near) listed.add(join(dir, String(institutionId), near)); // already failed here, by name
+  return near ? `the manifest says ${file} but the file is named ${near}; names must match exactly`
+    : `no file at ${join(dir, String(institutionId), file)}`;
+}
+
 /** Reads the folder against the institution list. Every problem is a named failure. */
 export function loadSuppliedFiles(dir: string, now: Date, institutions: InstitutionInput[]): SuppliedFiles {
   const out: SuppliedFiles = { dir, files: [], failures: [], mismatches: [] };
@@ -98,7 +117,8 @@ export function loadSuppliedFiles(dir: string, now: Date, institutions: Institut
     if (!inst) { fail(item, `not read: institution ${e.institutionId} is not in the institution list`); continue; }
     const path = join(dir, String(e.institutionId), e.file!);
     listed.add(path);
-    const bad = insideProblem(join(dir, String(e.institutionId)), root, 'folder') ?? insideProblem(path, root, 'file');
+    const bad = insideProblem(join(dir, String(e.institutionId)), root, 'folder') ?? exactName(dir, e.institutionId!, e.file!, listed)
+      ?? insideProblem(path, root, 'file');
     if (bad) { fail(item, `not read: ${bad}`); continue; }
     const body = readFileSync(path);
     const id = fileIdOf(e.institutionId!, sha256(body));

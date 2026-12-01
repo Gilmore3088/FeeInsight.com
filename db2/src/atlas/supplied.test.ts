@@ -52,6 +52,10 @@ test('should_refuse_entries_without_a_source_address_or_a_strict_iso_date', () =
   for (const d of ['last week', '1', '2026', '12/01/2026', 'Dec 1 2026', '2026-11-30 10:00']) {
     assert.match(entryProblem(entry({ obtainedAt: d }), NOW)!, /obtainedAt/, d);
   }
+  for (const d of ['2026-02-30', '2026-13-01', '2026-00-10', '2026-04-31', '2025-02-29']) {
+    assert.match(entryProblem(entry({ obtainedAt: d }), NOW)!, /obtainedAt/, `impossible day ${d}`);
+  }
+  assert.equal(entryProblem(entry({ obtainedAt: '2024-02-29' }), NOW), null, 'a real leap day');
   assert.equal(entryProblem(entry({ obtainedAt: '2026-11-30T10:15:00Z' }), NOW), null);
   assert.match(entryProblem(entry({ obtainedAt: '2027-01-01' }), NOW)!, /future/);
   assert.match(entryProblem(entry({ file: '../80/fees.pdf' }), NOW)!, /plain file name/);
@@ -70,6 +74,15 @@ test('should_fail_a_missing_manifest_a_missing_file_an_unlisted_file_and_a_repea
     'not read: the same file is listed twice for this institution',
     'not read: not in manifest.json, so its source and date are unknown',
   ]);
+});
+
+test('should_compare_manifest_names_exactly_and_not_also_call_the_file_unlisted', () => {
+  const s = load(folder([entry({ file: 'Fees.pdf' })], { '80/fees.pdf': PDF }));
+  assert.equal(s.files.length, 0);
+  assert.deepEqual(details(s), ['not read: the manifest says Fees.pdf but the file is named fees.pdf; names must match exactly']);
+  const ok = load(folder([entry({ file: 'Fees.pdf' })], { '80/Fees.pdf': PDF }));
+  assert.deepEqual(ok.failures, []);
+  assert.equal(ok.files.length, 1);
 });
 
 test('should_fail_an_institution_that_is_not_on_the_list', () => {
