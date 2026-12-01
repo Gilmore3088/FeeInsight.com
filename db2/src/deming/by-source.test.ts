@@ -4,8 +4,8 @@ import type { FeeRecord } from '../fees/record.ts';
 import type { KeyFile, KeyLine } from './key-file.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { matchDocuments, sameAddress, scoreBySource } from './by-source.ts';
-import { score } from './score.ts';
-import { keyFeeLines } from './key-file.ts';
+import { summarize } from '../atlas/stages.ts';
+import { checkGates } from '../atlas/gates.ts';
 import { familyFeeLines } from '../fees/record.ts';
 
 // Small made-up fixtures only. No real institution, document or fee.
@@ -29,9 +29,13 @@ const fee = (sourceDocumentId: number, quote: string, feeName: string, amountUsd
     ratePct: null, unit: 'per_item', conditions: null, product: null, audience: 'consumer' } as unknown as FeeRecord,
 });
 
-test('should_read_one_address_with_scheme_www_query_and_end_slash_ignored', () => {
-  assert.equal(sameAddress('https://www.Example.test/fees.pdf?v=2'), sameAddress('http://example.test/fees.pdf/'));
+test('should_read_one_address_with_scheme_www_cache_busters_and_end_slash_ignored', () => {
+  assert.equal(sameAddress('https://www.Example.test/fees.pdf?v=2&utm_source=x'), sameAddress('http://example.test/fees.pdf/'));
   assert.notEqual(sameAddress('https://example.test/fees.pdf'), sameAddress('https://example.test/other.pdf'));
+  // A query that names the page is kept: two documents behind one script are two documents.
+  assert.notEqual(sameAddress('https://example.test/doc.aspx?id=1'), sameAddress('https://example.test/doc.aspx?id=2'));
+  assert.equal(sameAddress('https://example.test/doc?b=2&a=1'), sameAddress('https://example.test/doc?a=1&b=2&cb=9'));
+  assert.equal(sameAddress('https://example.test/f.pdf?sfvrsn=ab_5'), sameAddress('https://example.test/f.pdf?sfvrsn=ab_9'));
 });
 
 test('should_match_the_keys_own_document_by_address_and_a_reprint_by_content', () => {
@@ -47,7 +51,7 @@ test('should_match_the_keys_own_document_by_address_and_a_reprint_by_content', (
   assert.equal(m.get(101)!.keyQuotesPrinted, 2);
 });
 
-test('should_split_precision_by_source_document_and_leave_the_headline_score_alone', () => {
+test('should_split_precision_by_source_document_while_the_gates_read_only_the_headline', () => {
   const docs = [doc(100, 'https://example.test/fees.pdf', SCHEDULE), doc(103, 'https://example.test/savings', 'x')];
   const rows = [
     fee(100, 'Stop payment $30.00 per item', 'Stop payment', 30, 'stop_payment'),
@@ -55,11 +59,13 @@ test('should_split_precision_by_source_document_and_leave_the_headline_score_alo
     fee(103, 'Paper statement $2.00', 'Paper statement', 2, 'paper_statement'),
     fee(103, 'Overdraft $35.00', 'Overdraft', 35, 'overdraft'),
   ];
-  const before = score(keyFeeLines(key), familyFeeLines(rows)).total;
   const b = scoreBySource(key, rows, matchDocuments(key, docs));
-  assert.equal(before.precision, 0.5);
   assert.deepEqual([b.url.own.fees, b.url.own.precision, b.url.own.recall], [2, 1, 1]);
   assert.deepEqual([b.url.other.fees, b.url.other.precision, b.url.other.extra], [2, 0, 2]);
   assert.equal(b.institutionsWithOwnUrl, 1);
-  assert.equal(score(keyFeeLines(key), familyFeeLines(rows)).total.precision, before.precision);
+  // The gates read the headline score only: own-document precision of 100% does not pass a
+  // run whose headline precision is 50%.
+  const summary = { ...summarize(key, familyFeeLines(rows)), bySource: b };
+  assert.equal(summary.precision, 0.5);
+  assert.equal(checkGates(summary).find((g) => g.metric === 'precision')!.pass, false);
 });

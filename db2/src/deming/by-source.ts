@@ -26,9 +26,18 @@ export interface DocMatch {
 
 export const CONTENT_SHARE = 0.5;
 
-/** One web address in one spelling: no scheme, no `www.`, no query or fragment, no end slash. */
-export const sameAddress = (u: string | null | undefined) => (u ?? '').trim().toLowerCase()
-  .replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[#?].*$/, '').replace(/\/+$/, '');
+// Query keys that only bust a cache or track a click; every other key names a different page.
+// `sfvrsn` is a common CMS's file-version stamp: the same file at a new upload number.
+const NOISE_KEY = /^(?:utm_.*|v|ver|t|cb|sfvrsn)$/i;
+
+/** One web address in one spelling: no scheme, no `www.`, no fragment, no end slash, and the query
+ * kept (its keys sorted) except for cache-busting and tracking keys (`NOISE_KEY`). */
+export function sameAddress(u: string | null | undefined): string {
+  const t = (u ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/#.*$/, '');
+  const [path, query = ''] = t.split('?', 2);
+  const kept = query.split('&').filter((kv) => kv && !NOISE_KEY.test(kv.split('=')[0])).sort();
+  return path.replace(/\/+$/, '') + (kept.length ? `?${kept.join('&')}` : '');
+}
 
 export function matchDocuments(key: KeyFile, docs: ReadDoc[]): Map<number, DocMatch> {
   const out = new Map<number, DocMatch>();
@@ -36,6 +45,8 @@ export function matchDocuments(key: KeyFile, docs: ReadDoc[]): Map<number, DocMa
     const inst = key.institutions.find((i) => i.institutionId === d.institutionId);
     const own = inst?.documents ?? [];
     const addr = sameAddress(d.url);
+    // A key's own stored text has a text id below FILE_ID_BASE (src/atlas/record.ts) and a stored
+    // file an id at or above it, so a file's id can never equal a key document's text id.
     const url = own.some((o) => o.textId === d.textId || (addr !== '' && sameAddress(o.url) === addr));
     const quotes = key.lines.filter((l) => l.institutionId === d.institutionId).map((l) => l.quote);
     const texts = (d.source?.pages ?? []).filter(isReadable)

@@ -94,7 +94,7 @@ names the page the quote was found on. It passes only when **all** of these hold
    count, unless the name has no other word. A name with no word that long ("PO") must appear whole.
 
 The check has a version, `quote-check-5` (`-3` added a rate's minimum and maximum; `-4` added
-the scanned-page rules in point 5; `-5` accepts a "No <fee name> Fee" line as free). It changes whenever the same fee and text could get a
+the scanned-page rules in point 5; `-5` accepts a "No <fee name> Fee" cell as free). It changes whenever the same fee and text could get a
 different answer.
 
 ### What counts as the price being in the quote
@@ -168,16 +168,19 @@ Some cases worth knowing:
   follow-up; today a published rate shows its percent only.
 - **Free**: the quote must say so, as a whole word: free, no charge, no fee, n/c, waived, included,
   complimentary, none, or a dollar figure of zero (`$0`, `$0.00`). "Freedom" and `$0.50` do not count.
-  Since `quote-check-5` a line that says a named fee is not charged also counts: "no", up to three
-  words of the fee's name, then "fee(s)" or "charge(s)" ("No Maintenance Fee", "NO MONTHLY SERVICE
-  CHARGE", "no monthly fees", "No-fee cashier's checks"). It must be a whole statement, so it does
-  not count when followed by a price ("no minimum balance monthly fee $10"), by a condition right
-  after it ("if", "unless", "when", "with", "while", "provided", "until", "once", "after", "as long
-  as", "for the first": "No monthly fee with eDocuments"), or by "if", "unless", "provided", "as
-  long as" or "except" later in the same sentence; nor when a word of the name is "will", "be",
-  "longer", "more", "than"... ("we no longer charge a fee"). Only this new form has the condition
-  guard: the older words above (a bare "no fee", "no charge") pass as before, so "no fee if you
-  keep $500" still passes as free, as it did under `quote-check-4`. Tightening that is a separate
+  Since `quote-check-5` a "No <X> Fee" cell also counts, strictly: a whole line or table cell (a
+  line break, bar, tab or a label's colon ends a cell) that is only "no", one to three words, then
+  "fee(s)" or "charge(s)", with at most a full stop, comma, semicolon or "!" after it; one of those
+  words is a telling word of the fee's name; and the quote holds no money or percent figure above
+  zero. So "No Maintenance Fee", "NO MONTHLY SERVICE CHARGE", "Maintenance Fee: No maintenance fee"
+  and "no monthly fees" on a line of their own count. Anything more in the cell does not: "No
+  monthly fee for 12 months", "No ATM fee at our ATMs; $2.00 at others", "No monthly fee*", "No
+  monthly fee (with direct deposit)", "No ATM fee refunds", nor "Monthly Maintenance Fee $10 - No
+  hidden fees" or "No monthly fee. Overdraft fee $35" (`src/fees/fees.test.ts` holds each). The older
+  words above are unchanged: a bare "no fee" or "no charge" anywhere in the quote still passes, so
+  "No charge per transfer between your accounts" or "no fee if you keep $500" pass as free as
+  before. Holding those to the same rule would drop 38 of the 219 free fees Darwin kept on run
+  `atlas-2026-12-01T06-33-21-340Z` (16 of them matched key lines); that is James's call, not this
   change. `FREE_PHRASE` itself is unchanged, so Knox's fee-page selection (which reuses it) is too.
 - **Varies**: no number is needed, but the quote must be at least two words. If a number is stored
   anyway, it must be in the quote like any other.

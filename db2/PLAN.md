@@ -686,12 +686,15 @@ is not measured: only a paid run can show it, and whether recall holds.
 ## Free "No X fee" lines, and precision by source document (2026-12-01, branch db2/free-lines-split-precision)
 From the offline end-to-end study (`e2e-study-2026-12-01.md` in the runs folder), two plain-code
 changes, no model call.
-- Quote check `quote-check-5`: a line that says a named fee is not charged ("No Maintenance Fee",
-  "NO MONTHLY SERVICE CHARGE", "no monthly fees") is a printed free price. Not when a price or a
-  condition follows ("No monthly fee with eDocuments", "... if you keep $500"); the exact guard is
-  in `docs/fee-record.md`. The study counted 11 key lines on run 06-33-21 dropped by the quote check
-  for this. Hamilton holds `quote-check-4` runs until re-checked (by design). `FREE_PHRASE` is
-  unchanged, so Knox's fee pages are unchanged (`knox-fee-pages-2`).
+- Quote check `quote-check-5`: a whole line or table cell that is only "No <X> Fee/Charge", with X
+  sharing a telling word of the fee's name and no price above zero in the quote, is a printed free
+  price ("No Maintenance Fee", "Maintenance Fee: No maintenance fee"). Anything more in the cell (a
+  condition, a footnote mark, a bracket) refuses it; rules in `docs/fee-record.md`. Of the 11 key
+  lines run 06-33-21 lost to the free rule, the dropped Knox fees on 7 (all institution 458) now
+  pass; the other 4 are run-on cells ("Bill Payment No monthly charge"), "No Cost" and "...underFree".
+  Bare "no fee"/"no charge" is unchanged; held to the same rule it would drop 38 of 219 kept free
+  fees on that run (P 67.4 to 67.9, R 66.7 to 66.0): James's call. Hamilton holds `quote-check-4`
+  runs until re-checked (by design). `FREE_PHRASE` and Knox's fee pages are unchanged.
 - Deming reports precision split by source document (`src/deming/by-source.ts`, docs/scoring.md):
   fees from the key's own document (by address, and by content: the file prints at least half the
   institution's key quotes) against fees from other documents. In `score.final.bySource`, the

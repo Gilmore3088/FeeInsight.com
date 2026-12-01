@@ -257,25 +257,52 @@ test('checkFee: a free fee needs words that say free', () => {
   assert.equal(check({ ...free, amountUsd: null, quote: 'Online statements free' }).ok, true);
 });
 
-test('should_accept_a_no_named_fee_line_as_a_free_price (quote-check-5)', () => {
-  const free = { priceKind: 'free' as const, feeName: 'Monthly maintenance fee', amountUsd: 0 };
-  for (const quote of [
-    'No Maintenance Fee', 'No monthly service charge', 'NO MONTHLY MAINTENANCE FEE', 'No Monthly Maintenance Fees',
-    'Maintenance Fee: No maintenance fee.', 'Regular Checking has no monthly maintenance fees and no minimum balance requirements.',
-    'Bill pay: no monthly fee, unlimited bills', 'There are no monthly maintenance charges or fees to open or close this account.',
-  ]) assert.equal(check({ ...free, quote }).ok, true, quote);
+test('should_accept_a_no_named_fee_line_or_cell_as_a_free_price (quote-check-5)', () => {
+  const free = (feeName: string, quote: string) => check({ priceKind: 'free', amountUsd: 0, feeName, quote }).ok;
+  assert.equal(free('Monthly maintenance fee', 'No Maintenance Fee'), true);
+  assert.equal(free('Monthly service charge', 'NO MONTHLY SERVICE CHARGE'), true);
+  assert.equal(free('Maintenance Fee', 'Maintenance Fee: No maintenance fee'), true);
+  assert.equal(free('Monthly fees', 'no monthly fees'), true);
+  assert.equal(free('Monthly fees', 'Basic Checking\nno monthly fees.'), true);
+  assert.equal(free('Monthly maintenance fee', 'Monthly maintenance | No maintenance fee'), true);
   assert.equal(QUOTE_CHECK_VERSION, 'quote-check-5');
 });
 
-test('should_not_accept_waiver_or_conditional_prose_as_a_no_named_fee_free_price', () => {
-  const free = { priceKind: 'free' as const, feeName: 'Monthly maintenance fee', amountUsd: 0 };
-  for (const quote of [
-    'No monthly maintenance fee if you maintain $500', 'No monthly maintenance charge with a $100 minimum balance',
-    'No monthly maintenance fee when you enroll in eStatements', 'no maintenance fee will be charged unless the balance falls',
-    'No monthly maintenance fee for members who keep $100 if enrolled', 'No monthly maintenance fee as long as you keep $500',
-    'no minimum balance monthly maintenance fee $10', 'We no longer charge a monthly maintenance fee',
-    'Monthly Maintenance Fee NOPE', 'Monthly Maintenance Fee NEVER',
-  ]) assert.equal(check({ ...free, quote }).ok, false, quote);
+test('should_not_accept_conditions_prices_or_other_fees_as_a_no_named_fee_free_price', () => {
+  const free = (feeName: string, quote: string) => check({ priceKind: 'free', amountUsd: 0, feeName, quote }).ok;
+  // Each was accepted by the first draft of this rule (review of #3065).
+  const cases: [string, string][] = [
+    ['Overdraft fee', 'No Overdraft Fee under $5'],
+    ['ATM fee', 'No ATM fee at our ATMs; $2.00 at others'],
+    ['Monthly service charge', 'No monthly service charge for students'],
+    ['ATM fee', 'No ATM fee refunds'],
+    ['Monthly Maintenance Fee', 'Monthly Maintenance Fee $10 - No hidden fees'],
+    ['Overdraft fee', 'No monthly fee. Overdraft fee $35'],
+    ['Overdraft fee', 'No overdraft fee on items of $5 or less'],
+    ['ATM fee', 'No ATM fee for first 4 transactions'],
+    ['Monthly fee', 'No monthly fee for 12 months'],
+    ['Monthly fee', 'No monthly fee; $5 thereafter'],
+    ['Monthly fee', 'No monthly fee; otherwise $10'],
+    ['Monthly fee', 'No monthly fee - otherwise $10'],
+    ['Monthly fee', 'No monthly fee, then $5'],
+    ['Paper statement fee', 'No paper statement fee for members 65 and older'],
+    ['Monthly fee', 'No monthly fee via eStatements'],
+    ['Monthly fee', 'No monthly fee (with direct deposit)'],
+    ['Transfer fee', 'No transfer fee between your accounts'],
+    ['Foreign transaction fee', 'No foreign transaction fee outside the US'],
+    ['Overdraft fee', 'No overdraft fees on ACH'],
+    ['Monthly fee', 'No monthly fee*'],
+    ['ATM fee', 'No ATM fee reimbursement'],
+    ['Monthly fee', 'No monthly fee waiver is available'],
+    ['Overdraft', 'No overdraft fee. Returned item fee $30'],
+    ['Monthly maintenance fee', 'No monthly maintenance fee if you maintain $500'],
+    ['Monthly maintenance charge', 'No monthly maintenance charge with a $100 minimum balance'],
+    ['Monthly maintenance fee', 'We no longer charge a monthly maintenance fee'],
+    ['Monthly Maintenance Fee', 'Monthly Maintenance Fee NOPE'],
+    ['Monthly Maintenance Fee', 'Monthly Maintenance Fee NEVER'],
+    ['Wire fee', 'Wire transfer\nNo monthly fee'], // a "no ... fee" cell for another fee
+  ];
+  for (const [feeName, quote] of cases) assert.equal(free(feeName, quote), false, quote);
 });
 
 test('checkFee: a fee that varies needs no amount but a real quote', () => {

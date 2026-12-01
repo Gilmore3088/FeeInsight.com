@@ -206,7 +206,9 @@ when it is a real fee. Deming reports the score split by where each final fee ca
 counts (`ownDocumentFees`, `otherDocumentFees`) and in the step audit (`bySource` in audit.json, a
 table in audit.md). Two readings of "the key's own document":
 - **URL**: the document's address is the key's source address for that institution (scheme,
-  `www.`, query, fragment and end slash ignored), or it is the key's own stored text (same text id).
+  `www.`, fragment and end slash ignored; the query is kept, its keys sorted, except cache-busting
+  and tracking keys: `utm_*`, `v`, `ver`, `t`, `cb`, `sfvrsn`), or it is the key's own stored text
+  (same text id; a stored file's id is never in a stored text's range).
 - **Content**: a URL match, or the document prints at least half of the institution's key quotes
   (the audit's `locate`, whole or with its cells side by side, in a readable page): the same
   schedule at a new address or in a newer version.
@@ -216,7 +218,8 @@ the fees from other documents alone. It is a measurement only: the headline prec
 the gates, `barPassed` and the step numbers are unchanged, and the split is never compared from run
 to run. On `atlas-2026-12-01T06-33-21-340Z` (Magellan's files): headline P 67.4%, R 66.7%; URL
 reading, own documents P 82.7% (R 49.1%, 1,326 fees), other documents P 49.6% (872 fees); content
-reading, own P 78.9% (R 60.9%, 1,724 fees), other P 33.3% (474 fees).
+reading, own P 78.9% (R 60.9%, 1,724 fees), other P 33.3% (474 fees). Own plus other is every
+scored fee (2,198) under both readings.
 
 ## What the scorer never does
 - It never reads reader code or prompts, and reader code never reads the `sealed` schema.
