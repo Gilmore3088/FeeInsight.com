@@ -61,9 +61,14 @@ a fee the text says is charged once (a one-time charge, at opening or closing, p
 going dormant, inactive or unclaimed, "after 12 months");
 `per_statement` the statement cycle, so the price of a copy of a statement is `per_item`; `other`
 only when nothing fits. Knox's prompt says so, and plain code (`settleUnit` in `src/fees/units.ts`)
-settles the two readings that break it: a `one_time` fee whose words never say "once" becomes
-`per_item`, and a statement copy or printout read as `per_statement` (with no word of a cycle or
-month) becomes `per_item`. Every other unit stays as read.
+settles the three readings that break it: a `one_time` fee whose words never say "once" becomes
+`per_item`; an `early_closure` or `ira` fee read as `per_item` whose name or quote says the
+account is closed, cancelled or terminated, or a `dormant` fee that says so or says it is turned
+over to the state (escheat, unclaimed, "per account"), becomes `one_time`, since an account is
+closed or escheated once, unless its words say it repeats (monthly, a cycle, yearly) or is charged
+per event (per item, each, per notice, per transfer, per withdrawal, per check, per occurrence, a
+transaction); and a statement copy or printout read as `per_statement`
+(with no word of a cycle or month) becomes `per_item`. Every other unit stays as read.
 
 ## The quote check
 `checkFee(fee, text of its document)` answers pass or fail, lists every problem in plain words, and

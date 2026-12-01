@@ -14,6 +14,7 @@ import { checkFee, scanProblems } from '../fees/quote-check.ts';
 import type { FeeRecord } from '../fees/record.ts';
 import { excerpt, search } from '../knox/tools.ts';
 import { search as darwinSearch, context } from '../darwin/tools.ts';
+import { unquotedLines } from '../knox/second-look.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'rosetta-ocr-test-'));
 const cacheDir = join(tmp, 'cache');
@@ -200,5 +201,7 @@ test('should_show_knox_and_darwin_a_scanned_page_labelled_as_read_by_ocr', () =>
   assert.match(search(src, 'overdraft'), /\[page 1, scanned, read by OCR\] Overdraft fee/);
   assert.match(search(ocrPage({ method: 'none', text: 'Overdraft fee $35.00' }), 'overdraft'), /No line holds/);
   assert.match(darwinSearch(src, 'overdraft'), /\[page 1, scanned, read by OCR\] Overdraft fee/);
+  assert.match(unquotedLines(src, []), /^\[page 1, scanned, read by OCR\]\nOverdraft fee per item \$35\.00/);
+  assert.equal(unquotedLines(ocrPage({ method: 'none', text: 'Overdraft fee $35.00' }), []), '');
   assert.match(context(src, 'Overdraft fee per item $35.00', 1), /^\[page 1, scanned, read by OCR\]\n> Overdraft/);
 });

@@ -4,7 +4,7 @@
 import type { ModelClient } from '../model/wrapper.ts';
 import type { Format } from '../rosetta/convert.ts';
 
-export const STAGES = ['magellan', 'rosetta', 'knox', 'darwin', 'deming', 'casebook', 'hamilton'] as const;
+export const STAGES = ['magellan', 'rosetta', 'knox', 'darwin', 'deming', 'audit', 'casebook', 'hamilton'] as const;
 export type StageName = (typeof STAGES)[number];
 
 /** ok: ran with no failure. failed: ran, and something in it went wrong (listed). stopped: the
@@ -57,6 +57,8 @@ export interface ScoreSummary {
 export type Metric = 'precision' | 'recall' | 'coverage';
 export interface GateResult { metric: Metric; value: number | null; gate: number; pass: boolean }
 export interface Drop { metric: Metric; previous: number; now: number; points: number }
+/** A step's own number (Deming's step audit) that fell by more than the bar allows. */
+export interface StepDrop { step: string; previous: number; now: number; points: number }
 
 export interface Stop {
   stage: StageName;
@@ -86,7 +88,13 @@ export interface RunRecord {
   gates: GateResult[];
   gatesPassed: boolean;              // precision, recall and coverage each at or above its gate
   barPassed: boolean;                // the gates, and no drop of over 1 point since the last run
-  comparison: { previousRunId: string | null; drops: Drop[] };
+  /** One number per step from Deming's step audit (`src/deming-audit`); null when it did not run. */
+  steps: Record<string, number | null> | null;
+  comparison: {
+    previousRunId: string | null; drops: Drop[];
+    stepsComparedWith: string | null; // the last complete run of the same input kind with step numbers
+    stepDrops: StepDrop[];
+  };
   issues: string[];                  // issue draft files written for this run
 }
 

@@ -56,10 +56,16 @@ const PRICE = /\$\s*\d|\d\s*%|\bfree\b|no (fee|charge)/i;
 // A page read from a scan says so, so Knox knows its figures came from OCR.
 const label = (page: number | null, scan = false) => (page == null ? '' : `[page ${page}${scan ? ', scanned, read by OCR' : ''}]\n`);
 
+const TABLE_ROW = /\S\s*\|\s*\S/;
+export const TABLE_ROWS = 40; // rows of one table kept either side of a family row
+
 /** The lines of one page to show: each line with a family word, and the CONTEXT_LINES lines with
  * words either side of it. Blank lines are kept between the lines shown but never use up the
- * context, so a fee laid out as "name, blank, label, blank, price" keeps its price. */
-function pickLines(lines: string[]): number[] {
+ * context, so a fee laid out as "name, blank, label, blank, price" keeps its price. A family line
+ * that is a table row ("Stop Payment | $25 | $25") keeps the rest of its table, up to TABLE_ROWS
+ * rows either side: a table under one fee heading lists its accounts or sizes in rows that never
+ * repeat the fee's words ("Teen Checking | FREE | FREE"). */
+export function pickLines(lines: string[]): number[] {
   const keep = new Set<number>();
   lines.forEach((l, i) => {
     if (!ANY_FAMILY.test(l)) return;
@@ -69,6 +75,8 @@ function pickLines(lines: string[]): number[] {
         keep.add(j);
         if (lines[j].trim()) n++;
       }
+      if (!TABLE_ROW.test(l)) continue;
+      for (let j = i + step, n = 0; j >= 0 && j < lines.length && n < TABLE_ROWS && TABLE_ROW.test(lines[j]); j += step, n++) keep.add(j);
     }
   });
   return [...keep].sort((a, b) => a - b);

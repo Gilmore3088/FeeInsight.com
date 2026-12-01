@@ -172,7 +172,7 @@ export async function knoxStage(
       dropped += r.dropped.length;
       documents.push({
         ...base, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note,
-        families: r.families, dropped: r.dropped,
+        families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook,
       });
     } catch (err) {
       documents.push({ ...base, note: `not read: ${errText(err)}` });

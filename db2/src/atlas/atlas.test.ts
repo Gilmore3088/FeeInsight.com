@@ -13,11 +13,10 @@ import {
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
 import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
-import { checkGates, drops, previousRun } from './gates.ts';
+import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops } from './gates.ts';
 import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
 
-const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item\n'
-  + 'Safe deposit box $40.00';
+const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item';
 const TEXTS: Record<string, StoredText> = {
   7: { institutionId: 100, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
   8: { institutionId: 200, text: TEXT, pageStarts: null, fetchedAt: '2026-11-20T00:00:00Z' },
@@ -125,8 +124,14 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.status, 'complete');
   assert.deepEqual(record.stages.map((s) => [s.name, s.status]), [
     ['magellan', 'skipped'], ['rosetta', 'ok'], ['knox', 'ok'], ['darwin', 'ok'],
-    ['deming', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
+    ['deming', 'ok'], ['audit', 'ok'], ['casebook', 'skipped'], ['hamilton', 'ok'],
   ]);
+  // Deming's step audit ran after the score: one number per step, and its files in the run folder.
+  // This key names its lines in free words, not a family's key names, so every line is out of scope.
+  assert.equal(record.steps!.outOfScopeLines, 4);
+  assert.equal(record.steps!.keyDefects, 0);
+  assert.ok(existsSync(stage(record, 'audit').outputs.md));
+  assert.deepEqual(record.comparison.stepDrops, []);
   assert.equal(stage(record, 'hamilton').counts.published, 4);
   assert.ok(existsSync(join(stage(record, 'hamilton').outputs.version, 'catalog.json')));
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
@@ -402,6 +407,52 @@ test('should_compare_only_with_complete_scored_runs_on_the_same_key', () => {
   assert.deepEqual(drops(s(0.95), s(0.945)), []);
   assert.deepEqual(drops(s(0.95), s(0.93)).map((d) => d.points), [2]);
   assert.ok(checkGates(null).every((g) => !g.pass));
+});
+
+test('should_flag_a_step_number_that_drops_by_more_than_one_point_and_ignore_counts', async () => {
+  const before = { knoxReadRecallPct: 95, rosettaTextCoveragePct: 99.6, keySideErrors: 200, magellanFetchCoveragePct: null };
+  const now = { knoxReadRecallPct: 93.5, rosettaTextCoveragePct: 98.8, keySideErrors: 300, magellanFetchCoveragePct: 80 };
+  assert.deepEqual(stepDrops(before, now), [{ step: 'knoxReadRecallPct', previous: 95, now: 93.5, points: 1.5 }]);
+  assert.deepEqual(stepDrops(null, now), [], 'an older run with no step numbers is not compared');
+  // A run whose step dropped gets an issue draft naming the step.
+  const { input, ledger } = setup();
+  const { record } = await runCycle(input);
+  ledger.release();
+  record.comparison.stepDrops = stepDrops(before, now);
+  const draft = issueDrafts(record, 'run.json').find((d) => d.slug === 'step-dropped')!;
+  assert.match(draft.title, /knoxReadRecallPct/);
+  assert.match(draft.body, /95% to 93.5%, down 1.5 points/);
+});
+
+test('should_compare_step_numbers_only_with_a_run_of_the_same_input_kind', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'atlas-'));
+  const runs = join(outDir, 'runs');
+  mkdirSync(runs, { recursive: true });
+  // An earlier complete run on Magellan's files, with much higher step numbers: not compared.
+  const magellanRun = {
+    runId: 'm', status: 'complete', finishedAt: '2026-11-01', key: { name: 'practice-test' }, score: { knox: null, final: { precision: 1 } },
+    stages: [{ name: 'magellan', status: 'ok' }], steps: { knoxReadRecallPct: 100, rosettaTextCoveragePct: 100 },
+  };
+  writeFileSync(join(runs, 'm.json'), JSON.stringify(magellanRun));
+  assert.equal(inputKind(magellanRun as never), 'magellan_files');
+  const { input, ledger } = setup({ outDir });
+  input.key = { ...input.key, lines: [...input.key.lines, line(100, 7, 'Stop Payment Fee', 99)] };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.comparison.previousRunId, 'm', 'the score is still compared with the last run');
+  assert.equal(record.comparison.stepsComparedWith, null);
+  assert.deepEqual(record.comparison.stepDrops, []);
+});
+
+test('should_record_an_audit_failure_without_failing_the_run_or_blocking_hamilton', async () => {
+  const { input, ledger } = setup();
+  input.keyTexts = { 7: { institutionId: 100, text: null as unknown as string, pageStarts: null } };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'audit').status, 'failed');
+  assert.equal(record.status, 'complete');
+  assert.equal(stage(record, 'hamilton').status, 'ok');
+  assert.ok(hasDraft(record, '-audit-failed.md'), 'the failure is recorded as an issue draft');
 });
 
 const SITE = 'https://site.example';
