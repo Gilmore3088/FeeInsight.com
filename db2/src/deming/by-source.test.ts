@@ -36,6 +36,10 @@ test('should_read_one_address_with_scheme_www_cache_busters_and_end_slash_ignore
   assert.notEqual(sameAddress('https://example.test/doc.aspx?id=1'), sameAddress('https://example.test/doc.aspx?id=2'));
   assert.equal(sameAddress('https://example.test/doc?b=2&a=1'), sameAddress('https://example.test/doc?a=1&b=2&cb=9'));
   assert.equal(sameAddress('https://example.test/f.pdf?sfvrsn=ab_5'), sameAddress('https://example.test/f.pdf?sfvrsn=ab_9'));
+  // A version key whose value is a word names a page; query values keep their case.
+  assert.notEqual(sameAddress('https://example.test/doc?t=feeschedule'), sameAddress('https://example.test/doc?t=rates'));
+  assert.notEqual(sameAddress('https://example.test/doc?id=AbC'), sameAddress('https://example.test/doc?id=abc'));
+  assert.equal(sameAddress('https://example.test/doc?t=1700000000'), sameAddress('https://example.test/doc'));
 });
 
 test('should_match_the_keys_own_document_by_address_and_a_reprint_by_content', () => {

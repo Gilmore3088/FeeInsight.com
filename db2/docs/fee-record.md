@@ -168,15 +168,19 @@ Some cases worth knowing:
   follow-up; today a published rate shows its percent only.
 - **Free**: the quote must say so, as a whole word: free, no charge, no fee, n/c, waived, included,
   complimentary, none, or a dollar figure of zero (`$0`, `$0.00`). "Freedom" and `$0.50` do not count.
-  Since `quote-check-5` a "No <X> Fee" cell also counts, strictly: a whole line or table cell (a
-  line break, bar, tab or a label's colon ends a cell) that is only "no", one to three words, then
-  "fee(s)" or "charge(s)", with at most a full stop, comma, semicolon or "!" after it; one of those
-  words is a telling word of the fee's name; and the quote holds no money or percent figure above
-  zero. So "No Maintenance Fee", "NO MONTHLY SERVICE CHARGE", "Maintenance Fee: No maintenance fee"
-  and "no monthly fees" on a line of their own count. Anything more in the cell does not: "No
-  monthly fee for 12 months", "No ATM fee at our ATMs; $2.00 at others", "No monthly fee*", "No
-  monthly fee (with direct deposit)", "No ATM fee refunds", nor "Monthly Maintenance Fee $10 - No
-  hidden fees" or "No monthly fee. Overdraft fee $35" (`src/fees/fees.test.ts` holds each). The older
+  Since `quote-check-5` a "No <X> Fee" quote also counts, strictly. The quote is split into cells
+  (a line break, bar, tab or a label's colon ends one; a bullet in front is dropped), and:
+  exactly one cell is only "no", one to three words, then "fee(s)" or "charge(s)", with at most a
+  full stop, comma, semicolon or "!" after it; every one of those words is a word of the fee's
+  name (or "monthly"), and they hold more than half of the name's telling words ("monthly" aside),
+  so "No ATM fee" does not name a "Foreign ATM fee"; at most one other cell, and it is only a label
+  of the same fee (words of its name and filler, no figure); and the quote holds no money or
+  percent figure above zero. So "No Maintenance Fee", "NO MONTHLY SERVICE CHARGE", "Maintenance
+  Fee: No maintenance fee" and "Monthly Maintenance Fee | No maintenance fee." count. Anything
+  else anywhere in the quote does not: "No monthly fee for 12 months", "No monthly fee\nfor
+  students", "No monthly fee | Students only", "No Monthly Fee:\nwith direct deposit of 500 or
+  more", "No ATM fee at our ATMs; $2.00 at others", "No monthly fee*", "Basic Checking\nno monthly
+  fees", "Monthly Maintenance Fee $10 - No hidden fees" (`src/fees/fees.test.ts` holds each). The older
   words above are unchanged: a bare "no fee" or "no charge" anywhere in the quote still passes, so
   "No charge per transfer between your accounts" or "no fee if you keep $500" pass as free as
   before. Holding those to the same rule would drop 38 of the 219 free fees Darwin kept on run

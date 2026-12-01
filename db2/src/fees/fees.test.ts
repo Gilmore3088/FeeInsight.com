@@ -263,8 +263,10 @@ test('should_accept_a_no_named_fee_line_or_cell_as_a_free_price (quote-check-5)'
   assert.equal(free('Monthly service charge', 'NO MONTHLY SERVICE CHARGE'), true);
   assert.equal(free('Maintenance Fee', 'Maintenance Fee: No maintenance fee'), true);
   assert.equal(free('Monthly fees', 'no monthly fees'), true);
-  assert.equal(free('Monthly fees', 'Basic Checking\nno monthly fees.'), true);
+  assert.equal(free('Monthly fees', 'Monthly fees\nno monthly fees.'), true);
   assert.equal(free('Monthly maintenance fee', 'Monthly maintenance | No maintenance fee'), true);
+  assert.equal(free('Monthly Maintenance Fee', 'Monthly Maintenance Fee | No maintenance fee.'), true);
+  assert.equal(free('Foreign ATM fee', 'No foreign ATM fee'), true);
   assert.equal(QUOTE_CHECK_VERSION, 'quote-check-5');
 });
 
@@ -301,6 +303,20 @@ test('should_not_accept_conditions_prices_or_other_fees_as_a_no_named_fee_free_p
     ['Monthly Maintenance Fee', 'Monthly Maintenance Fee NOPE'],
     ['Monthly Maintenance Fee', 'Monthly Maintenance Fee NEVER'],
     ['Wire fee', 'Wire transfer\nNo monthly fee'], // a "no ... fee" cell for another fee
+    // Accepted by the second draft: a condition in the next cell or line (re-review of #3065).
+    ['Monthly fee', 'No monthly fee: first 12 months'],
+    ['Monthly fee', 'No monthly fee\nfor students'],
+    ['Monthly fee', 'No monthly fee\nwith eStatements'],
+    ['ATM fee', 'No ATM fee\nat CU-owned ATMs'],
+    ['Monthly fee', 'No monthly fee | Students only'],
+    ['Monthly fee', 'No monthly fee\nfor the first year'],
+    ['Monthly fee', 'No monthly fee\nwhen you enroll in eStatements'],
+    ['Monthly fee', 'No Monthly Fee:\nwith direct deposit of 500 or more'],
+    ['Monthly fee', 'No monthly fee\nexcept for business accounts'],
+    ['Foreign ATM fee', 'No ATM fee'], // names only part of the fee
+    ['ATM fee', 'No foreign ATM fee'], // names another fee
+    ['Maintenance fee', 'Maintenance fee | Checking | No maintenance fee'], // two label cells
+    ['Monthly fees', 'Basic Checking\nno monthly fees.'], // a product name is not a label of the fee
   ];
   for (const [feeName, quote] of cases) assert.equal(free(feeName, quote), false, quote);
 });

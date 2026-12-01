@@ -206,8 +206,9 @@ when it is a real fee. Deming reports the score split by where each final fee ca
 counts (`ownDocumentFees`, `otherDocumentFees`) and in the step audit (`bySource` in audit.json, a
 table in audit.md). Two readings of "the key's own document":
 - **URL**: the document's address is the key's source address for that institution (scheme,
-  `www.`, fragment and end slash ignored; the query is kept, its keys sorted, except cache-busting
-  and tracking keys: `utm_*`, `v`, `ver`, `t`, `cb`, `sfvrsn`), or it is the key's own stored text
+  `www.`, fragment and end slash ignored; the host and path in lower case; the query is kept as
+  written, its keys sorted, except cache-busting and tracking keys: `utm_*`, `cb`, `sfvrsn`, and
+  `v`, `ver`, `t` when the value is a version, timestamp or hash), or it is the key's own stored text
   (same text id; a stored file's id is never in a stored text's range).
 - **Content**: a URL match, or the document prints at least half of the institution's key quotes
   (the audit's `locate`, whole or with its cells side by side, in a readable page): the same

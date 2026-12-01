@@ -26,17 +26,26 @@ export interface DocMatch {
 
 export const CONTENT_SHARE = 0.5;
 
-// Query keys that only bust a cache or track a click; every other key names a different page.
-// `sfvrsn` is a common CMS's file-version stamp: the same file at a new upload number.
-const NOISE_KEY = /^(?:utm_.*|v|ver|t|cb|sfvrsn)$/i;
+// Query keys that only bust a cache or track a click: always (`utm_*`, `cb`, and `sfvrsn`, a
+// common CMS's file-version stamp: the same file at a new upload number), or only when the value
+// is a version, timestamp or hash (`v`, `ver`, `t`: "v=2", not "t=feeschedule"). Every other key
+// names a different page.
+const NOISE_KEY = /^(?:utm_.*|cb|sfvrsn)$/i;
+const VERSION_KEY = /^(?:v|ver|t)$/i;
+const VERSION_VALUE = /^(?:[\d._-]+|[0-9a-f]{6,})$/i;
+const isNoise = (kv: string) => {
+  const [k, v = ''] = kv.split('=', 2);
+  return NOISE_KEY.test(k) || (VERSION_KEY.test(k) && VERSION_VALUE.test(v));
+};
 
-/** One web address in one spelling: no scheme, no `www.`, no fragment, no end slash, and the query
- * kept (its keys sorted) except for cache-busting and tracking keys (`NOISE_KEY`). */
+/** One web address in one spelling: scheme, `www.`, fragment and end slash dropped, the host and
+ * path in lower case, and the query kept as written (its keys sorted) except cache-busting and
+ * tracking keys (`isNoise`). */
 export function sameAddress(u: string | null | undefined): string {
-  const t = (u ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/#.*$/, '');
+  const t = (u ?? '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/#.*$/, '');
   const [path, query = ''] = t.split('?', 2);
-  const kept = query.split('&').filter((kv) => kv && !NOISE_KEY.test(kv.split('=')[0])).sort();
-  return path.replace(/\/+$/, '') + (kept.length ? `?${kept.join('&')}` : '');
+  const kept = query.split('&').filter((kv) => kv && !isNoise(kv)).sort();
+  return path.toLowerCase().replace(/\/+$/, '') + (kept.length ? `?${kept.join('&')}` : '');
 }
 
 export function matchDocuments(key: KeyFile, docs: ReadDoc[]): Map<number, DocMatch> {
