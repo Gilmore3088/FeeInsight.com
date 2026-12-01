@@ -6,13 +6,15 @@
 // Layout:  <dir>/manifest.json            [{ institutionId, file, sourceUrl, obtainedAt, note? }]
 //          <dir>/<institutionId>/<file>   the file as the person saved it
 // `sourceUrl` is where the person got it; `obtainedAt` is when (an ISO date), and stands as the
-// fetch date, so Hamilton's 90-day rule holds for it too. A file with no manifest entry, or an
-// entry with no file, is a failure: without a source address and date it is not read.
+// fetch date, so Hamilton's 90-day rule holds for it too. A file with no manifest entry, an entry
+// with no file, an institution not on the list, a link, or anything else in the folder is a
+// named failure: nothing is read that cannot be traced, and nothing is skipped silently.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { formatOf } from '../magellan/links.ts';
-import { sha256 } from '../magellan/store.ts';
+import { onSite, registrableDomain, siteOf } from '../magellan/site.ts';
+import { sha256, type InstitutionInput } from '../magellan/store.ts';
 import { fileIdOf } from './fetch.ts';
 import type { Failure, FileDocument } from './record.ts';
 
@@ -21,9 +23,13 @@ export const MANIFEST = 'manifest.json';
 export interface SuppliedEntry {
   institutionId: number; file: string; sourceUrl: string; obtainedAt: string; note?: string;
 }
-export interface SuppliedFiles { dir: string; files: FileDocument[]; failures: Failure[] }
+/** `mismatches`: files read whose source address is not on the institution's own site. They are
+ * read (a fee schedule may sit on a document host) but listed in the run record for a person. */
+export interface SuppliedFiles { dir: string; files: FileDocument[]; failures: Failure[]; mismatches: Failure[] }
 
 const PAGE_EXT = /\.html?$/i;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+const INSTITUTION_FOLDER = /^[1-9]\d*$/;
 
 /** Why one manifest entry cannot be used, or null. */
 export function entryProblem(e: Partial<SuppliedEntry>, now: Date): string | null {
@@ -34,8 +40,8 @@ export function entryProblem(e: Partial<SuppliedEntry>, now: Date): string | nul
   let url: URL | null = null;
   try { url = new URL(String(e.sourceUrl)); } catch { /* checked below */ }
   if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return 'needs the web address the file came from (sourceUrl)';
-  const at = Date.parse(String(e.obtainedAt));
-  if (typeof e.obtainedAt !== 'string' || Number.isNaN(at)) return 'needs the date the person got the file (obtainedAt)';
+  const at = typeof e.obtainedAt === 'string' && ISO_DATE.test(e.obtainedAt) ? Date.parse(e.obtainedAt) : NaN;
+  if (Number.isNaN(at)) return 'needs the date the person got the file (obtainedAt), as an ISO date such as 2026-12-01';
   if (at > now.getTime()) return 'obtainedAt is in the future';
   return null;
 }
@@ -44,28 +50,43 @@ export function entryProblem(e: Partial<SuppliedEntry>, now: Date): string | nul
  * bytes Magellan already stored for the same institution is the same document: it is read once,
  * as Magellan's, and counted (`suppliedAlreadyFetched`), not failed. */
 export function withSupplied(fetched: FileDocument[], supplied: SuppliedFiles | undefined) {
-  if (!supplied) return { files: [] as FileDocument[], failures: [] as Failure[], counts: {} };
+  if (!supplied) return { files: [] as FileDocument[], failures: [] as Failure[], mismatches: [] as Failure[], counts: {} };
   const have = new Set(fetched.map((f) => f.sourceDocumentId));
   const files = supplied.files.filter((f) => !have.has(f.sourceDocumentId));
   return {
-    files, failures: supplied.failures,
+    files, failures: supplied.failures, mismatches: supplied.mismatches,
     counts: { personSupplied: files.length, suppliedAlreadyFetched: supplied.files.length - files.length,
-      suppliedNotRead: supplied.failures.length },
+      suppliedNotRead: supplied.failures.length, suppliedSourceOffSite: supplied.mismatches.length },
   };
 }
 
-/** Reads the folder. Every problem is a failure with the item named; nothing is skipped silently. */
-export function loadSuppliedFiles(dir: string, now: Date): SuppliedFiles {
-  const out: SuppliedFiles = { dir, files: [], failures: [] };
+/** A real file or folder inside the supplied folder: not a link, and its real path is inside. */
+function insideProblem(path: string, root: string, kind: 'file' | 'folder'): string | null {
+  let st;
+  try { st = lstatSync(path); } catch { return `no ${kind} at ${path}`; }
+  if (st.isSymbolicLink()) return `${path} is a link; only real files and folders are read`;
+  if (kind === 'file' ? !st.isFile() : !st.isDirectory()) return `${path} is not a ${kind}`;
+  const real = realpathSync(path);
+  if (!real.startsWith(root + sep)) return `${path} is outside the supplied folder`;
+  return null;
+}
+
+/** Reads the folder against the institution list. Every problem is a named failure. */
+export function loadSuppliedFiles(dir: string, now: Date, institutions: InstitutionInput[]): SuppliedFiles {
+  const out: SuppliedFiles = { dir, files: [], failures: [], mismatches: [] };
   const fail = (item: string, detail: string) => out.failures.push({ item, detail });
+  let root: string;
+  try { root = realpathSync(dir); } catch { fail('supplied files', `no folder at ${dir}; nothing supplied was read`); return out; }
   const manifestPath = join(dir, MANIFEST);
-  if (!existsSync(manifestPath)) { fail('supplied files', `no ${MANIFEST} in ${dir}; nothing supplied was read`); return out; }
+  const manifestBad = insideProblem(manifestPath, root, 'file');
+  if (manifestBad) { fail('supplied files', `${MANIFEST}: ${manifestBad}; nothing supplied was read`); return out; }
   let entries: unknown;
   try { entries = JSON.parse(readFileSync(manifestPath, 'utf8')); } catch (err) {
     fail('supplied files', `${manifestPath} is not JSON: ${(err as Error).message}`);
     return out;
   }
   if (!Array.isArray(entries)) { fail('supplied files', `${manifestPath} is not a list`); return out; }
+  const byId = new Map(institutions.map((i) => [i.id, i]));
   const listed = new Set<string>();
   const ids = new Set<number>();
   for (const [i, raw] of entries.entries()) {
@@ -73,13 +94,20 @@ export function loadSuppliedFiles(dir: string, now: Date): SuppliedFiles {
     const item = `supplied file ${i + 1} (${e?.institutionId}/${e?.file})`;
     const problem = entryProblem(e, now);
     if (problem) { fail(item, `not read: ${problem}`); continue; }
+    const inst = byId.get(e.institutionId!);
+    if (!inst) { fail(item, `not read: institution ${e.institutionId} is not in the institution list`); continue; }
     const path = join(dir, String(e.institutionId), e.file!);
     listed.add(path);
-    if (!existsSync(path) || !statSync(path).isFile()) { fail(item, `not read: no file at ${path}`); continue; }
+    const bad = insideProblem(join(dir, String(e.institutionId)), root, 'folder') ?? insideProblem(path, root, 'file');
+    if (bad) { fail(item, `not read: ${bad}`); continue; }
     const body = readFileSync(path);
     const id = fileIdOf(e.institutionId!, sha256(body));
     if (ids.has(id)) { fail(item, 'not read: the same file is listed twice for this institution'); continue; }
     ids.add(id);
+    if (!onSite(e.sourceUrl!, registrableDomain(inst.homeUrl))) {
+      out.mismatches.push({ item, detail: `sourceUrl host ${siteOf(e.sourceUrl!)} is not on the institution's site ` +
+        `(${siteOf(inst.homeUrl)}); read, but a person should confirm the source` });
+    }
     out.files.push({
       sourceDocumentId: id, institutionId: e.institutionId!, filePath: path,
       format: formatOf(body, PAGE_EXT.test(path) ? 'text/html' : ''),
@@ -87,14 +115,24 @@ export function loadSuppliedFiles(dir: string, now: Date): SuppliedFiles {
       origin: 'person_supplied', sourceUrl: e.sourceUrl!,
     });
   }
+  checkLayout(dir, listed, fail);
+  return out;
+}
+
+/** Everything in the folder must be the manifest or an institution folder of listed files.
+ * Dot-entries (.git, .DS_Store) are skipped; anything else is a named failure. */
+function checkLayout(dir: string, listed: Set<string>, fail: (item: string, detail: string) => void): void {
   for (const name of readdirSync(dir)) {
+    if (name.startsWith('.') || name === MANIFEST) continue;
     const folder = join(dir, name);
-    if (!statSync(folder).isDirectory()) continue;
+    const st = lstatSync(folder);
+    if (!st.isDirectory() || st.isSymbolicLink() || !INSTITUTION_FOLDER.test(name)) {
+      fail(`supplied entry ${name}`, 'not read: only manifest.json and institution folders (named by id) belong here');
+      continue;
+    }
     for (const f of readdirSync(folder)) {
-      if (f.startsWith('.')) continue; // system files such as .DS_Store
-      const path = join(folder, f);
-      if (!listed.has(path)) fail(`supplied file ${name}/${f}`, `not read: not in ${MANIFEST}, so its source and date are unknown`);
+      if (f.startsWith('.')) continue;
+      if (!listed.has(join(folder, f))) fail(`supplied file ${name}/${f}`, `not read: not in ${MANIFEST}, so its source and date are unknown`);
     }
   }
-  return out;
 }

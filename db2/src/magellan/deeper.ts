@@ -11,8 +11,11 @@ import type { Candidate } from './prompt.ts';
 export const MAX_DEEP_SITEMAPS = 6;   // site map files read on top of the first search's
 export const MAX_DEEP_PAGES = 3;      // same-site pages opened by plain code
 export const MAX_DEEP_LINKS = 20;     // new links shown to the model
-// Words that say a link may be a fee document. Generic, never site-specific.
-const DOC_WORDS = /fee|schedule|disclosure|deposit[\s_-]*products?/i;
+// Words that say a link may be a fee document. Generic, never site-specific. Whole words only
+// (letters on neither side, so "fee_schedule" counts but "feedback" and "coffee" do not); a
+// schedule counts only as a fee, service or charge schedule ("schedule an appointment" is noise).
+const DOC_WORDS = /(?<![a-z])(fees?|disclosures?|deposit[\s_-]*products?|(service|charges?)[\s_-]*schedules?)(?![a-z])/i;
+const OUT_OF_BUDGET = /^fetch budget/;
 const FILE_LINK = /\.(pdf|docx?|xlsx?)(\?|$)/i;
 
 type Cand = Candidate & { path: string[]; depth: number };
@@ -49,6 +52,7 @@ export async function searchDeeper(s: DeepSession, sitemapsSoFar: number): Promi
   for (const c of pages) {
     if (s.stopped()) break;
     const r = await s.get(c.url);
+    if (r.kind === 'failed' && OUT_OF_BUDGET.test(r.reason)) break; // not opened: no fetches left
     opened++;
     if (r.kind !== 'ok' || !/html/.test(r.contentType)) continue;
     s.followLinks(r, r.body.toString('utf8'), 'a page the deeper search opened', c.path, c.depth + 1);

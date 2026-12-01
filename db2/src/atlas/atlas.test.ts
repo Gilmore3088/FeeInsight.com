@@ -605,6 +605,8 @@ test('should_run_a_whole_key_with_every_family_and_record_its_lines_by_family', 
 
 // ---------- person-supplied files (src/atlas/supplied.ts) ----------
 
+const SUPPLIED_LIST = [{ id: 200, name: 'Institution 200', homeUrl: 'https://www.bank200.test/' }];
+
 test('should_read_person_supplied_files_like_fetched_files_and_label_them_in_the_run_record', async () => {
   const { input, ledger, outDir } = setup({ texts: { 7: TEXTS[7] } });
   const dir = join(outDir, 'supplied');
@@ -613,7 +615,7 @@ test('should_read_person_supplied_files_like_fetched_files_and_label_them_in_the
   writeFileSync(join(dir, '200', 'fee-schedule.html'), page);
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify([{ institutionId: 200, file: 'fee-schedule.html',
     sourceUrl: 'https://bank200.test/fees', obtainedAt: '2026-11-25' }]));
-  input.supplied = loadSuppliedFiles(dir, T0);
+  input.supplied = loadSuppliedFiles(dir, T0, SUPPLIED_LIST);
   const { record } = await runCycle(input);
   ledger.release();
   const r = stage(record, 'rosetta');
@@ -638,12 +640,18 @@ test('should_fail_rosetta_and_name_each_supplied_file_that_has_no_source_or_date
   const dir = join(outDir, 'supplied');
   mkdirSync(join(dir, '200'), { recursive: true });
   writeFileSync(join(dir, '200', 'unlisted.pdf'), 'x');
-  writeFileSync(join(dir, 'manifest.json'), '[]');
-  input.supplied = loadSuppliedFiles(dir, T0);
+  writeFileSync(join(dir, '200', 'cdn.html'), `<p>${TEXT}</p>`);
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify([{ institutionId: 200, file: 'cdn.html',
+    sourceUrl: 'https://docs-cdn.test/bank200/fees', obtainedAt: '2026-11-25' }]));
+  input.supplied = loadSuppliedFiles(dir, T0, SUPPLIED_LIST);
   const { record } = await runCycle(input);
   ledger.release();
   const r = stage(record, 'rosetta');
   assert.equal(r.status, 'failed');
   assert.equal(r.counts.suppliedNotRead, 1);
   assert.match(r.failures[0].detail, /not in manifest\.json/);
+  // An off-site source is read, and the mismatch is in the run record for a person to confirm.
+  assert.equal(r.counts.personSupplied, 1);
+  assert.equal(r.counts.suppliedSourceOffSite, 1);
+  assert.match(r.note, /docs-cdn\.test is not on the institution's site \(bank200\.test\)/);
 });

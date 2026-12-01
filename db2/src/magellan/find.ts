@@ -11,6 +11,7 @@ import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexRea
   sitemapUrls } from './links.ts';
 import { candidateLines, deeperMessage, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
 import { searchDeeper } from './deeper.ts';
+import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
 
@@ -70,7 +71,8 @@ class Session {
   disallowed = 0;                  // addresses the model chose that robots.txt forbids
   otherRefusals = new Set<string>(); // other hosts that refused a source the model chose
   ownHosts: Set<string>;             // every host the institution was seen on (memory only)
-  homeHosts: Set<string>;            // its home page host and where the home page landed
+  homeHosts: Set<string>;            // its configured home host, and landing hosts on its domain (kept)
+  runHomeHosts = new Set<string>();  // a landing host on another domain: home for this run only
 
   ctx: MagellanContext;
   inst: InstitutionInput;
@@ -86,7 +88,10 @@ class Session {
     const prev = ctx.state.institutions[String(inst.id)];
     // Only the home host (and where the home page landed) speaks for the institution: a refusal
     // or outage there blocks or pauses it. Any other host, a subdomain too, is skipped on its own.
-    this.homeHosts = new Set([siteOf(inst.homeUrl), ...(prev?.homeHosts ?? [])]);
+    // Only landing hosts on the configured home host's registrable domain are kept across runs.
+    const domain = registrableDomain(inst.homeUrl);
+    this.homeHosts = new Set([siteOf(inst.homeUrl),
+      ...(prev?.homeHosts ?? []).filter((h) => registrableDomain(h) === domain)]);
     this.ownHosts = new Set([...this.homeHosts, ...(prev?.seenHosts ?? []),
       ...ctx.state.documents.filter((d) => d.institutionId === inst.id && !d.refusedAt).map((d) => siteOf(d.url))]);
     // Hosts that refused in earlier runs are never asked again, also as a redirect hop.
@@ -108,13 +113,20 @@ class Session {
 
   /** The institution's home host, without "www.". A subdomain is not the home host. */
   isHome(host: string): boolean {
-    return this.homeHosts.has(siteOf(`https://${host}`));
+    const h = siteOf(`https://${host}`);
+    return this.homeHosts.has(h) || this.runHomeHosts.has(h);
   }
 
   /** The same site as the home page: the home host or one of its subdomains. */
   isSameSite(url: string): boolean {
-    const h = siteOf(url);
-    return [...this.homeHosts].some((o) => h === o || h.endsWith(`.${o}`));
+    return [...this.homeHosts, ...this.runHomeHosts].some((o) => onSite(url, o));
+  }
+
+  /** Where the home page landed: kept as home when on the configured domain, else this run only. */
+  landedOn(url: string): void {
+    this.ownHosts.add(siteOf(url));
+    const same = registrableDomain(url) === registrableDomain(this.inst.homeUrl);
+    (same ? this.homeHosts : this.runHomeHosts).add(siteOf(url));
   }
 
   /** Every request goes through here, so the budget and refusals are counted in one place. A
@@ -143,7 +155,7 @@ class Session {
         (this.ctx.state.refusedHosts ??= {})[host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason };
       }
     }
-    if (r.kind === 'ok' && home) { this.ownHosts.add(siteOf(r.url)); this.homeHosts.add(siteOf(r.url)); }
+    if (r.kind === 'ok' && home) this.landedOn(r.url);
     const own = (r.kind === 'refused' || r.kind === 'busy') && (home || this.isHome(r.host));
     if (r.kind === 'refused' && !own) this.otherRefusals.add(r.host);
     if (r.kind === 'refused' && own) this.refusal = `host ${r.host}: ${r.reason}`;
@@ -174,7 +186,10 @@ class Session {
   }
 
   async readSitemaps(origin: string) {
-    this.sitemapQueue = [...new Set([...(await this.ctx.fetcher.sitemapsOf(origin)), `${origin}/sitemap.xml`])];
+    // The site maps robots.txt names; /sitemap.xml only when it names none (it often redirects to
+    // one robots.txt already names, which would be fetched twice).
+    const named = await this.ctx.fetcher.sitemapsOf(origin);
+    this.sitemapQueue = [...new Set(named.length ? named : [`${origin}/sitemap.xml`])];
     await this.readMoreSitemaps(MAX_SITEMAPS, false);
   }
 
@@ -460,9 +475,4 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
 
 function hostOf(url: string): string {
   try { return new URL(url).host; } catch { return ''; }
-}
-
-/** A host without a leading "www.", so the home page and its own subdomains count as one site. */
-function siteOf(url: string): string {
-  try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return url; }
 }

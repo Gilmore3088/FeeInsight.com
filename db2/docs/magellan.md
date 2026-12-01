@@ -29,18 +29,20 @@ point. Every call is in the ledger with agent `magellan`.
 ## How it finds (the tiers in `docs/sources.md`)
 1. Fetch the home page and rank its links (anchors, frames, embedded files, and addresses held in
    a `data-href` attribute or an `onclick` handler, read as text and never run) by generic fee
-   words ("deposit products", CRA public file and "schedule" count too). Sign-in, apply, enroll
-   and contact links are never candidates.
-2. Read the site maps named in robots.txt and `/sitemap.xml` (zipped `.xml.gz` ones are opened;
-   one that cannot be opened is noted; each site map is read once); addresses with fee words
-   become candidates too.
+   words ("deposit products", a CRA public file and a service charge schedule count too; a bare
+   "schedule" does not). Sign-in, apply, enroll and contact links are never candidates.
+2. Read the site maps named in robots.txt, or `/sitemap.xml` when it names none (zipped
+   `.xml.gz` ones are opened; one that cannot be opened is noted; each site map is read once,
+   also when two indexes or a redirect name it); addresses with fee words become candidates too.
 3. The model sees the best 40 candidates, and may open up to 3 pages a turn (a disclosures or
    forms page) to see their text and links, store up to 5 sources a turn, or say done.
 4. The deeper search (`deeper.ts`, plain code). When the model is done and no fee schedule is
    stored, and turns are left, plain code looks further on the same site (the home host and its
    subdomains): more site map files (a site map index's own files included), then up to 3
-   same-site pages not yet opened, best fee words first, whose links are added. Same-site links
-   that say fee, schedule, disclosure or deposit products and were never shown go back to the
+   same-site pages not yet opened, best fee words first, whose links are added (a page the fetch
+   budget refused is not counted as opened). Same-site links that say fee, disclosure, deposit
+   products or a service or charge schedule as whole words ("feedback" and "coffee" do not
+   count) and were never shown go back to the
    model in the same conversation, which stores, opens or says done as before. The model still
    chooses and labels every source; the deeper search only finds links. It fetches through the
    same session, so robots.txt, refusals, spacing, the User-Agent and the fetch budget all hold.
@@ -96,8 +98,10 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
   (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
   again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
-  - Only the **home host** speaks for the institution (`homeHosts`: the home page's host and where
-    the home page landed, without "www."). When it refuses, or anything on the way to the home
+  - Only the **home host** speaks for the institution (`homeHosts`: the configured home page's
+    host and where the home page landed, without "www."). A landing host on the same registrable
+    domain is kept across runs. A landing host on another domain counts as home for that run only
+    and is never kept, so a redirect elsewhere cannot widen later searches. When it refuses, or anything on the way to the home
     page does, all work on the institution stops and it is marked `blocked_for_automation`. Later
     runs skip it: a person clears it by supplying the source by hand (Atlas's `--supplied-files`,
     `docs/atlas.md`). Nothing is retried around a refusal.

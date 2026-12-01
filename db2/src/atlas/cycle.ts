@@ -225,6 +225,10 @@ export async function runCycle(
     docs = r.docs;
     s.counts = { ...r.counts, ...supplied.counts };
     s.failures.push(...supplied.failures, ...r.failures);
+    // Read, but listed in the run record: a supplied file whose source is off the institution's site.
+    if (supplied.mismatches.length) {
+      s.note = `person-supplied sources off the institution's site: ${supplied.mismatches.map((m) => `${m.item}: ${m.detail}`).join('; ')}`;
+    }
     const suppliedIds = new Set(supplied.files.map((f) => f.sourceDocumentId));
     // Whose each document is, when it was fetched and where it came from: Hamilton's input.
     for (const d of docs) {

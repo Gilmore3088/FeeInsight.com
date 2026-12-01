@@ -86,15 +86,21 @@ const keyTexts = values['key-texts'] ? JSON.parse(readFileSync(values['key-texts
 const casebook = readCasebook(values.casebook!, values.root!);
 
 let fetch: FetchStage | undefined;
+let list: InstitutionInput[] = [];
 if (values.institutions) {
-  const list = JSON.parse(readFileSync(values.institutions, 'utf8')) as InstitutionInput[];
+  list = JSON.parse(readFileSync(values.institutions, 'utf8')) as InstitutionInput[];
   const problems = checkInstitutionList(list);
   if (problems.length) { console.error(problems.join('\n')); process.exit(2); }
   fetch = magellanStage({ list, outDir: values['magellan-out']!, contact: values.contact! });
 }
 const now = () => new Date();
-// Files a person supplied for institutions Magellan cannot reach: read like stored files.
-const supplied = values['supplied-files'] ? loadSuppliedFiles(values['supplied-files'], now()) : undefined;
+// Files a person supplied for institutions Magellan cannot reach: read like stored files. Each
+// must name an institution on the list, whose home page says which site its source should be on.
+if (values['supplied-files'] && !values.institutions) {
+  console.error('--supplied-files needs --institutions: each supplied file must name a listed institution');
+  process.exit(2);
+}
+const supplied = values['supplied-files'] ? loadSuppliedFiles(values['supplied-files'], now(), list) : undefined;
 const ledger = new FileLedger(values.ledger);
 try {
   const client = cycleClient({

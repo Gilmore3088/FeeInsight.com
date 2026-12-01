@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
@@ -14,13 +14,16 @@ import { entryProblem, loadSuppliedFiles, withSupplied } from './supplied.ts';
 
 const NOW = new Date('2026-12-01T12:00:00Z');
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj << /Type /Font >> endobj\n(Overdraft fee $30)\n%%EOF');
+const LIST = [{ id: 80, name: 'Bank 80', homeUrl: 'https://www.bank.test/' }, { id: 81, name: 'Bank 81', homeUrl: 'https://b81.test/' }];
 const entry = (o: object = {}) => ({ institutionId: 80, file: 'fees.pdf', sourceUrl: 'https://bank.test/fees.pdf',
   obtainedAt: '2026-11-30', ...o });
+const load = (dir: string) => loadSuppliedFiles(dir, NOW, LIST);
+const details = (s: { failures: { detail: string }[] }) => s.failures.map((f) => f.detail);
 
 function folder(manifest: unknown, files: Record<string, string | Buffer> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'supplied-'));
   for (const [path, body] of Object.entries(files)) {
-    mkdirSync(join(dir, path.split('/')[0]), { recursive: true });
+    if (path.includes('/')) mkdirSync(join(dir, path.split('/')[0]), { recursive: true });
     writeFileSync(join(dir, path), body);
   }
   if (manifest !== undefined) writeFileSync(join(dir, 'manifest.json'), typeof manifest === 'string' ? manifest : JSON.stringify(manifest));
@@ -29,8 +32,9 @@ function folder(manifest: unknown, files: Record<string, string | Buffer> = {}):
 
 test('should_read_a_listed_file_with_its_id_format_source_and_date', () => {
   const dir = folder([entry()], { '80/fees.pdf': PDF, '80/.DS_Store': 'x' });
-  const s = loadSuppliedFiles(dir, NOW);
+  const s = load(dir);
   assert.deepEqual(s.failures, []);
+  assert.deepEqual(s.mismatches, []);
   assert.deepEqual(s.files, [{
     sourceDocumentId: fileIdOf(80, sha256(PDF)), institutionId: 80, filePath: join(dir, '80', 'fees.pdf'),
     format: 'text_pdf', fetchedAt: '2026-11-30T00:00:00.000Z', origin: 'person_supplied', sourceUrl: 'https://bank.test/fees.pdf',
@@ -39,13 +43,16 @@ test('should_read_a_listed_file_with_its_id_format_source_and_date', () => {
 
 test('should_label_a_supplied_page_as_a_web_page', () => {
   const dir = folder([entry({ file: 'fees.html' })], { '80/fees.html': '<html><p>NSF fee $30. ' + 'Words. '.repeat(100) + '</p></html>' });
-  assert.equal(loadSuppliedFiles(dir, NOW).files[0].format, 'web_page');
+  assert.equal(load(dir).files[0].format, 'web_page');
 });
 
-test('should_refuse_entries_without_a_source_address_or_date_and_name_each_one', () => {
+test('should_refuse_entries_without_a_source_address_or_a_strict_iso_date', () => {
   assert.match(entryProblem(entry({ sourceUrl: '' }), NOW)!, /sourceUrl/);
   assert.match(entryProblem(entry({ sourceUrl: 'ftp://x/y' }), NOW)!, /sourceUrl/);
-  assert.match(entryProblem(entry({ obtainedAt: 'last week' }), NOW)!, /obtainedAt/);
+  for (const d of ['last week', '1', '2026', '12/01/2026', 'Dec 1 2026', '2026-11-30 10:00']) {
+    assert.match(entryProblem(entry({ obtainedAt: d }), NOW)!, /obtainedAt/, d);
+  }
+  assert.equal(entryProblem(entry({ obtainedAt: '2026-11-30T10:15:00Z' }), NOW), null);
   assert.match(entryProblem(entry({ obtainedAt: '2027-01-01' }), NOW)!, /future/);
   assert.match(entryProblem(entry({ file: '../80/fees.pdf' }), NOW)!, /plain file name/);
   assert.match(entryProblem(entry({ institutionId: '80' }), NOW)!, /institutionId/);
@@ -53,24 +60,69 @@ test('should_refuse_entries_without_a_source_address_or_date_and_name_each_one',
 });
 
 test('should_fail_a_missing_manifest_a_missing_file_an_unlisted_file_and_a_repeat', () => {
-  assert.match(loadSuppliedFiles(folder(undefined), NOW).failures[0].detail, /no manifest\.json/);
-  assert.match(loadSuppliedFiles(folder('{oops'), NOW).failures[0].detail, /not JSON/);
-  const s = loadSuppliedFiles(folder([entry(), entry({ file: 'gone.pdf' }), entry({ file: 'copy.pdf' })],
-    { '80/fees.pdf': PDF, '80/copy.pdf': PDF, '81/stray.pdf': PDF }), NOW);
+  assert.match(load(folder(undefined)).failures[0].detail, /manifest\.json: no file/);
+  assert.match(load(folder('{oops')).failures[0].detail, /not JSON/);
+  const s = load(folder([entry(), entry({ file: 'gone.pdf' }), entry({ file: 'copy.pdf' })],
+    { '80/fees.pdf': PDF, '80/copy.pdf': PDF, '81/stray.pdf': PDF }));
   assert.equal(s.files.length, 1);
-  assert.deepEqual(s.failures.map((f) => f.detail.replace(/ at .*/, '')), [
+  assert.deepEqual(details(s).map((d) => d.replace(/ at .*| .*is not a file/, '')), [
     'not read: no file',
     'not read: the same file is listed twice for this institution',
     'not read: not in manifest.json, so its source and date are unknown',
   ]);
 });
 
+test('should_fail_an_institution_that_is_not_on_the_list', () => {
+  const s = load(folder([entry({ institutionId: 99 })], { '99/fees.pdf': PDF }));
+  assert.equal(s.files.length, 0);
+  assert.match(details(s)[0], /institution 99 is not in the institution list/);
+});
+
+test('should_read_but_record_a_source_address_off_the_institutions_site', () => {
+  const s = load(folder([entry({ sourceUrl: 'https://docs-cdn.test/bank/fees.pdf' }),
+    entry({ institutionId: 81, sourceUrl: 'https://online.b81.test/fees.pdf' })], { '80/fees.pdf': PDF, '81/fees.pdf': PDF }));
+  assert.equal(s.files.length, 2);
+  assert.equal(s.mismatches.length, 1, 'a subdomain of the home site is on the site');
+  assert.match(s.mismatches[0].detail, /docs-cdn\.test is not on the institution's site \(bank\.test\)/);
+});
+
+test('should_refuse_links_and_anything_that_resolves_outside_the_folder', () => {
+  const outside = mkdtempSync(join(tmpdir(), 'outside-'));
+  writeFileSync(join(outside, 'secret.pdf'), PDF);
+  mkdirSync(join(outside, '80'));
+  writeFileSync(join(outside, '80', 'fees.pdf'), PDF);
+  // A linked file inside a real institution folder.
+  const a = folder([entry({ file: 'link.pdf' })], { '80/real.pdf': PDF });
+  symlinkSync(join(outside, 'secret.pdf'), join(a, '80', 'link.pdf'));
+  assert.equal(load(a).files.length, 0);
+  assert.match(details(load(a))[0], /link\.pdf is a link/);
+  // A linked institution folder.
+  const b = folder([entry()]);
+  symlinkSync(join(outside, '80'), join(b, '80'));
+  const sb = load(b);
+  assert.equal(sb.files.length, 0);
+  assert.match(details(sb)[0], /80 is a link/);
+  assert.ok(details(sb).some((d) => /only manifest\.json and institution folders/.test(d)), 'the linked folder is named in the layout check');
+  // A linked manifest.
+  const c = mkdtempSync(join(tmpdir(), 'supplied-'));
+  writeFileSync(join(outside, 'manifest.json'), '[]');
+  symlinkSync(join(outside, 'manifest.json'), join(c, 'manifest.json'));
+  assert.match(details(load(c))[0], /manifest\.json: .* is a link/);
+});
+
+test('should_name_every_unexpected_top_level_entry_and_skip_dot_entries', () => {
+  const dir = folder([entry()], { '80/fees.pdf': PDF, 'notes.txt': 'x', 'misc/a.pdf': PDF, '.git/config': 'x', '.DS_Store': 'x' });
+  const s = load(dir);
+  assert.equal(s.files.length, 1);
+  assert.deepEqual(s.failures.map((f) => f.item).sort(), ['supplied entry misc', 'supplied entry notes.txt']);
+});
+
 test('should_read_a_supplied_file_once_when_magellan_already_stored_the_same_bytes', () => {
-  const s = loadSuppliedFiles(folder([entry()], { '80/fees.pdf': PDF }), NOW);
+  const s = load(folder([entry()], { '80/fees.pdf': PDF }));
   const fetched = [{ ...s.files[0], origin: undefined, filePath: 'magellan/files/x.pdf' }];
   const w = withSupplied(fetched, s);
   assert.deepEqual(w.files, []);
-  assert.deepEqual(w.counts, { personSupplied: 0, suppliedAlreadyFetched: 1, suppliedNotRead: 0 });
+  assert.deepEqual(w.counts, { personSupplied: 0, suppliedAlreadyFetched: 1, suppliedNotRead: 0, suppliedSourceOffSite: 0 });
   assert.deepEqual(withSupplied(fetched, undefined).counts, {});
 });
 

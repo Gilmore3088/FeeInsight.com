@@ -69,10 +69,21 @@ fetched file. `documents.json` labels it `person_supplied`; the Rosetta stage co
 `supplied-files.json` (each file's address and source). Hamilton gives it no special trust: the
 quote check, Darwin and every publish rule apply as to a fetched file. A file whose bytes
 Magellan already stored for the same institution is read once, as Magellan's
-(`suppliedAlreadyFetched`). A missing manifest, an entry without a source address or date, a date
-in the future, a listed file that is not there, or a file in the folders that the manifest does
-not list is a Rosetta failure naming the file (`suppliedNotRead`), so nothing is dropped
-silently. Without the option nothing is supplied. Deming's standalone audit command
+(`suppliedAlreadyFetched`). `--supplied-files` needs `--institutions`: each entry must name an
+institution on that list. Each of these is a Rosetta failure naming the item (`suppliedNotRead`),
+so nothing is dropped silently:
+- a missing manifest, or an entry without a source address;
+- an `obtainedAt` that is not a strict ISO date (`2026-12-01` or `2026-12-01T10:15:00Z`) or is in the future;
+- an institution not on the list, or a listed file that is not there;
+- a link (file, institution folder or manifest), or anything whose real path is outside the folder;
+- a file in an institution folder that the manifest does not list;
+- anything at the top level other than `manifest.json` and institution folders named by id.
+
+Entries starting with a dot (`.git`, `.DS_Store`) are skipped. A file whose `sourceUrl` is not on
+the institution's site (its home page's registrable domain, subdomains included) is still read,
+since a schedule may sit on a document host. It is counted (`suppliedSourceOffSite`) and named
+in the Rosetta stage's note in the run record, for a person to confirm. Without the option
+nothing is supplied. Deming's standalone audit command
 (`src/deming-audit/cli.ts`) still reads only `magellan-files.json`; the audit inside the cycle
 sees supplied files.
 
