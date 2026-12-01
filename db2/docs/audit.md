@@ -91,6 +91,13 @@ Every reader fee left after Deming's pairing that is not on an unscored key line
   material, a business line the key leaves out, or no key line at all, which needs a person: a fee
   the key leaves out, or not a fee.
 
+## Precision by source document
+audit.json's `bySource` and the table "Precision by source document" in audit.md give Deming's
+split of the final fees by source document (`docs/scoring.md`). It is a measurement, not a step
+number: it is not in `steps` and is never compared run to run. The CLI takes each file's address
+from `magellan-files.json`, or, for a run written before files carried one, from Magellan's
+`state.json` by the stored file's name.
+
 ## Step numbers (in the Atlas run record, `steps`)
 `magellanFetchCoveragePct`, `rosettaTextCoveragePct`, `knoxExcerptCoveragePct`, `knoxReadRecallPct`
 (passed / in at each step); `quoteCheckPassPct` (Knox's fees kept / handed in, from Knox's report);

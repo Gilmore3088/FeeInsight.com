@@ -134,7 +134,7 @@ test('should_give_two_rates_that_differ_only_in_their_minimum_different_price_ke
   const a = fee({ priceKind: 'rate', amountUsd: null, ratePct: 2, rateMinUsd: 5 });
   assert.notEqual(priceKey(a), priceKey({ ...a, rateMinUsd: 10 }));
   assert.equal(priceKey(fee()), priceKey({ ...fee(), rateMinUsd: null, rateMaxUsd: null }), 'absent and null are the same');
-  assert.equal(QUOTE_CHECK_VERSION, 'quote-check-4');
+  assert.equal(QUOTE_CHECK_VERSION, 'quote-check-5');
 });
 
 test('should_add_the_two_limits_in_0005_with_the_same_rules_as_the_code', () => {

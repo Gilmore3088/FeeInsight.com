@@ -5,6 +5,7 @@
 // Atlas runs it as the `audit` stage after Deming's score; `cli.ts` runs it on a run folder.
 
 import { FEE_PAGES_VERSION } from '../knox/fee-pages.ts';
+import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
 import type { KeyFile } from '../deming/key-file.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { ownPages, type OwnText } from './key-side.ts';
@@ -13,7 +14,7 @@ import { STEPS, traceInstitution, type ExtraTrace, type LineTrace, type Row, typ
 
 export interface AuditInput {
   key: KeyFile;                              // the practice key; never a sealed one
-  docs: { textId: number; institutionId: number; source: StandardSource }[]; // practice documents read
+  docs: { textId: number; institutionId: number; source: StandardSource; url?: string | null }[]; // practice documents read
   ownTexts: Record<string, OwnText>;         // the stored texts the key was recorded from, when given
   knox: Row[];                               // Knox's kept fees from those documents
   reports: KnoxDocReport[];                  // Knox's report, one per document
@@ -21,6 +22,7 @@ export interface AuditInput {
   notFetched?: { id: number; reason: string }[]; // Magellan's review list, when Magellan ran
   magellanRan: boolean;
   feePages?: string;                         // the run's versions.knoxFeePages; missing or "off": whole text
+  bySource?: BySource;                       // Deming's split, when the cycle already made it
 }
 
 export interface StepCard {
@@ -35,6 +37,8 @@ export interface Audit {
   lines: LineTrace[]; extras: ExtraTrace[]; steps: StepCard[];
   extraReasons: { step: Step; couldStop: Step[]; reason: string; count: number; institutions: number; examples: string[] }[];
   headline: Headline;
+  /** Precision split by source document (measurement only; `src/deming/by-source.ts`). */
+  bySource: BySource;
   counts: { keyLines: number; scored: number; matched: number; lost: number; unscored: number; extras: number };
   notes: string[];
 }
@@ -130,8 +134,9 @@ export function auditRun(input: AuditInput): Audit {
     input.magellanRan ? 'Magellan ran: its stored files are the documents.' : 'Magellan did not run: the stored texts given are the documents, so its number is their coverage.',
     Object.keys(input.ownTexts).length ? 'Key lines were checked against the stored texts they were recorded from.' : 'The key\'s own stored texts were not given, so "quote not in its own stored text" was not checked.',
   ];
+  const bySource = input.bySource ?? scoreBySource(input.key, input.verdicts, matchDocuments(input.key, input.docs));
   return {
-    lines, extras, steps, extraReasons, headline, notes,
+    lines, extras, steps, extraReasons, headline, notes, bySource,
     counts: {
       keyLines: lines.length, scored: scored.length, matched: scored.filter((l) => l.outcome === 'matched').length,
       lost: scored.filter((l) => l.outcome === 'lost').length, unscored: lines.length - scored.length, extras: extras.length,

@@ -683,6 +683,24 @@ characters: stored texts 599,939 to 408,086 (32% cut), Magellan files 2,947,495 
 cut). 9 of 243 Magellan documents print no price (all gave 0 fees; $0.18 in that run). Spend saved
 is not measured: only a paid run can show it, and whether recall holds.
 
+## Free "No X fee" lines, and precision by source document (2026-12-01, branch db2/free-lines-split-precision)
+From the offline end-to-end study (`e2e-study-2026-12-01.md` in the runs folder), two plain-code
+changes, no model call.
+- Quote check `quote-check-5`: a line that says a named fee is not charged ("No Maintenance Fee",
+  "NO MONTHLY SERVICE CHARGE", "no monthly fees") is a printed free price. Not when a price or a
+  condition follows ("No monthly fee with eDocuments", "... if you keep $500"); the exact guard is
+  in `docs/fee-record.md`. The study counted 11 key lines on run 06-33-21 dropped by the quote check
+  for this. Hamilton holds `quote-check-4` runs until re-checked (by design). `FREE_PHRASE` is
+  unchanged, so Knox's fee pages are unchanged (`knox-fee-pages-2`).
+- Deming reports precision split by source document (`src/deming/by-source.ts`, docs/scoring.md):
+  fees from the key's own document (by address, and by content: the file prints at least half the
+  institution's key quotes) against fees from other documents. In `score.final.bySource`, the
+  Deming stage counts and the step audit. Measurement only: headline score, gates and step numbers
+  unchanged. Rescored offline on `atlas-2026-12-01T06-33-21-340Z`: headline P 67.4% R 66.7%; own
+  document by address P 82.7% (R 49.1%), other documents P 49.6%; by content P 78.9% (R 60.9%),
+  other P 33.3%. The 17-point end-to-end drop is mostly fees from documents the one-document key
+  does not hold.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

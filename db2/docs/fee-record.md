@@ -93,8 +93,8 @@ names the page the quote was found on. It passes only when **all** of these hold
    quote, ignoring case. The words "fee", "charge", "the", "and", "for", "per" and "each" do not
    count, unless the name has no other word. A name with no word that long ("PO") must appear whole.
 
-The check has a version, `quote-check-4` (`-3` added a rate's minimum and maximum; `-4` added
-the scanned-page rules in point 5). It changes whenever the same fee and text could get a
+The check has a version, `quote-check-5` (`-3` added a rate's minimum and maximum; `-4` added
+the scanned-page rules in point 5; `-5` accepts a "No <fee name> Fee" line as free). It changes whenever the same fee and text could get a
 different answer.
 
 ### What counts as the price being in the quote
@@ -160,13 +160,25 @@ Some cases worth knowing:
   "Check cashing | 1.5% | $5 minimum",
   "(Minimum charge of $50.00, maximum charge of $100.00) 10% of amount" (`quote-check-3`).
 - **Stored runs checked under an older version** are held by Hamilton (`quote_check_not_current`)
-  until their fees are checked again under the current one. With `quote-check-4` that includes
-  every `quote-check-3` run so far; for a fee on a page that was not read from a scan the answer is
-  the same, so a re-check gives the same verdict.
+  until their fees are checked again under the current one. With `quote-check-5` that includes
+  every `quote-check-4` run so far. `-5` only adds a way for a free fee to pass, so a re-check
+  keeps every fee `-4` kept and may keep more. (Under `-4`, every `quote-check-3` run was held the
+  same way; for a fee on a page not read from a scan the re-check gave the same verdict.)
 - **Not yet published:** Hamilton does not publish or diff a rate's minimum and maximum. That is a
   follow-up; today a published rate shows its percent only.
 - **Free**: the quote must say so, as a whole word: free, no charge, no fee, n/c, waived, included,
   complimentary, none, or a dollar figure of zero (`$0`, `$0.00`). "Freedom" and `$0.50` do not count.
+  Since `quote-check-5` a line that says a named fee is not charged also counts: "no", up to three
+  words of the fee's name, then "fee(s)" or "charge(s)" ("No Maintenance Fee", "NO MONTHLY SERVICE
+  CHARGE", "no monthly fees", "No-fee cashier's checks"). It must be a whole statement, so it does
+  not count when followed by a price ("no minimum balance monthly fee $10"), by a condition right
+  after it ("if", "unless", "when", "with", "while", "provided", "until", "once", "after", "as long
+  as", "for the first": "No monthly fee with eDocuments"), or by "if", "unless", "provided", "as
+  long as" or "except" later in the same sentence; nor when a word of the name is "will", "be",
+  "longer", "more", "than"... ("we no longer charge a fee"). Only this new form has the condition
+  guard: the older words above (a bare "no fee", "no charge") pass as before, so "no fee if you
+  keep $500" still passes as free, as it did under `quote-check-4`. Tightening that is a separate
+  change. `FREE_PHRASE` itself is unchanged, so Knox's fee-page selection (which reuses it) is too.
 - **Varies**: no number is needed, but the quote must be at least two words. If a number is stored
   anyway, it must be in the quote like any other.
 

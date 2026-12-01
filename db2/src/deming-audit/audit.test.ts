@@ -68,7 +68,7 @@ function fee(family: string, feeName: string, quote: string, amountUsd: number, 
     institutionId: 1, sourceDocumentId: 7, page: null, quote, feeName, category: null, priceKind: 'flat', amountUsd,
     amountMaxUsd: null, ratePct: null, unit: 'per_item' as Unit, conditions: null, product: null, audience: 'consumer',
     documentDate: null, readAt: '2026-11-30T00:00:00Z', runId: 'r', status: 'checked', withdrawalReason: null,
-    quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-4', ...o,
+    quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-5', ...o,
   };
   return { family, record };
 }
@@ -211,6 +211,9 @@ test('should_write_audit_json_and_one_table_per_step', () => {
   const md = readFileSync(paths.md, 'utf8');
   for (const step of ['Key', 'Magellan', 'Rosetta', 'Knox, excerpt', 'Knox, read', 'Darwin', 'Deming']) assert.match(md, new RegExp(`## ${step}`));
   assert.match(md, /\| knoxReadRecallPct \| 50% \|/);
+  assert.match(md, /## Precision by source document \(measurement only, not a gate\)/);
+  assert.match(md, /\| url \| key's own \|/);
+  assert.ok(!Object.keys(a.headline).some((k) => /source/i.test(k)), 'the split is not a step number');
   assert.equal(JSON.parse(readFileSync(paths.json, 'utf8')).lines.length, 12);
   assert.equal(auditMarkdown(a, 'run-1'), md);
 });

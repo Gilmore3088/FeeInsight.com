@@ -257,6 +257,27 @@ test('checkFee: a free fee needs words that say free', () => {
   assert.equal(check({ ...free, amountUsd: null, quote: 'Online statements free' }).ok, true);
 });
 
+test('should_accept_a_no_named_fee_line_as_a_free_price (quote-check-5)', () => {
+  const free = { priceKind: 'free' as const, feeName: 'Monthly maintenance fee', amountUsd: 0 };
+  for (const quote of [
+    'No Maintenance Fee', 'No monthly service charge', 'NO MONTHLY MAINTENANCE FEE', 'No Monthly Maintenance Fees',
+    'Maintenance Fee: No maintenance fee.', 'Regular Checking has no monthly maintenance fees and no minimum balance requirements.',
+    'Bill pay: no monthly fee, unlimited bills', 'There are no monthly maintenance charges or fees to open or close this account.',
+  ]) assert.equal(check({ ...free, quote }).ok, true, quote);
+  assert.equal(QUOTE_CHECK_VERSION, 'quote-check-5');
+});
+
+test('should_not_accept_waiver_or_conditional_prose_as_a_no_named_fee_free_price', () => {
+  const free = { priceKind: 'free' as const, feeName: 'Monthly maintenance fee', amountUsd: 0 };
+  for (const quote of [
+    'No monthly maintenance fee if you maintain $500', 'No monthly maintenance charge with a $100 minimum balance',
+    'No monthly maintenance fee when you enroll in eStatements', 'no maintenance fee will be charged unless the balance falls',
+    'No monthly maintenance fee for members who keep $100 if enrolled', 'No monthly maintenance fee as long as you keep $500',
+    'no minimum balance monthly maintenance fee $10', 'We no longer charge a monthly maintenance fee',
+    'Monthly Maintenance Fee NOPE', 'Monthly Maintenance Fee NEVER',
+  ]) assert.equal(check({ ...free, quote }).ok, false, quote);
+});
+
 test('checkFee: a fee that varies needs no amount but a real quote', () => {
   const varies = { priceKind: 'varies' as const, amountUsd: null, feeName: 'Collections' };
   assert.equal(check({ ...varies, quote: 'Collections: at cost' }).ok, true);

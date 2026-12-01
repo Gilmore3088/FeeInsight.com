@@ -9,7 +9,7 @@ import { validateFee, type FeeRecord } from './record.ts';
 import { isLimit, LIMIT_FORMS } from './rate-limits.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-4';
+export const QUOTE_CHECK_VERSION = 'quote-check-5';
 
 export interface CheckResult {
   ok: boolean;
@@ -66,6 +66,38 @@ const has = (list: number[], n: number) => list.some((v) => Math.abs(v - n) < 1e
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 export const FREE_PHRASE = /(?<![a-z])(free|no\s+charge|no\s+fee|n\/c|waived|included|complimentary|none)(?![a-z])/i;
+// "No Maintenance Fee", "No monthly service charge", "no fees" (quote-check-5): "no", up to three
+// words that name the fee, then "fee" or "charge". Only a whole statement that the fee is not
+// charged counts, so it must not be followed by a price or by a condition (`isConditional`).
+const NO_NAMED_FEE = /(?<![a-z])no[\s-]+((?:[a-z][a-z'’-]*\s+){0,3}?)(?:fees?|charges?)(?![a-z])/gi;
+// Words that, inside the name, make it something other than a fee's name ("no longer charge a fee").
+const NOT_A_NAME = /^(?:fees?|charges?|if|unless|when|will|would|be|is|are|longer|more|less|matter|than|to|a|an)$/i;
+// A condition right after the phrase ("no monthly fee with eDocuments", "... when you enroll").
+const CONDITION_NEXT = /^\s*,?\s*(?:if|unless|when|whenever|with|while|provided|providing|until|once|after|as\s+long\s+as|for\s+the\s+first)(?![a-z])/i;
+// A condition anywhere later in the same sentence ("no monthly fee for members who ... if ...").
+const CONDITION_LATER = /(?<![a-z])(?:if|unless|provided|providing|as\s+long\s+as|except)(?![a-z])/i;
+// A price right after the phrase: "no minimum balance monthly fee $10" is a priced fee.
+const PRICE_NEXT = /^\s*[:\-–]?\s*\$?\s*\d/;
+
+/** True when the text says, unconditionally, that a named fee is not charged ("No Maintenance
+ * Fee", "NO MONTHLY SERVICE CHARGE"). Waiver prose ("no monthly fee if you keep $500", "no
+ * monthly charge with a $100 minimum balance") does not count: that price has a condition. */
+export function saysNoNamedFee(text: string): boolean {
+  const t = normalizeText(text);
+  for (const m of t.matchAll(NO_NAMED_FEE)) {
+    const name = m[1].trim().split(/\s+/).filter(Boolean);
+    if (name.some((w) => NOT_A_NAME.test(w))) continue;
+    const rest = t.slice(m.index! + m[0].length);
+    const sentence = rest.split(/[.;!?\n]/)[0];
+    if (CONDITION_NEXT.test(rest) || CONDITION_LATER.test(sentence) || PRICE_NEXT.test(rest)) continue;
+    return true;
+  }
+  return false;
+}
+
+/** True when the text says the fee is free: a free word (`FREE_PHRASE`) or a "No <X> Fee" line. */
+export const saysFree = (text: string) => FREE_PHRASE.test(normalizeText(text)) || saysNoNamedFee(text);
+
 const UP_TO = /(?<![a-z])(up\s+to|not\s+to\s+exceed|no\s+more\s+than|maximum|max)(?![a-z])/i;
 // Words that say nothing about which fee it is.
 const FILLER = new Set(['fee', 'fees', 'charge', 'charges', 'the', 'and', 'for', 'per', 'each']);
@@ -104,7 +136,7 @@ function priceProblems(r: FeeRecord): string[] {
       break;
     }
     case 'free':
-      if (!has(money, 0) && !FREE_PHRASE.test(normalizeText(r.quote))) p.push('the quote does not say the fee is free (free, no charge, no fee, n/c, waived, included, complimentary, none or $0)');
+      if (!has(money, 0) && !saysFree(r.quote)) p.push('the quote does not say the fee is free (free, no charge, no fee, n/c, waived, included, complimentary, none, "no <fee name> fee" or $0)');
       need(r.amountMaxUsd, 'the highest amount');
       break;
     case 'varies':
