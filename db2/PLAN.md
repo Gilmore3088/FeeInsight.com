@@ -661,7 +661,8 @@ documents do not print the line; 63 more sit only in scanned pages not yet read 
 ## Knox reads only the pages with prices (2026-11-30, branch db2/fee-pages)
 Cost, not accuracy: Atlas run `atlas-2026-12-01T04-30-45-134Z` spent $24.92 on Knox for 246
 documents ($15.56 input, $9.36 output); 65 documents gave no fee ($5.86). Plain code, no model
-(`src/knox/fee-pages.ts`, version `knox-fee-pages-1`): before the first message is built, a document
+(`src/knox/fee-pages.ts`, version `knox-fee-pages-2`; `-1` was the first detector, before it reused
+the quote check's price reading, and one paid stored-text run used it): before the first message is built, a document
 of 4,000 characters or more keeps only its priced lines, 3 lines with words above and 2 below, and the nearest
 heading above; each gap is marked `[... N lines skipped ...]`. Page numbers and the OCR label stay.
 A priced line is first whatever the quote check itself reads as a price (`figuresIn` and

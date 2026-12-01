@@ -8,7 +8,7 @@ import { isReadable, type StandardPage, type StandardSource } from '../rosetta/c
 import { normalizeText } from '../rosetta/normalize.ts';
 import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
 
-export const FEE_PAGES_VERSION = 'knox-fee-pages-1';
+export const FEE_PAGES_VERSION = 'knox-fee-pages-2';
 
 /** A document with fewer characters than this is shown whole (still not read with no price). */
 export const SHORT_DOC_CHARS = 4_000;

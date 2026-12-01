@@ -204,5 +204,5 @@ test('should_read_the_whole_document_when_fee_pages_are_off', async () => {
   const r = await readDocument(input(c, storedTextSource(10, text, null), false));
   assert.equal(r.selection, null);
   assert.doesNotMatch(requests[0].messages[0].content as string, /lines skipped/);
-  assert.equal(FEE_PAGES_VERSION, 'knox-fee-pages-1');
+  assert.equal(FEE_PAGES_VERSION, 'knox-fee-pages-2');
 });
