@@ -7,11 +7,12 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
-import { twinsOf } from '../fees/twins.ts';
+import { reprintsOf, twinsOf } from '../fees/twins.ts';
 import { ACCOUNT_FEE_FAMILIES, isFamily, type Family } from '../fees/families.ts';
 import type { FeeLine } from '../deming/score.ts';
 import { KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
+import { thresholdPrice } from './rules.ts';
 
 export const MAX_TURNS = 3;        // model calls per group of fees
 export const GROUP_SIZE = 20;      // fees checked together in one conversation
@@ -197,7 +198,9 @@ export async function checkDocument(input: CheckInput): Promise<CheckResult> {
   input.fees.forEach((f, index) => {
     const plain = plainCheck(f.record, input.source);
     const record = { ...f.record, page: plain.page ?? f.record.page };
+    const threshold = plain.reason ? null : thresholdPrice(record);
     if (plain.reason) verdicts.push({ family: f.family, record, verdict: 'rejected', reason: plain.reason, note: plain.problems.join('; '), correction: null });
+    else if (threshold) verdicts.push({ family: f.family, record, verdict: 'rejected', reason: 'wrong_price', note: threshold, correction: null });
     else { verdicts.push(null); toRead.push({ index, fee: { family: f.family, record } }); }
   });
   for (let g = 0; g < toRead.length; g += GROUP_SIZE) {
@@ -246,19 +249,23 @@ export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdi
   }
 }
 
-/** One institution's kept fees, after every document is checked: a kept monthly maintenance fee
- * that records the same account at the same price as another kept one, with no clash of named
- * audiences (src/fees/twins.ts), is rejected as `twin`, with a note naming the one kept. The
- * kept row is the first in document order, so the result does not depend on which document
- * finished first. Plain code; fees in still equal fees out. */
+/** One institution's kept fees, after every document is checked, in plain code. A kept monthly
+ * maintenance fee that records the same account at the same price as another kept one, with no
+ * clash of named audiences (twinsOf in src/fees/twins.ts), is rejected as `twin`. So is a kept fee
+ * printed again in another document with the same type, price and name and no clashing product
+ * or audience (reprintsOf). Each note names the one kept: the first in document order, so the
+ * result does not depend on which document finished first. Fees in still equal fees out. */
 export function markTwins(verdicts: Verdict[]): Verdict[] {
-  const twins = twinsOf(verdicts, (v) => (v.verdict === 'kept' ? v : null));
-  return verdicts.map((v, i) => {
-    const of = twins[i];
-    if (of == null) return v;
-    const kept = verdicts[of].record;
-    return { ...v, verdict: 'rejected', reason: 'twin', note: `the same fee as "${kept.feeName}" (${kept.quote.slice(0, 80)}): one account, one monthly fee at this price` };
-  });
+  const keptOnly = (v: Verdict) => (v.verdict === 'kept' ? v : null);
+  const twins = twinsOf(verdicts, keptOnly);
+  const first = verdicts.map((v, i) => (twins[i] == null ? v : twin(v, verdicts[twins[i]!], 'one account, one monthly fee at this price')));
+  const reprints = reprintsOf(first, keptOnly);
+  return first.map((v, i) => (reprints[i] == null ? v : twin(v, first[reprints[i]!], `the same fee printed again in another document (${v.record.sourceDocumentId})`)));
+}
+
+function twin(v: Verdict, of: Verdict, why: string): Verdict {
+  const kept = of.record;
+  return { ...v, verdict: 'rejected', reason: 'twin', note: `the same fee as "${kept.feeName}" (${kept.quote.slice(0, 80)}): ${why}` };
 }
 
 /** Each document's kept count, from the verdicts as they finally stand (after markTwins). */

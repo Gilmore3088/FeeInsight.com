@@ -1,6 +1,6 @@
 # Darwin, the independent fee checker
 
-Code: `src/darwin/` (`check.ts`, `tools.ts`, `prompt.ts`, `cli.ts`). Tests: `src/darwin/darwin.test.ts`
+Code: `src/darwin/` (`check.ts`, `tools.ts`, `rules.ts`, `prompt.ts`, `cli.ts`). Tests: `src/darwin/darwin.test.ts`, `src/darwin/rules.test.ts`
 (run with `npm test`).
 
 ## The job
@@ -19,12 +19,23 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 ## How a fee is checked
 1. **Plain code first.** The shared quote check (`src/fees/quote-check.ts`) runs on the fee. If the
    quote is on another page than the one recorded, the page is set to where the quote is and the
-   check runs again. A fee that fails is rejected here, with no model call.
+   check runs again. A fee that fails is rejected here, with no model call. So is a flat fee whose
+   recorded price the quote prints only as a threshold the fee depends on (`thresholdPrice` in
+   `src/darwin/rules.ts`): "cash deposits over $5,000", "if the balance falls below $600", "$500 or
+   less", "$1,500 minimum balance", "$2,000 daily limit". It is `wrong_price`. If the same figure
+   also stands as a price anywhere in the quote ("Overdraft (items less than $5) $5.00"), the
+   rule leaves the fee to the model; "up to $20" is a highest price, not a threshold.
 2. **Then the model.** Fees that pass go to the model with the lines of the text around each quote
    (ten lines above, where headings and account names usually sit, and four below). The model
    checks, for each fee: the quoted line names this fee and it is of the recorded type; the price
    is the price for this fee and not for another column, tier or account or a cap; the product
    and any tier match the text; the audience fits the text. It may search the text for more.
+   The prompt (`darwin-prompt-8`) also says: a threshold is not a price; in a row of two fees side
+   by side each price belongs to the name just before it; a monthly fee for a service or
+   equipment (remote deposit, an ACH or wire service, a privately owned ATM) is not an account's
+   monthly maintenance; and most fees it gets are right: a second price on the same line, the same
+   fee in a business and a consumer section, a fee next to another at the same price and a free
+   entry are each fees of their own, and a fee is never rejected for looking like another.
 3. **Budget.** Up to 20 fees are checked in one conversation, with at most 3 model calls each.
    Every call goes through the one model wrapper, with the same $400 cap and $200 pause as Knox
    and the same ledger file, so the two together stay under the cap. A run also has its own
@@ -46,11 +57,11 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `name_not_in_quote` | rejected | plain code | No word of the fee name is in the quote. |
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
 | `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a loan, mortgage or credit card fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee). |
-| `wrong_price` | rejected | model | The price belongs to another fee, column, tier or account, or is a cap or limit, or a rate's recorded minimum or maximum charge is wrong (a minimum recorded as a maximum, or a figure of another fee or tier). A minimum the line prints but the record leaves empty is not wrong. |
+| `wrong_price` | rejected | model, or plain code for a threshold | The price belongs to another fee, column, tier or account, or is a cap or limit, or a rate's recorded minimum or maximum charge is wrong (a minimum recorded as a maximum, or a figure of another fee or tier). A minimum the line prints but the record leaves empty is not wrong. |
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
-| `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice (below). |
+| `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice, or a fee printed again in another document with the same type, price and name (below). |
 | `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
 | `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 
@@ -86,7 +97,7 @@ Flagged fees count as kept for the score. The report counts each flag and lists 
 disputed type.
 
 ## Plain rules after the model
-Two rules in plain code, applied to every verdict whatever the model said:
+Three rules in plain code, applied to every verdict whatever the model said:
 - **A card is not a deposit account.** A fee on the deposit account itself (monthly_maintenance, minimum_balance, dormant, early_closure: `accountFee` in `src/fees/families.ts`) whose *recorded* product is plainly
   a card is rejected as `wrong_fee_type` (`cardProduct` and `settle` in `check.ts`). Plainly a card
   means the product says "card" and either says prepaid or gift, or holds no deposit-account word
@@ -104,6 +115,14 @@ Two rules in plain code, applied to every verdict whatever the model said:
   apply this rule (it drops only exact reprints), so every twin is listed in Darwin's report. The
   twin keeps its verdict, so fees in still equal fees out, and each document's kept count is
   recounted after this step.
+- **A fee printed again in another document is one fee.** After the twins, a kept fee whose
+  type, price and name (its words, filler like "fee" or "charge" left out, in any order) match a
+  kept fee of the same institution from another document, with no clashing named audience or
+  recorded product, is rejected as `twin`, with a note naming the one kept (`reprintsOf` in
+  `src/fees/twins.ts`). Two rows of one document are never joined: one schedule can list a fee
+  under two headings, and the reader cannot tell a repeat from two fees there. Fees on the deposit
+  account itself (monthly maintenance, minimum balance, dormant, early closure) are left to the
+  twin rule above, since every account prints its own "Maintenance Fee", often at one price.
 
 ## Corrections
 Darwin may suggest the right type, product or audience. A suggestion is kept only when the text

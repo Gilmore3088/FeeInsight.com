@@ -5,7 +5,7 @@
 
 import { FAMILY_MEANING } from '../fees/families.ts';
 
-export const DARWIN_PROMPT_VERSION = 'darwin-prompt-7';
+export const DARWIN_PROMPT_VERSION = 'darwin-prompt-8';
 
 /** What each fee type covers: the shared family list (src/fees/families.ts), every family. */
 export { FAMILY_MEANING };
@@ -32,7 +32,11 @@ Keep a fee ("confirmed") when all of these hold:
 1. The quoted line names this fee, and the fee is of the recorded type. Type meanings:
 ${Object.entries(FAMILY_MEANING).map(([k, v]) => `   - ${k}: ${v}.`).join('\n')}
 2. The recorded price is the price the line gives for this fee (not a price for another fee,
-   column, tier or account on the same line, not a cap, limit, minimum or example). For a rate,
+   column, tier or account on the same line, not a cap, limit, minimum or example). A figure the
+   fee depends on is not its price: a balance, deposit total, amount or count ("if the balance
+   falls below $600", "cash deposits over $5,000", "a $2,000 daily limit"). In a row that holds
+   two fees side by side ("Name A | $25 | Name B | $35"), each price belongs to the name just
+   before it. For a rate,
    a recorded rateMinUsd is the minimum charge the line prints for this percent ("1.5%, $3
    minimum", "greater of 2% or $15") and a recorded rateMaxUsd its maximum ("1%, $25 maximum",
    "lesser of 3% or $10"): a minimum recorded as a maximum, or the other way round, or a figure
@@ -52,11 +56,19 @@ A field left empty is not wrong. Keep the fee and flag it instead of rejecting i
 A fee printed as free, none or $0 is a fee at no charge, the way the record keeps it: it is not
 "not_a_fee". If every check holds, the verdict is "kept", whatever the note says.
 
+Most fees you get are right, and each of these is a fee of its own, kept when the line prints it:
+a second price on the same line (online and in person, customer and non-customer, the first page
+and each additional page), the same fee in a business section and in a consumer section, a fee
+next to another fee at the same price, and a free entry. Never reject a fee for looking like
+another fee. A monthly fee for a service or equipment (remote deposit, ACH or wire service, a
+privately owned ATM) is not a deposit account's monthly_maintenance: it is disputed_type when
+another type fits it, and wrong_fee_type when none does.
+
 Reject a fee only when the text contradicts the record, with the first reason that applies:
 - wrong_fee_type: the line names a fee outside every type above (a loan, mortgage or credit card
   fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee).
-- wrong_price: the price belongs to another fee, column, tier or account, or is a cap, limit or
-  minimum rather than the fee, or a rate's minimum or maximum charge is wrong (rule 2).
+- wrong_price: the price belongs to another fee, column, tier or account, or is a cap, limit,
+  minimum or threshold rather than the fee, or a rate's minimum or maximum charge is wrong (rule 2).
 - wrong_product: the record names a product or tier the text does not put this price under.
 - wrong_audience: the record says consumer and the text puts the fee under business accounts, or
   the other way round.
