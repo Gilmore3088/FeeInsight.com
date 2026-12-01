@@ -539,6 +539,51 @@ run (34 one-call documents matched exactly: 6,288 tokens in, 3,866 out on averag
 million), about $2.3 a run, plus about $0.2 for added fees sent back once and about $0.4 for Darwin
 to check the added fees: a whole-key run from $12.02 to about $14.9 (range about $14.3 to $15.6).
 
+## Deming's step audit: a loss funnel every cycle (2026-11-30, branch db2/step-audit)
+Plain code, no model (`src/deming-audit/`, rules in `docs/audit.md`); Atlas runs it as the `audit`
+stage after the score. It does by code what the cause tables above did by hand: every key line goes
+to the first step that lost it (scope, key, Magellan, Rosetta, Knox's excerpt, Knox's read, Darwin,
+Deming's pairing) and every extra to the step it came from. `audit.json` and `audit.md` go in the
+run folder; the run record carries one number per step, and Atlas flags a step that drops by more
+than 1 point since the last complete run that read the same kind of input (issue draft, not a
+fail). The audit only reports: a failure in it is recorded and never changes the run's status or
+blocks Hamilton. Scorer rule and keys unchanged. The audit is its own module with its own
+1,500-line limit (James, 2026-11-30).
+
+| Step number | 23-03-30 (stored texts) | 21-21-01 (Magellan's files) |
+|---|---|---|
+| Magellan fetch coverage | 100% (Magellan not run) | 86.1% |
+| Rosetta text coverage | 97.7% | 95.4% |
+| Knox excerpt coverage | 99.8% | 99.7% |
+| Knox read recall | 92.5% | 87.3% |
+| Quote check pass | 95.3% | 99.5% |
+| Darwin: matching fees kept | 99.6% | 99.8% |
+| Darwin: Knox's extras rejected | 0.0% | 1.2% |
+| Scorer-limit losses | 37 | 34 |
+| Out of scope (no family, loan material; a property of the key) | 178 | 178 |
+| Key defects | 80 | 106 |
+
+Out of scope is counted for every scored key line, matched or not, so it is the same on any run of
+one key; an out-of-scope line leaves the funnel there and is in no later step's count.
+
+Against the hand table of #3060 (run 22-09-37, the 365 lines in the families; the same 135
+outside), automated / hand: (a) 4 / 8, (b) 135 / 108, (c) 0 / 0, (d) 41 / 61, (e) 1 / 3, (f) 40 /
+51, (g) 95 / 97 (81 key defects and 14 loan lines), (h) 49 / 37. A Knox fee on the line counts as a
+misreading (d) only when its name names the key line's fee (every word of the key's own name, and
+no word beyond the families' own); otherwise the line is "nothing reported" (b), so the audit is
+stricter than the hand count about what was a misreading. The hand table's lines are not
+listed, so the differences cannot be matched line by line. Where they likely come from: the audit
+names Knox's family, unit or price before the scorer whenever a fee on the line differs in one of
+them ((f) down 11); a name and price on one page but far apart count as columns split ((h) up 12).
+Today's picker rebuilds Knox's first message, so (a) is an estimate for a run read with an older one.
+
+What it shows. Darwin keeps nearly every right fee but rejects almost none of Knox's extras (none
+on 23-03-30, 1.2% on 21-21-01), so precision is decided by Knox. On the best run (23-03-30) the biggest step
+loss is Knox's read, 138 lines: 56 were shown again in the second look and still not added, 25 more
+were never reported. On Magellan's files, 259 lines are lost before any reading: 150 lines
+from 6 institutions that refuse automated visitors, 109 lines from 7 institutions whose stored
+documents do not print the line; 63 more sit only in scanned pages not yet read (Rosetta OCR, #3059).
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.
