@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-10';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-11';
 
 export { FAMILIES, type Family };
 
@@ -83,10 +83,14 @@ quote on your list holds (a second look). Then reply with only the fees to add:
   {"action":"add","fees":[...]}
 in the same shape, an empty list when none of those lines prints a fee missing from your list.`;
 
-/** The first message: the parts of the document that mention a fee family. */
-export function firstMessage(excerpt: string, shownChars: number, totalChars: number): string {
+/** The first message: the parts of the document that mention a fee family; with `feePages`, only
+ * from the parts that print a price (fee-pages.ts), gaps marked. */
+export function firstMessage(excerpt: string, shownChars: number, totalChars: number, feePages = false): string {
+  const which = feePages
+    ? 'that print a price and mention a fee family; "[... N lines skipped ...]" marks lines left out'
+    : 'that mention a fee family';
   const scope = shownChars < totalChars
-    ? `These are the parts of the document (${shownChars} of ${totalChars} characters) that mention a fee family. Search for more if you need it.`
+    ? `These are the parts of the document (${shownChars} of ${totalChars} characters) ${which}. Search for more if you need it.`
     : 'This is the whole document.';
   return `${scope}\n\n<document>\n${excerpt}\n</document>`;
 }

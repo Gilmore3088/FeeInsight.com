@@ -7,6 +7,7 @@ import type { StandardPage, StandardSource } from '../rosetta/convert.ts';
 import { normalizeText } from '../rosetta/normalize.ts';
 import { excerpt, search } from '../knox/tools.ts';
 import { unquotedLines } from '../knox/second-look.ts';
+import { selectFeePages } from '../knox/fee-pages.ts';
 
 /** One spelling with no white space, as the quote check compares a quote with its text. */
 export const squash = (t: string) => normalizeText(t).replace(/ /g, '');
@@ -96,6 +97,7 @@ export interface KnoxDocReport {
   searches?: string[];
   secondLook?: { lines: number; added: number } | null;
   dropped?: { feeName: string; quote: string; price?: string; problems: string[] }[];
+  selection?: { linesIn: number; linesKept: number } | null; // set when Knox saw only the fee pages
 }
 
 function pageView(p: StandardPage): PageView {
@@ -116,11 +118,15 @@ export function docView(
   textId: number, institutionId: number, source: StandardSource, report: KnoxDocReport | undefined, keptQuotes: string[],
 ): DocView {
   const pages = source.pages.map(pageView);
+  // Knox's first message is rebuilt from what it was shown: the fee pages when the run used them
+  // (nothing for a document with no printed price), else the whole text.
+  const sel = report?.selection ? selectFeePages(source) : null;
+  const shownText = (limit?: number) => (sel ? (sel.pricedLines ? excerpt(sel.source, limit).text : '') : excerpt(source, limit).text);
   return {
     textId, institutionId, pages,
     unreadPages: pages.filter((p) => !p.readable && p.anyTexts.length === 0).length,
-    firstMessage: squashed(excerpt(source).text),
-    wholeExcerpt: squashed(excerpt(source, Number.POSITIVE_INFINITY).text),
+    firstMessage: squashed(shownText()),
+    wholeExcerpt: squashed(shownText(Number.POSITIVE_INFINITY)),
     searches: squashed((report?.searches ?? []).map((q) => search(source, q)).join('\n')),
     secondLook: report?.secondLook ? squashed(unquotedLines(source, keptQuotes)) : null,
   };

@@ -12,6 +12,7 @@ import { settleUnit } from '../fees/units.ts';
 import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
 import { secondLookMessage, unquotedLines } from './second-look.ts';
+import { NO_PRICES_NOTE, selectFeePages } from './fee-pages.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -26,6 +27,9 @@ export interface ReadInput {
   sourceDocumentId: number;
   source: StandardSource;
   now: () => Date;
+  // Show Knox only the fee pages of a long document (fee-pages.ts). On unless turned off to
+  // compare runs; the quote check reads the whole text either way.
+  feePages?: boolean;
 }
 
 export interface Dropped { feeName: string; quote: string; price: string; problems: string[] }
@@ -39,6 +43,9 @@ export interface ReadResult {
   note: string;            // why reading stopped
   searches: string[];      // every search Knox made, in order
   secondLook: { lines: number; added: number } | null; // lines shown again, fees added; null when not asked
+  // The fee-page selection: lines of the readable pages, lines shown; null when it was off.
+  selection: { linesIn: number; linesKept: number; pricedLines: number; trimmed: boolean } | null;
+  notReadNoPrices: boolean; // the document prints no price, so no model call was made
 }
 
 type Reply = { action: 'search'; query: string } | { action: 'submit' | 'add'; fees: unknown[] } | null;
@@ -141,11 +148,23 @@ const rejectedText = (c: ReturnType<typeof checkAll>, what: string) =>
  * quote covers (the second look, second-look.ts), and Knox adds the fees it left out; an added fee
  * passes the same check. Stops when the list (and any additions) pass, or at the turn budget. */
 export async function readDocument(input: ReadInput): Promise<ReadResult> {
-  const ex = excerpt(input.source);
-  const out: ReadResult = { fees: [], families: [], dropped: [], turns: 0, costUsd: 0, note: '', searches: [], secondLook: null };
+  const out: ReadResult = {
+    fees: [], families: [], dropped: [], turns: 0, costUsd: 0, note: '', searches: [], secondLook: null,
+    selection: null, notReadNoPrices: false,
+  };
+  // Only the first message is built from the selection. Every check below (the quote check,
+  // searches, the second look) reads input.source, the whole text.
+  let shown = input.source;
+  if (input.feePages !== false) {
+    const sel = selectFeePages(input.source);
+    out.selection = { linesIn: sel.linesIn, linesKept: sel.linesKept, pricedLines: sel.pricedLines, trimmed: sel.trimmed };
+    if (sel.pricedLines === 0) { out.note = NO_PRICES_NOTE; out.notReadNoPrices = true; return out; }
+    shown = sel.source;
+  }
+  const ex = excerpt(shown);
   if (!ex.text.trim()) { out.note = 'no line mentions a fee family; no model call made'; return out; }
 
-  const messages: Message[] = [{ role: 'user', content: firstMessage(ex.text, ex.shownChars, ex.totalChars) }];
+  const messages: Message[] = [{ role: 'user', content: firstMessage(ex.text, ex.shownChars, totalChars(input.source), shown !== input.source) }];
   let last: ReturnType<typeof checkAll> | null = null;
   let added: ReturnType<typeof checkAll> | null = null;
   const rejected = new Map<string, Dropped>(); // every fee the check rejected, on any submit
@@ -212,6 +231,7 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
   return out;
 }
 
+const totalChars = (s: StandardSource) => s.pages.reduce((n, p) => n + p.text.length, 0);
 const quoteKey = (quote: string, price: string) => `q|${quote.replace(/\s+/g, '')}|${price}`;
 const nameKey = (feeName: string, price: string) => `n|${feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${price}`;
 

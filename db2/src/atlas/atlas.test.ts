@@ -135,6 +135,11 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(stage(record, 'hamilton').counts.published, 4);
   assert.ok(existsSync(join(stage(record, 'hamilton').outputs.version, 'catalog.json')));
   assert.equal(stage(record, 'knox').counts.feesKept, 4);
+  assert.equal(stage(record, 'knox').counts.notReadNoPrices, 0);
+  assert.equal(record.versions.knoxFeePages, 'knox-fee-pages-1');
+  const knoxReport = JSON.parse(readFileSync(stage(record, 'knox').outputs.report, 'utf8'));
+  assert.equal(knoxReport.feePages, 'knox-fee-pages-1');
+  assert.ok(knoxReport.documents.every((d: { selection?: { linesIn: number } }) => d.selection && d.selection.linesIn > 0));
   assert.equal(stage(record, 'darwin').counts.kept, 4);
   assert.equal(record.score.final!.precision, 1);
   assert.equal(record.score.final!.recall, 1);

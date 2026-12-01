@@ -658,6 +658,26 @@ were never reported. On Magellan's files, 259 lines are lost before any reading:
 from 6 institutions that refuse automated visitors, 109 lines from 7 institutions whose stored
 documents do not print the line; 63 more sit only in scanned pages not yet read (Rosetta OCR, #3059).
 
+## Knox reads only the pages with prices (2026-11-30, branch db2/fee-pages)
+Cost, not accuracy: Atlas run `atlas-2026-12-01T04-30-45-134Z` spent $24.92 on Knox for 246
+documents ($15.56 input, $9.36 output); 65 documents gave no fee ($5.86). Plain code, no model
+(`src/knox/fee-pages.ts`, version `knox-fee-pages-1`): before the first message is built, a document
+of 4,000 characters or more keeps only its priced lines (dollar figure, percent, free, no charge,
+waived, varies, at cost, a bare "25.00"), 3 lines with words above and 2 below, and the nearest
+heading above; each gap is marked `[... N lines skipped ...]`. Page numbers and the OCR label stay.
+A document with no priced line is not read (`no printed prices; not read`, zero cost, counted as
+`notReadNoPrices`). The quote check, searches, the second look and Darwin still read the whole
+text. Knox's report gives lines in and kept per document; prompt `knox-prompt-11` (first-message
+wording only). `--no-fee-pages` on Atlas turns it off to compare runs (see the PR: this is a
+switch, which CLAUDE.md forbids leaving behind, so it goes once the comparison is made).
+
+Offline proof (`node scripts/fee-pages-proof.ts`, no model): key lines with a price printed in the
+full text, still in the selected text: stored texts 1,972 of 1,973 (99.95%), Magellan files 1,645
+of 1,646 (99.94%); the one lost line is a key quote with no price ("Business Select"). First-message
+characters: stored texts 599,939 to 411,745 (31% cut), Magellan files 2,947,495 to 1,433,323 (51%
+cut). 9 of 243 Magellan documents print no price (all gave 0 fees; $0.18 in that run). Spend saved
+is not measured: only a paid run can show it, and whether recall holds.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

@@ -150,12 +150,12 @@ export interface KnoxOut {
 /** `stopped()` is asked before each document; once true, the rest are listed as not reached.
  * A refusal for money is not a reader failure; any other error is, stop or no stop. */
 export async function knoxStage(
-  ctx: StageContext, docs: Doc[], stopped: () => boolean,
+  ctx: StageContext, docs: Doc[], stopped: () => boolean, feePages = true,
 ): Promise<KnoxOut> {
   const results = new Map<number, ReadResult[]>();
   const documents: Record<string, unknown>[] = [];
   const failures: Failure[] = [];
-  let read = 0, dropped = 0, notReached = 0;
+  let read = 0, dropped = 0, notReached = 0, noPrices = 0;
   await eachParallel(docs, async (d) => {
     const base = { textId: d.textId, institutionId: d.institutionId };
     if (stopped()) {
@@ -165,14 +165,16 @@ export async function knoxStage(
     }
     try {
       const r = await readDocument({
-        ...ctx, institutionId: d.institutionId, sourceDocumentId: d.textId, source: d.source,
+        ...ctx, institutionId: d.institutionId, sourceDocumentId: d.textId, source: d.source, feePages,
       });
+      if (r.notReadNoPrices) noPrices++;
       results.set(d.institutionId, [...(results.get(d.institutionId) ?? []), r]);
       read++;
       dropped += r.dropped.length;
       documents.push({
         ...base, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note,
         families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook,
+        selection: r.selection,
       });
     } catch (err) {
       documents.push({ ...base, note: `not read: ${errText(err)}` });
@@ -186,7 +188,7 @@ export async function knoxStage(
   return {
     records, fees, documents, failures,
     counts: {
-      documents: docs.length, read, notRead: failures.length, notReached,
+      documents: docs.length, read, notRead: failures.length, notReached, notReadNoPrices: noPrices,
       feesKept: fees.length, feesDroppedByQuoteCheck: dropped,
     },
   };
