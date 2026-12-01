@@ -35,57 +35,84 @@ type View = { family?: string; record: FeeRecord } | null;
  * in a fixed order (document id, then the order given), so the same input always keeps the same
  * row: the first of each group, whatever order documents finished in. */
 export function twinsOf<T>(items: T[], view: (t: T) => View): (number | null)[] {
-  return grouped(items, view, (v) => accountFeeKey(v.family, v.record), (_first, member, row) => sameAudience(member, row));
+  const groups = grouped(items, view, (v) => accountFeeKey(v.family, v.record), sameAudience);
+  return pointTo(items, groups, (g) => g[0]);
 }
 
 // Filler words that do not say which fee a name is.
 const FILLER = new Set(['fee', 'fees', 'charge', 'charges', 'service', 'the', 'and', 'for', 'per', 'each', 'of', 'a', 'an']);
 
-/** The key two reprints share: the institution, the type, the price and the words of the name
- * (letters only, filler left out, in any order). Null when the name has no such word, and for a
- * fee on the deposit account itself (monthly maintenance, minimum balance, dormant, early
- * closure): every account prints its own "Maintenance Fee", often at one price, so only a
- * recorded account can join those (twinsOf). */
+/** The words of a fee name that say which fee it is: letters and digits ("3 x 5" box sizes keep
+ * their numbers), filler left out, each once, in any order. */
+export function nameWords(name: string): string[] {
+  return [...new Set(plain(name).split(' ').filter((w) => (w.length > 1 || /\d/.test(w)) && !FILLER.has(w)))].sort();
+}
+
+/** The key two reprints share: the institution, the type, the price and the words of the name.
+ * Null when the name has no such word, and for a fee on the deposit account itself (monthly
+ * maintenance, minimum balance, dormant, early closure): every account prints its own
+ * "Maintenance Fee", often at one price, so only a recorded account can join those (twinsOf). */
 export function reprintKey(family: string | undefined, record: FeeRecord): string | null {
-  const words = [...new Set(plain(record.feeName.replace(/[^A-Za-z ]+/g, ' ')).split(' ').filter((w) => w.length > 1 && !FILLER.has(w)))].sort();
+  const words = nameWords(record.feeName);
   if (!family || !words.length || (ACCOUNT_FEE_FAMILIES as readonly string[]).includes(family)) return null;
   return [record.institutionId, family, priceKey(record), words.join(' ')].join('|');
 }
 
-/** Two rows can be one fee printed twice only when neither names a product or audience the
- * other contradicts. */
+/** Across documents, a product named on either row must be named the same on both: a perk of one
+ * account ("Reward") printed in its own document is not the general fee of the schedule. */
 export function sameProduct(a: FeeRecord, b: FeeRecord): boolean {
-  return !(a.product && b.product && plain(a.product) !== plain(b.product));
+  return plain(a.product ?? '') === plain(b.product ?? '');
+}
+
+/** How well a row stands for its fee: a quote that prints the whole fee name beats one that does
+ * not (a fee table's row over a sentence about the fee), then a shorter quote, then document order. */
+function standing(r: FeeRecord): [number, number] {
+  return [plain(r.quote).includes(plain(r.feeName)) ? 0 : 1, r.quote.length];
 }
 
 /** Reprints, plain code: one institution's fee printed again in another document (the fee
  * schedule and an account's disclosure, say), with the same type, the same price and the same
- * name, and no product or audience that clashes. For each row, the index of the row it reprints,
- * or null. Two rows of one document are never joined: one schedule can list a fee under two
- * headings, and the reader cannot tell a repeat from two fees there. Same order rule as twinsOf. */
+ * name, the same product and no audience that clashes. For each row, the index of the row it
+ * reprints, or null. A group never holds two rows of one document: one schedule can list a fee
+ * under two headings, and the reader cannot tell a repeat from two fees there. The row kept is
+ * the one whose quote prints the fee's own name, then the shorter quote, then document order,
+ * so the result does not depend on the order documents finished in. */
 export function reprintsOf<T>(items: T[], view: (t: T) => View): (number | null)[] {
-  return grouped(items, view, (v) => reprintKey(v.family, v.record), (first, member, row) =>
-    first.sourceDocumentId !== row.sourceDocumentId && sameAudience(member, row) && sameProduct(member, row));
+  const groups = grouped(items, view, (v) => reprintKey(v.family, v.record), (member, row) =>
+    member.sourceDocumentId !== row.sourceDocumentId && sameAudience(member, row) && sameProduct(member, row));
+  const rec = (k: number) => view(items[k])!.record;
+  return pointTo(items, groups, (g) => [...g].sort((a, b) => {
+    const [x, y] = [standing(rec(a)), standing(rec(b))];
+    return x[0] - y[0] || x[1] - y[1] || g.indexOf(a) - g.indexOf(b);
+  })[0]);
 }
 
-/** Rows grouped by key in document order; a row joins the first group of its key that fits every
- * member, else starts its own. The first row of a group is kept, the rest point to it. */
+/** Rows grouped by key in document order; a row joins the first group of its key whose every
+ * member it fits, else starts its own. */
 function grouped<T>(items: T[], view: (t: T) => View, keyOf: (v: NonNullable<View>) => string | null,
-  fits: (first: FeeRecord, member: FeeRecord, row: FeeRecord) => boolean): (number | null)[] {
+  fits: (member: FeeRecord, row: FeeRecord) => boolean): number[][] {
   const order = items.map((_, i) => i).sort((i, j) => {
     const a = view(items[i])?.record.sourceDocumentId ?? 0, b = view(items[j])?.record.sourceDocumentId ?? 0;
     return a - b || i - j;
   });
   const groups = new Map<string, number[][]>();
-  const out: (number | null)[] = items.map(() => null);
   for (const i of order) {
     const v = view(items[i]);
     const key = v && keyOf(v);
     if (!v || key == null) continue;
     const list = groups.get(key) ?? [];
-    const rec = (k: number) => view(items[k])!.record;
-    const group = list.find((g) => g.every((k) => fits(rec(g[0]), rec(k), v.record)));
-    if (group) { group.push(i); out[i] = group[0]; } else groups.set(key, [...list, [i]]);
+    const group = list.find((g) => g.every((k) => fits(view(items[k])!.record, v.record)));
+    if (group) group.push(i); else groups.set(key, [...list, [i]]);
+  }
+  return [...groups.values()].flat();
+}
+
+/** Each row of a group points to the row kept for it; the kept row and rows in no group get null. */
+function pointTo<T>(items: T[], groups: number[][], keep: (g: number[]) => number): (number | null)[] {
+  const out: (number | null)[] = items.map(() => null);
+  for (const g of groups) {
+    const k = keep(g);
+    for (const i of g) if (i !== k) out[i] = k;
   }
   return out;
 }

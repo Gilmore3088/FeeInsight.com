@@ -252,9 +252,10 @@ export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdi
 /** One institution's kept fees, after every document is checked, in plain code. A kept monthly
  * maintenance fee that records the same account at the same price as another kept one, with no
  * clash of named audiences (twinsOf in src/fees/twins.ts), is rejected as `twin`. So is a kept fee
- * printed again in another document with the same type, price and name and no clashing product
- * or audience (reprintsOf). Each note names the one kept: the first in document order, so the
- * result does not depend on which document finished first. Fees in still equal fees out. */
+ * printed again in another document with the same type, price, name and product and no clashing
+ * audience (reprintsOf). Each note names the one kept (for twins the first in document order, for
+ * reprints the row that prints the fee's own name), so the result does not depend on which
+ * document finished first. Fees in still equal fees out. */
 export function markTwins(verdicts: Verdict[]): Verdict[] {
   const keptOnly = (v: Verdict) => (v.verdict === 'kept' ? v : null);
   const twins = twinsOf(verdicts, keptOnly);

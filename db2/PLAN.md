@@ -567,12 +567,15 @@ key (#3041), not by Knox or Darwin.
 
 What changed, for the classes that are real and for the ones asked about:
 - Plain code, before the model: a flat price printed in its quote only as a threshold ("over
-  $5,000", "falls below $600", "$500 or less", "$1,500 minimum balance", "$2,000 daily limit") is
-  `wrong_price` with no model call (`src/darwin/rules.ts`).
-- Plain code, after the model: a fee printed again in another document with the same type, price
-  and name and no clashing audience or product is `twin` (`reprintsOf`, `src/fees/twins.ts`).
-  Never within one document, and never for fees on the account itself (each account prints its own
-  "Maintenance Fee").
+  $5,000", "falls below $600", "balance is $500 or less", "$1,500 minimum balance", "$2,000 daily
+  limit") is `wrong_price` with no model call (`src/darwin/rules.ts`). Prices beside such words
+  go to the model: "$15 minimum balance fee", "minimum of $10", "$10 or more pages".
+- Plain code, after the model: a fee printed again in another document with the same type, price,
+  name (digits kept, so box sizes differ) and product, and no clashing audience, is `twin`
+  (`reprintsOf`, `src/fees/twins.ts`). A group never holds two rows of one document, and fees on
+  the account itself are left out (each account prints its own "Maintenance Fee"). The row kept is
+  the one whose quote prints the fee's whole name (a table row over a sentence), then the shorter
+  quote, then document order.
 - Prompt `darwin-prompt-8`: thresholds, the neighbouring cell of a two-fee row, a service's
   monthly fee is not monthly maintenance (disputed_type, or wrong_fee_type when no type fits), and
   a list of look-alikes that are fees of their own (a second price on the line, the business and
@@ -582,10 +585,10 @@ What changed, for the classes that are real and for the ones asked about:
 Effect without a model call (the plain rules on stored verdicts, scored on the practice key):
 - This run: no threshold and no reprint fires. P 83.2%, R 78.8%, matched 1,691, extra 328 before
   and after; no matched fee rejected.
-- Run `21-21-01` (Magellan's documents, several per institution): 17 reprints rejected. P 69.5%
-  to 70.1%, R 60.6% to 60.5%, extra 560 to 545, matched 1,301 to 1,299. The two pairs lost are the
-  key recording one printed line twice ("Money Orders & TCFCU Checks $2.00" as both money order
-  and cashier's check) and an NSF fee whose re-pairing moved to a twin key line.
+- Run `21-21-01` (Magellan's documents, several per institution): 11 reprints rejected, 10 of them
+  extras. P 69.5% to 69.9%, R 60.6% to 60.5%, extra 560 to 550, matched 1,301 to 1,300. The one
+  pair lost is the key recording one printed line twice ("Money Orders & TCFCU Checks $2.00" as
+  both money order and cashier's check).
 - All eight stored runs: the threshold rule fires on none of 10,754 Darwin verdicts or Knox
   records, so it is a guard for now.
 What only a paid run can show: whether the prompt lines make the model reject a service fee filed

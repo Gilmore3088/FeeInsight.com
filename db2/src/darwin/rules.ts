@@ -9,13 +9,16 @@ import type { FeeRecord } from '../fees/record.ts';
 // How far either side of a figure the threshold words are looked for, in characters.
 const REACH = 40;
 
-// Words right after a figure that make it a threshold: "$500 or more", "$1,500 minimum balance",
-// "$2,000 daily limit", "$5,000 in deposits".
-const AFTER = /^\s*(?:or\s+(?:more|less|greater|higher|lower|above|below|over|under)\b|(?:minimum|average|daily|monthly)?\s*(?:daily\s+)?balance\b(?!\s+(?:inquir|transfer|print))|in\s+(?:deposits|balances?)\b|(?:daily\s+|per\s+day\s+)?limit\b)/i;
+// Words right after a figure that make it a threshold: "$1,500 minimum balance", "$2,000 daily
+// limit", "$5,000 in deposits", "$500 or more in deposits". A balance followed by fee, charge or
+// service names a fee ("$15 minimum balance fee"), and "or more" alone may count anything ("$10
+// or more pages"), so neither makes a threshold: when unsure, the model decides.
+const AFTER = /^\s*(?:or\s+(?:more|less|greater|higher|lower|above|below|over|under)\s+(?:(?:in|of)\s+)?(?:(?:the|your|an?)\s+)?(?:\$|balances?\b|deposits?\b|(?:average|daily|minimum)\s+balance\b)|(?:minimum|average|daily|monthly)?\s*(?:daily\s+)?balance\b(?!\s+(?:inquir|transfer|print|fee|charge|service))|in\s+(?:deposits|balances?)\b|(?:daily\s+|per\s+day\s+)?limit\b)/i;
 
 // Words right before a figure that make it a threshold: "balance falls below $600", "deposits over
-// $5,000", "less than $100". "Up to" is not here: "up to $20" prints a fee's highest price.
-const BEFORE = /(?:(?:balances?|deposits?|withdrawals?|purchases?|transactions?)\s+(?:of|is|are|falls?\s+below|drops?\s+below|reaches)|below|under|over|above|exceeds?|exceeding|less\s+than|greater\s+than|more\s+than|at\s+least|in\s+excess\s+of|minimum\s+of)\s*$/i;
+// $5,000", "less than $100". Not "up to" ("up to $20" prints a fee's highest price) and not
+// "minimum of" ("minimum of $10" is a minimum charge, a price).
+const BEFORE = /(?:(?:balances?|deposits?|withdrawals?|purchases?|transactions?)\s+(?:of|is|are|falls?\s+below|drops?\s+below|reaches)|below|under|over|above|exceeds?|exceeding|less\s+than|greater\s+than|more\s+than|at\s+least|in\s+excess\s+of)\s*$/i;
 
 /** The figures of a flat fee's recorded price that its quote prints only as thresholds, as a note,
  * or null when the price is printed as a price at least once (or the fee is not a flat price).

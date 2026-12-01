@@ -21,10 +21,12 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
    quote is on another page than the one recorded, the page is set to where the quote is and the
    check runs again. A fee that fails is rejected here, with no model call. So is a flat fee whose
    recorded price the quote prints only as a threshold the fee depends on (`thresholdPrice` in
-   `src/darwin/rules.ts`): "cash deposits over $5,000", "if the balance falls below $600", "$500 or
-   less", "$1,500 minimum balance", "$2,000 daily limit". It is `wrong_price`. If the same figure
-   also stands as a price anywhere in the quote ("Overdraft (items less than $5) $5.00"), the
-   rule leaves the fee to the model; "up to $20" is a highest price, not a threshold.
+   `src/darwin/rules.ts`): "cash deposits over $5,000", "if the balance falls below $600", "balance
+   is $500 or less", "$1,500 minimum balance", "$2,000 daily limit". It is `wrong_price`. When
+   unsure, the rule leaves the fee to the model: a figure that also stands as a price in the quote
+   ("Overdraft (items less than $5) $5.00"), a balance followed by fee, charge or service ("$15
+   minimum balance fee"), a minimum charge ("minimum of $10"), "or more" with no balance or money
+   after it ("$10 or more pages") and "up to $20" (a highest price).
 2. **Then the model.** Fees that pass go to the model with the lines of the text around each quote
    (ten lines above, where headings and account names usually sit, and four below). The model
    checks, for each fee: the quoted line names this fee and it is of the recorded type; the price
@@ -116,11 +118,14 @@ Three rules in plain code, applied to every verdict whatever the model said:
   twin keeps its verdict, so fees in still equal fees out, and each document's kept count is
   recounted after this step.
 - **A fee printed again in another document is one fee.** After the twins, a kept fee whose
-  type, price and name (its words, filler like "fee" or "charge" left out, in any order) match a
-  kept fee of the same institution from another document, with no clashing named audience or
-  recorded product, is rejected as `twin`, with a note naming the one kept (`reprintsOf` in
-  `src/fees/twins.ts`). Two rows of one document are never joined: one schedule can list a fee
-  under two headings, and the reader cannot tell a repeat from two fees there. Fees on the deposit
+  type, price, recorded product and name (its words and digits, filler like "fee" or "charge" left
+  out, in any order) match a kept fee of the same institution from another document, with no
+  clashing named audience, is rejected as `twin`, with a note naming the one kept (`reprintsOf` in
+  `src/fees/twins.ts`). A product named on one row only ("Reward") keeps the rows apart. A group
+  never holds two rows of one document: one schedule can list a fee under two headings, and the
+  reader cannot tell a repeat from two fees there. The row kept is the one whose quote prints the
+  fee's whole name (a fee table's row over a sentence about the fee), then the shorter quote, then
+  document order, so the result does not depend on which document finished first. Fees on the deposit
   account itself (monthly maintenance, minimum balance, dormant, early closure) are left to the
   twin rule above, since every account prints its own "Maintenance Fee", often at one price.
 

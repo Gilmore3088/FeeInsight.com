@@ -38,6 +38,16 @@ test('should_keep_a_price_that_is_printed_as_a_price_at_least_once', () => {
   assert.equal(thresholdPrice(rec({ priceKind: 'free', amountUsd: null, quote: 'Balances over $500: free' })), null, 'only a flat price is judged');
 });
 
+test('should_keep_prices_that_sit_next_to_threshold_words_and_leave_them_to_the_model', () => {
+  assert.equal(thresholdPrice(flat('A $15 minimum balance fee will be charged', 15)), null);
+  assert.equal(thresholdPrice(flat('$12 monthly balance fee', 12)), null);
+  assert.equal(thresholdPrice(flat('$2 daily balance fee', 2)), null);
+  assert.equal(thresholdPrice(flat('Research $25 per hour, minimum of $10', 10)), null, 'a minimum charge is a price');
+  assert.equal(thresholdPrice(flat('Coin counting: minimum of $5 charge', 5)), null);
+  assert.equal(thresholdPrice(flat('Notary $10 or more pages', 10)), null, '"or more" alone counts anything');
+  assert.ok(thresholdPrice(flat('Rebate on balances of $500 or more in deposits', 500)), 'still a threshold with balance words');
+});
+
 function client() {
   let calls = 0;
   const transport: Transport = async () => { calls++; return { text: JSON.stringify({ action: 'verdicts', verdicts: [{ id: 1, verdict: 'kept', reason: 'confirmed', note: 'ok' }] }), usage: { inputTokens: 1, outputTokens: 1 } }; };
@@ -80,6 +90,10 @@ test('should_never_join_fees_that_may_be_two_fees', () => {
   assert.equal(two(v({ sourceDocumentId: 9 }, 'nsf')), 2, 'another type');
   assert.equal(two(v({ sourceDocumentId: 9, feeName: 'Stop payment recurring debit' })), 2, 'another name');
   assert.equal(keptFeeLines(markTwins([v({ product: 'Savings' }), v({ sourceDocumentId: 9, product: 'Checking' })])).length, 2, 'products that clash');
+  assert.equal(two(v({ sourceDocumentId: 9, product: 'Reward' })), 2, 'a product named on one row only: a perk of one account');
+  const box = (doc: number, name: string) => v({ sourceDocumentId: doc, feeName: name, quote: `${name} | $30.00` }, 'safe_deposit_box');
+  assert.equal(keptFeeLines(markTwins([box(7, 'Box 3 x 5'), box(9, 'Box 5 x 10')])).length, 2, 'box sizes keep their numbers');
+  assert.equal(keptFeeLines(markTwins([box(7, 'Box 3 x 5'), box(9, 'Box 3 x 5')])).length, 1);
   assert.equal(two({ ...v({ sourceDocumentId: 9 }), verdict: 'rejected', reason: 'wrong_price' }), 1, 'a rejected fee is no reprint');
   assert.equal(two(v({ sourceDocumentId: 9, feeName: 'Fee' })), 2, 'a name with no word that says which fee joins nothing');
   const maintenance = (doc: number) => v({ sourceDocumentId: doc, feeName: 'Maintenance Fee', quote: 'Maintenance Fee $15.00', amountUsd: 15 }, 'monthly_maintenance');
@@ -90,6 +104,18 @@ test('should_keep_the_same_reprint_whatever_order_documents_finished_in', () => 
   const a = v({ sourceDocumentId: 3 }), b = v({ sourceDocumentId: 5 }), c = v({ sourceDocumentId: 4, audience: 'unknown' });
   assert.deepEqual(reprintsOf([b, a, c], (x) => x), [1, null, 1]);
   assert.deepEqual(reprintsOf([c, b, a], (x) => x), [2, 2, null]);
+});
+
+test('should_keep_the_row_that_prints_the_fee_name_and_price_over_a_sentence_about_it', () => {
+  const sentence = v({ sourceDocumentId: 3, feeName: 'Overdraft Transfer', quote: 'Fee of only $30.00 for each transfer (free with one account)' }, 'od_transfer');
+  const row = v({ sourceDocumentId: 9, feeName: 'Overdraft Transfer Fee', quote: 'Overdraft Transfer Fee | $30.00' }, 'od_transfer');
+  assert.deepEqual(markTwins([sentence, row]).map((x) => x.reason), ['twin', 'confirmed'], 'the fee table row is kept, not the lowest document');
+  assert.deepEqual(markTwins([row, sentence]).map((x) => x.reason), ['confirmed', 'twin']);
+});
+
+test('should_never_hold_two_rows_of_one_document_in_a_group', () => {
+  const rows = [v({ sourceDocumentId: 3 }), v({ sourceDocumentId: 5 }), v({ sourceDocumentId: 5, quote: 'Stop payment, each $30.00' })];
+  assert.deepEqual(reprintsOf(rows, (x) => x), [null, 0, null], 'the second row of document 5 starts a group of its own');
 });
 
 test('should_tell_the_model_about_thresholds_neighbouring_cells_service_fees_and_correct_lookalikes', () => {
