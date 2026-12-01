@@ -3,7 +3,7 @@
 //     --model <id> --input-price <usd per million> --output-price <usd per million>
 //     --budget-usd <n, at most 200> [--out out/atlas] [--casebook casebook] [--root ..]
 //     [--institutions <list.json> --contact <email or web address> [--magellan-out out/magellan]]
-//     [--publish-out out/hamilton]
+//     [--publish-out out/hamilton] [--key-texts <texts the key was recorded from>]
 // With --institutions, Magellan runs first: it finds and fetches each institution's sources
 // under robots.txt, with a User-Agent that names the operator's --contact, and Rosetta converts
 // its current stored files with the stored texts. Without it, nothing is fetched.
@@ -30,7 +30,7 @@ import { checkInstitutionList, magellanStage } from './fetch.ts';
 import type { FetchStage, StoredText } from './record.ts';
 
 const { values } = parseArgs({ options: {
-  texts: { type: 'string' }, key: { type: 'string' }, ledger: { type: 'string' },
+  texts: { type: 'string' }, key: { type: 'string' }, ledger: { type: 'string' }, 'key-texts': { type: 'string' },
   model: { type: 'string' }, 'input-price': { type: 'string' }, 'output-price': { type: 'string' },
   'budget-usd': { type: 'string' },
   out: { type: 'string', default: 'out/atlas' },
@@ -71,6 +71,8 @@ try {
 } catch (err) { console.error((err as Error).message); process.exit(2); }
 
 const texts = JSON.parse(readFileSync(values.texts, 'utf8')) as Record<string, StoredText>;
+// Deming's step audit checks each key line against the text it was recorded from (default: --texts).
+const keyTexts = values['key-texts'] ? JSON.parse(readFileSync(values['key-texts'], 'utf8')) as Record<string, StoredText> : undefined;
 const casebook = readCasebook(values.casebook!, values.root!);
 
 let fetch: FetchStage | undefined;
@@ -92,7 +94,7 @@ try {
     runId: `atlas-${now().toISOString().replace(/[:.]/g, '-')}`,
     outDir: values.out!, publishDir: values['publish-out']!,
     client, ledger, model: values.model, cycleBudgetUsd: budget,
-    texts, textsPath: values.texts, key, keyPath, casebook, fetch,
+    texts, textsPath: values.texts, keyTexts, key, keyPath, casebook, fetch,
     now, log: (line) => console.error(line),
   });
   console.log(recordPath);
