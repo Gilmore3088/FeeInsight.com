@@ -2,7 +2,7 @@
 // of the text around a quote, a search of the text, and a check that a suggested correction is
 // printed in the text. No model here.
 
-import type { StandardPage, StandardSource } from '../rosetta/convert.ts';
+import { isReadable, type StandardPage, type StandardSource } from '../rosetta/convert.ts';
 import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { checkFee } from '../fees/quote-check.ts';
 import { AUDIENCES, validateFee, type Audience, type FeeRecord } from '../fees/record.ts';
@@ -40,7 +40,8 @@ export function reasonOf(problems: string[]): Reason {
 }
 
 const squash = (t: string) => normalizeText(t).replace(/ /g, '');
-const label = (page: number | null) => (page == null ? '' : `[page ${page}]`);
+// A page read from a scan says so: its figures came from OCR and may be misread.
+const label = (page: number | null, scan = false) => (page == null ? '' : `[page ${page}${scan ? ', scanned, read by OCR' : ''}]`);
 
 /** The lines that hold the quote on a page: [first, last], or null. */
 export function locate(lines: string[], quote: string): [number, number] | null {
@@ -65,7 +66,7 @@ export function context(source: StandardSource, quote: string, page: number | nu
     if (!at) continue;
     const from = Math.max(0, at[0] - LINES_ABOVE), to = Math.min(lines.length - 1, at[1] + LINES_BELOW);
     const shown = lines.slice(from, to + 1).map((l, i) => `${from + i >= at[0] && from + i <= at[1] ? '>' : ' '} ${l}`);
-    return [label(pg.page), ...shown].filter(Boolean).join('\n');
+    return [label(pg.page, pg.method === 'ocr_tesseract'), ...shown].filter(Boolean).join('\n');
   }
   return 'The quote could not be placed on one line of the text. Search the text if you need it.';
 }
@@ -76,9 +77,9 @@ export function search(source: StandardSource, query: string): string {
   if (q.length < 2) return 'The query is too short.';
   const hits: string[] = [];
   for (const pg of source.pages as StandardPage[]) {
-    if (pg.needsImageReading) continue;
+    if (!isReadable(pg)) continue;
     for (const line of pg.text.split('\n')) {
-      if (line.toLowerCase().includes(q)) hits.push(`${label(pg.page)} ${line.trim()}`.trim());
+      if (line.toLowerCase().includes(q)) hits.push(`${label(pg.page, pg.method === 'ocr_tesseract')} ${line.trim()}`.trim());
       if (hits.length >= SEARCH_HITS) return hits.join('\n');
     }
   }

@@ -17,7 +17,7 @@ code in `db2/src/<name>/`, one job each (plain-code checks such as the quote che
 |---|---|---|
 | Atlas | Runs the weekly cycle under the spend cap; writes an issue draft when a gate or stage fails | built (`src/atlas`), plain code; drives Magellan, Rosetta, Knox, Darwin, Deming's score and casebook |
 | Magellan | Finds each institution's fee schedule, fetches it, stores it with a fetch date, re-fetches past 90 days | built (`src/magellan`), not yet run on real sites |
-| Rosetta | Turns every stored document into one standard text | built (`src/rosetta`) |
+| Rosetta | Turns every stored document into one standard text | built (`src/rosetta`); reads scanned pages with tesseract |
 | Knox | Reads fees with exact quote, product, tier and audience | built (`src/knox`) |
 | Darwin | Re-reads each Knox fee independently against the stored text; keeps it or rejects it with a reason | built (`src/darwin`), not yet scored |
 | Deming | Owns the score and the casebook: every confirmed mistake becomes a permanent test | scorer and casebook built (`src/deming`, `casebook/`) |
@@ -437,6 +437,25 @@ thresholds ("minimum $100 balance", "maximum of $2,500 per day", "up to $500") a
 (`knox-prompt-9`) reads them; Darwin (`darwin-prompt-7`) sees them and calls a misplaced one a
 wrong price. Hamilton holds fees checked under `quote-check-2` until they are checked again, and
 does not publish or diff the two limits yet (follow-up).
+
+## Rosetta reads scanned pages (2026-11-30, branch db2/rosetta-ocr)
+Pages marked for image reading are now read with tesseract on this machine (`src/rosetta/ocr.ts`,
+method `ocr_tesseract`, converter `rosetta-convert-2`); no model and no paid call. Each page has a
+confidence, the confidence of every price character, and a second reading at another resolution,
+and is cached by file, page, tool versions and language data. The quote check (`quote-check-4`)
+takes no price from a page under 80, needs the whole quote in the second reading, and needs each
+quoted figure's characters read at 97 or more. Hamilton holds every fee from a scanned page
+(`ocr_unconfirmed`) until a person confirms it in `out/hamilton/ocr-confirmations.json`. Knox and
+Darwin see these pages labelled `scanned, read by OCR`. Columns: `0006_ocr_pages.sql` (apply after
+merge).
+
+Measured on the 53 pages the first Magellan cycle marked (atlas-2026-11-30T21-21-01-844Z, files
+kept local): all 53 read, none failed; 36 now have text (17 are blank or a page number); mean
+confidence 95.5 on the 36; 4 pages under 80, all with 14 characters or fewer. Of 285 priced cells
+(each quoted with the cell before it), 266 pass the quote check's scan rules (93%) and then wait
+for a person. Ten price lines checked by eye against the images: 9 right on the right line, 1 cell
+split over two lines lost its dollar sign. No model run yet, so no score change is known;
+practice-key texts have no scanned pages, so its score cannot move.
 
 ## Why Knox misses fees in its documents (2026-11-30, branch db2/knox-misses)
 Atlas run `atlas-2026-11-30T22-09-37-702Z` (Knox prompt 9, 29 families) on the whole practice key:

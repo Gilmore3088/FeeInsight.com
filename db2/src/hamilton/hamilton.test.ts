@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Verdict } from '../darwin/check.ts';
 import { isFamily } from '../fees/families.ts';
-import { decide, freshnessProblem, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo } from './rule.ts';
+import { decide, freshnessProblem, HELD_FLAGS, ocrKey, runBlock, sortVerdicts, type DocumentInfo } from './rule.ts';
 import { diffCatalogs } from './diff.ts';
 import { LOCK, publishRun, runFiles, type PublishInput } from './publish.ts';
 import { MAX_REMOVED_SHARE } from './carry.ts';
-import { APPROVALS, approvalsFor, removalsHash } from './approvals.ts';
+import { APPROVALS, approvalsFor, OCR_CONFIRMATIONS, ocrConfirmationsFor, removalsHash } from './approvals.ts';
 import { BREAK_LOCK, takeLock, UNREADABLE_STALE_MS } from './lock.ts';
 import {
   byFamily, byInstitution, freshAt, loadLatest, loadVersion, peerMedian, peerRateMedian, readLatest,
@@ -61,7 +61,7 @@ test('should_sort_every_fee_into_dollar_rate_held_rejected_or_case_and_lose_none
 });
 
 test('should_hold_disputed_type_and_incomplete_audience_until_james_decides', () => {
-  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'incomplete_audience']);
+  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'incomplete_audience', 'ocr_unconfirmed']);
   for (const [name, flag] of [['Paid NSF Fee', 'disputed_type'], ['Returned Item Fee', 'incomplete_audience']]) {
     const d = decide(named(name), DOCUMENTS['8'], NOW);
     assert.equal(d.kind, 'held');
@@ -70,6 +70,51 @@ test('should_hold_disputed_type_and_incomplete_audience_until_james_decides', ()
       assert.match(d.row.note, /held until James decides/);
     }
   }
+});
+
+test('should_hold_a_fee_from_a_scanned_page_until_a_person_confirms_it', () => {
+  const v = named('Monthly Service Fee');
+  const scanned: DocumentInfo = { ...DOCUMENTS['7'], ocrPages: [v.record.page ?? 1] };
+  const held = decide({ ...v, record: { ...v.record, page: v.record.page ?? 1 } }, scanned, NOW);
+  assert.equal(held.kind, 'held');
+  if (held.kind === 'held') {
+    assert.deepEqual(held.row.reasons, ['ocr_unconfirmed']);
+    assert.match(held.row.note, /read from a scan \(OCR\)/);
+  }
+  const record = { ...v.record, page: v.record.page ?? 1 };
+  assert.equal(decide({ ...v, record }, scanned, NOW, new Set([ocrKey(record)])).kind, 'fee');
+  // Another page of the same document was not scanned: no hold.
+  assert.equal(decide({ ...v, record }, { ...DOCUMENTS['7'], ocrPages: [record.page + 1] }, NOW).kind, 'fee');
+
+  // The confirmations file: a good entry confirms, a bad one confirms nothing and is listed.
+  const dir = mkdtempSync(join(tmpdir(), 'hamilton-ocr-'));
+  const { priceKind, amountUsd, amountMaxUsd, ratePct } = record;
+  writeFileSync(join(dir, OCR_CONFIRMATIONS), JSON.stringify({ confirmations: [
+    { sourceDocumentId: record.sourceDocumentId, page: record.page, quote: `  ${record.quote} `, priceKind, amountUsd,
+      amountMaxUsd, ratePct, confirmedBy: 'James', confirmedAt: '2026-12-01' },
+    { sourceDocumentId: 5, page: 1, quote: 'x $1.00', priceKind: 'flat', amountUsd: 1 },
+    { sourceDocumentId: 5, page: 1, quote: 'x $1.00', amountUsd: 1, confirmedBy: 'James', confirmedAt: '2026-12-01' },
+  ] }));
+  const c = ocrConfirmationsFor(dir);
+  assert.ok(c.confirmed.has(ocrKey(record)));
+  assert.equal(c.confirmed.size, 1);
+  assert.equal(c.problems.length, 2);
+  assert.match(c.problems[0], /confirmation 2 .* needs a sourceDocumentId, page, quote, priceKind/);
+});
+
+test('should_release_only_the_confirmed_price_of_a_scanned_quote_that_prints_several', () => {
+  const v = named('Monthly Service Fee');
+  const page = v.record.page ?? 1;
+  const quote = 'Monthly service fee $10.00 or $5.00 with e-statements';
+  const ten = { ...v, record: { ...v.record, page, quote, priceKind: 'flat' as const, amountUsd: 10, amountMaxUsd: null } };
+  const five = { ...v, record: { ...ten.record, amountUsd: 5 } };
+  const scanned: DocumentInfo = { ...DOCUMENTS['7'], ocrPages: [page] };
+  const confirmed = new Set([ocrKey(ten.record)]);
+  assert.notEqual(ocrKey(ten.record), ocrKey(five.record));
+  assert.equal(decide(ten, scanned, NOW, confirmed).kind, 'fee');
+  const still = decide(five, scanned, NOW, confirmed);
+  assert.equal(still.kind, 'held');
+  if (still.kind === 'held') assert.deepEqual(still.row.reasons, ['ocr_unconfirmed']);
 });
 
 test('should_publish_incomplete_product_with_the_product_unknown', () => {

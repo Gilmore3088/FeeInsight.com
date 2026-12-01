@@ -82,14 +82,19 @@ names the page the quote was found on. It passes only when **all** of these hold
 4. The quote is on the page the fee claims. If the same words are on several pages, the claimed
    page must be one of them. For a web page, the fee must claim no page.
 5. That page's text is trusted. A page marked for image reading fails, because its text layer is
-   missing or garbled. This changes when image reading is built and such a page carries text
-   taken by that method.
+   missing or garbled, unless it was read from its image (`ocr_tesseract`, `docs/converter.md`).
+   On such a scanned page three more rules hold (`quote-check-4`): no price is taken from a page
+   read with confidence under 80; the whole quote must also be in the page's second reading; and
+   each figure of the quote on the quote's own lines must have been read with every price
+   character at 90 or more (`docs/converter.md`). A fee that passes is still held by Hamilton
+   until a person confirms it (`ocr_unconfirmed`, `docs/hamilton.md`).
 6. The price is inside the quote (next section).
 7. The quote names the fee: at least one word of three or more letters from the fee name is in the
    quote, ignoring case. The words "fee", "charge", "the", "and", "for", "per" and "each" do not
    count, unless the name has no other word. A name with no word that long ("PO") must appear whole.
 
-The check has a version, `quote-check-3` (it added a rate's minimum and maximum). It changes whenever the same fee and text could get a
+The check has a version, `quote-check-4` (`-3` added a rate's minimum and maximum; `-4` added
+the scanned-page rules in point 5). It changes whenever the same fee and text could get a
 different answer.
 
 ### What counts as the price being in the quote
@@ -154,8 +159,10 @@ Some cases worth knowing:
   These are kept: "1.5% minimum $3 maximum $25", "1.5%; Min. $3", "1.5% with $3.00 minimum",
   "Check cashing | 1.5% | $5 minimum",
   "(Minimum charge of $50.00, maximum charge of $100.00) 10% of amount" (`quote-check-3`).
-- **Stored runs checked before `quote-check-3`** (every run so far passed `quote-check-2`) are held
-  by Hamilton (`quote_check_not_current`) until their fees are checked again under this version.
+- **Stored runs checked under an older version** are held by Hamilton (`quote_check_not_current`)
+  until their fees are checked again under the current one. With `quote-check-4` that includes
+  every `quote-check-3` run so far; for a fee on a page that was not read from a scan the answer is
+  the same, so a re-check gives the same verdict.
 - **Not yet published:** Hamilton does not publish or diff a rate's minimum and maximum. That is a
   follow-up; today a published rate shows its percent only.
 - **Free**: the quote must say so, as a whole word: free, no charge, no fee, n/c, waived, included,
@@ -206,4 +213,3 @@ Precision and recall against the sealed answer key (`docs/scoring.md`) are what 
 - Write to the database. The table is defined; the code that stores and updates rows comes with the
   piece that runs the reader.
 - Sort fees into categories. The category list is a later piece.
-- Read pages marked for image reading.

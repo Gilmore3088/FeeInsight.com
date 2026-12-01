@@ -1,28 +1,42 @@
 // Rosetta's converter: plain code, no model. It turns one stored source document into one
 // standard record of text, before any fee is read. Text is taken only where it can be
-// trusted; everything else is marked for image reading, which is a later piece.
+// trusted; everything else is marked for image reading and read from its image with tesseract
+// (ocr.ts), also plain code on this machine.
 // Rules are written out in docs/converter.md. Change them there and here together.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import {
+  DOC_OCR_MS, MAX_OCR_PAGES, MIN_PAGE_CONFIDENCE, readPageImage, type OcrFigure, type OcrOptions,
+} from './ocr.ts';
 
 /** Changes whenever the text this file produces for the same input could change. */
-export const CONVERTER_VERSION = 'rosetta-convert-1';
+export const CONVERTER_VERSION = 'rosetta-convert-2';
 
 export const FORMATS = ['text_pdf', 'image_pdf', 'shapes_pdf', 'web_page', 'js_page', 'tabbed_page',
   'embedded_viewer', 'image', 'office_file', 'other'] as const;
 export type Format = (typeof FORMATS)[number];
 
-export type Method = 'pdf_text' | 'html_visible' | 'none';
+export type Method = 'pdf_text' | 'html_visible' | 'ocr_tesseract' | 'none';
 
 export interface StandardPage {
   page: number | null;        // PDF page from 1; 1 for a single picture; null for a web page
   method: Method;
   text: string;
-  altText?: string;           // PDF only: the same page read without layout
-  needsImageReading: boolean;
+  altText?: string;           // PDF: the same page read without layout; OCR: tesseract's own order
+  needsImageReading: boolean; // the page was marked: its text layer cannot be trusted
+  // Set only on a page marked for image reading:
+  confidence?: number | null; // OCR: mean word confidence, 0 to 100 (null: no word found)
+  lowConfidence?: boolean;    // OCR: confidence under MIN_PAGE_CONFIDENCE; no price is taken from it
+  checkText?: string;         // OCR: a second reading at another resolution; only confirms quotes
+  figures?: OcrFigure[];      // OCR: every word with a digit, its line in `text` and its confidence
+  markedText?: string;        // the untrusted text layer OCR replaced, kept so a person can see why
+  imageReadingError?: string; // why the page could not be read from its image
 }
+
+/** Text that may be read and quoted: a page that was never marked, or one read from its image. */
+export const isReadable = (p: StandardPage) => !p.needsImageReading || p.method === 'ocr_tesseract';
 
 export interface StandardSource {
   sourceDocumentId: number | null;
@@ -32,10 +46,10 @@ export interface StandardSource {
   pages: StandardPage[];
   needsImageReading: boolean; // true when any page needs it
   textChars: number;          // characters of `text` over all pages
-  notConverted?: string;      // set when this format is not converted yet; says why
+  notConverted?: string;      // set when this format is not converted yet, or no page could be read; says why
 }
 
-export interface ConvertInput { filePath: string; format: Format; sourceDocumentId?: number | null }
+export interface ConvertInput { filePath: string; format: Format; sourceDocumentId?: number | null; ocr?: OcrOptions }
 
 export type FileKind = 'pdf' | 'html' | 'image' | 'office' | 'unknown';
 
@@ -127,6 +141,23 @@ function pdfPageTexts(filePath: string, pages: number, layout: boolean): string[
 }
 
 const tidy = (s: string) => s.replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '');
+
+interface PageImage { filePath: string; kind: 'pdf' | 'image'; fileSha256: string; ocr?: OcrOptions }
+
+/** A marked page read from its image. If it cannot be, it keeps what it had and says why. */
+function readImage(pg: StandardPage, img: PageImage): StandardPage {
+  try {
+    const r = readPageImage(img.filePath, img.kind, pg.page ?? 1, img.fileSha256, img.ocr);
+    const lowConfidence = r.confidence != null && r.confidence < MIN_PAGE_CONFIDENCE;
+    return {
+      page: pg.page, method: 'ocr_tesseract', text: tidy(r.text), altText: tidy(r.altText), needsImageReading: true,
+      confidence: r.confidence, lowConfidence, checkText: tidy(r.checkText), figures: r.figures,
+      ...(pg.text ? { markedText: pg.text } : {}),
+    };
+  } catch (err) {
+    return { ...pg, imageReadingError: (err as Error).message };
+  }
+}
 
 function convertPdf(filePath: string, format: Format): StandardPage[] {
   const count = pdfPageCount(filePath);
@@ -267,9 +298,25 @@ export function convertSource(input: ConvertInput): StandardSource {
   if (expected === 'pdf') pages = convertPdf(filePath, format);
   else if (expected === 'html') pages = [{ page: null, method: 'html_visible', text: htmlToVisibleText(decodeBytes(bytes)), needsImageReading: false }];
   else pages = [{ page: 1, method: 'none', text: '', needsImageReading: true }];
+  const img: PageImage = { filePath, kind: expected === 'image' ? 'image' : 'pdf', fileSha256: base.fileSha256, ocr: input.ocr };
+  // A budget per document: at most MAX_OCR_PAGES pages and DOC_OCR_MS of reading. Pages past it
+  // are kept unread and say why.
+  const started = Date.now();
+  let tried = 0;
+  pages = pages.map((p) => {
+    if (!p.needsImageReading) return p;
+    if (++tried > MAX_OCR_PAGES) return { ...p, imageReadingError: `over the document's budget of ${MAX_OCR_PAGES} pages read from images` };
+    if (Date.now() - started > DOC_OCR_MS) return { ...p, imageReadingError: `over the document's budget of ${DOC_OCR_MS / 60_000} minutes of image reading` };
+    return readImage(p, img);
+  });
+  // Nothing on any page can be read: the document goes no further, and says why.
+  const failed = pages.find((p) => p.imageReadingError);
+  const notConverted = pages.some(isReadable) || !failed ? undefined
+    : `no page could be read: ${failed.imageReadingError}`;
 
   return {
     ...base,
+    ...(notConverted ? { notConverted } : {}),
     pages,
     needsImageReading: pages.some((p) => p.needsImageReading),
     textChars: pages.reduce((n, p) => n + p.text.length, 0),

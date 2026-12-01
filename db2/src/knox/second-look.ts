@@ -3,7 +3,7 @@
 // once, so it can say whether any of them prints a fee it left out. It finds lines; only Knox
 // reads them, and every fee it adds goes through the same quote check. No bank names here.
 
-import type { StandardSource } from '../rosetta/convert.ts';
+import { isReadable, type StandardSource } from '../rosetta/convert.ts';
 import { normalizeText } from '../rosetta/normalize.ts';
 import { pickLines } from './tools.ts';
 
@@ -71,7 +71,7 @@ export function unquotedLines(source: StandardSource, quotes: string[], limit = 
   const parts: string[] = [];
   let used = 0;
   for (const pg of source.pages) {
-    if (pg.needsImageReading) continue;
+    if (!isReadable(pg)) continue; // its text is not trusted; the quote check would refuse it
     const lines = pg.text.split('\n');
     const starts: number[] = [];
     lines.reduce((at, l) => (starts.push(at), at + l.length + 1), 0);
@@ -89,7 +89,8 @@ export function unquotedLines(source: StandardSource, quotes: string[], limit = 
     // "..." marks words left out between two lines shown; skipped blank lines are not marked.
     const gap = (from: number, to: number) => lines.slice(from + 1, to).some((l) => l.trim());
     const body = picked.map((i, k) => (k > 0 && gap(picked[k - 1], i) ? `...\n${lines[i]}` : lines[i])).join('\n');
-    const part = `${pg.page == null ? '' : `[page ${pg.page}]\n`}${body}`;
+    const scan = pg.method === 'ocr_tesseract' ? ', scanned, read by OCR' : '';
+    const part = `${pg.page == null ? '' : `[page ${pg.page}${scan}]\n`}${body}`;
     if (used + part.length > limit) { parts.push(part.slice(0, Math.max(0, limit - used))); break; }
     parts.push(part);
     used += part.length + 2;

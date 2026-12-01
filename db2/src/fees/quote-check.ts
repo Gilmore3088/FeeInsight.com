@@ -3,12 +3,13 @@
 // Rules are written out in docs/fee-record.md. Change them there and here together.
 
 import type { StandardPage, StandardSource } from '../rosetta/convert.ts';
+import { MIN_FIGURE_CONFIDENCE, MIN_PAGE_CONFIDENCE } from '../rosetta/ocr.ts';
 import { containsQuote, normalizeText } from '../rosetta/normalize.ts';
 import { validateFee, type FeeRecord } from './record.ts';
 import { isLimit, LIMIT_FORMS } from './rate-limits.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-3';
+export const QUOTE_CHECK_VERSION = 'quote-check-4';
 
 export interface CheckResult {
   ok: boolean;
@@ -126,6 +127,69 @@ function nameIsInQuote(feeName: string, quote: string): boolean {
   return wanted.some((w) => text.includes(w));
 }
 
+/** A page read from a scan (quote-check-4). OCR can misread a digit ($30.00 as $38.00) and the
+ * quote would still be found, because the stored text is the OCR text. So, on such a page:
+ * 1. no price is taken from a page read with low confidence;
+ * 2. the whole quote, its words and figures together, must also be in the page's second reading,
+ *    made from a picture at another resolution: the two readings must agree on that line;
+ * 3. every word on the quote's lines that holds one of the quote's figures must have each of its
+ *    price characters read with high confidence.
+ * Plain code; it can only refuse a fee, never keep one. Hamilton still holds what passes until a
+ * person confirms it (ocr_unconfirmed, src/hamilton/rule.ts). */
+export function scanProblems(page: StandardPage, quote: string): string[] {
+  if (page.method !== 'ocr_tesseract') return [];
+  if (page.confidence == null || page.confidence < MIN_PAGE_CONFIDENCE) {
+    return [`the quote sits on a scanned page read with low confidence (${page.confidence ?? 'none'}, under ${MIN_PAGE_CONFIDENCE}); no price is taken from it`];
+  }
+  const p: string[] = [];
+  if (!squash(page.checkText ?? '').includes(squash(quote))) {
+    p.push('the quote is not in the second reading of the scanned page; the two readings disagree, so a figure may be misread');
+  }
+  const wanted = figuresIn(quote);
+  const lines = quoteLines(page.text, quote);
+  const seen = { money: [] as number[], percents: [] as number[] };
+  for (const f of page.figures ?? []) {
+    if (lines && !lines.has(f.line)) continue;
+    const got = figuresIn(f.word);
+    const money = got.money.filter((n) => has(wanted.money, n));
+    const percents = got.percents.filter((n) => has(wanted.percents, n));
+    if (!money.length && !percents.length) continue;
+    seen.money.push(...money);
+    seen.percents.push(...percents);
+    if (f.charConf == null || f.charConf < MIN_FIGURE_CONFIDENCE) {
+      p.push(`the figure "${f.word}" was read from the scan with confidence ${f.charConf ?? 'unknown'} (under ${MIN_FIGURE_CONFIDENCE}); it may be misread`);
+    }
+  }
+  // A quoted figure with no recorded confidence on the quote's lines cannot be vouched for.
+  for (const n of wanted.money.filter((v) => !has(seen.money, v))) {
+    p.push(`${usd(n)} has no character confidence recorded on the quote's lines of the scanned page`);
+  }
+  for (const n of wanted.percents.filter((v) => !has(seen.percents, v))) {
+    p.push(`${n}% has no character confidence recorded on the quote's lines of the scanned page`);
+  }
+  return p;
+}
+
+const squash = (t: string) => normalizeText(t).replace(/ /g, '');
+const QUOTE_SPAN = 6; // lines one quote may run over
+
+/** The lines of `text` the quote sits on (every place it is found), or null when it is found only
+ * in the other reading; then every line of the page counts, which can only refuse more. */
+function quoteLines(text: string, quote: string): Set<number> | null {
+  const lines = text.split('\n');
+  const want = squash(quote);
+  const found = new Set<number>();
+  for (let b = 0; b < lines.length; b++) {
+    for (let a = b; a >= Math.max(0, b - QUOTE_SPAN); a--) {
+      if (!squash(lines.slice(a, b + 1).join(' ')).includes(want)) continue;
+      // Only the smallest run of lines: one that holds the quote without line b is found at b - 1.
+      if (a === b || !squash(lines.slice(a, b).join(' ')).includes(want)) for (let i = a; i <= b; i++) found.add(i);
+      break;
+    }
+  }
+  return found.size ? found : null;
+}
+
 /** The pages of the source that hold the quote. A quote is never matched across two pages. */
 function pagesWithQuote(source: StandardSource, quote: string): StandardPage[] {
   return source.pages.filter((pg) => containsQuote({ ...source, pages: [pg] }, quote).found);
@@ -151,6 +215,7 @@ export function checkFee(record: FeeRecord, source: StandardSource): CheckResult
   if (at?.needsImageReading && TEXT_METHODS.includes(at.method)) {
     problems.push('the quote sits on a page marked for image reading; its text is not trusted');
   }
+  if (at) problems.push(...scanProblems(at, record.quote));
 
   problems.push(...priceProblems(record));
   if (!nameIsInQuote(record.feeName, record.quote)) problems.push('no word of the fee name is in the quote');

@@ -67,7 +67,7 @@ function fee(family: string, feeName: string, quote: string, amountUsd: number, 
     institutionId: 1, sourceDocumentId: 7, page: null, quote, feeName, category: null, priceKind: 'flat', amountUsd,
     amountMaxUsd: null, ratePct: null, unit: 'per_item' as Unit, conditions: null, product: null, audience: 'consumer',
     documentDate: null, readAt: '2026-11-30T00:00:00Z', runId: 'r', status: 'checked', withdrawalReason: null,
-    quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-3', ...o,
+    quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-4', ...o,
   };
   return { family, record };
 }

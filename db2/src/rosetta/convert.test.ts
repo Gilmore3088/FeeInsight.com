@@ -12,6 +12,7 @@ import { makePdf } from './fixtures/make-pdf.ts';
 
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', name);
 const tmp = mkdtempSync(join(tmpdir(), 'rosetta-'));
+const ocr = { cacheDir: join(tmp, 'ocr-cache') }; // marked pages are read with tesseract (ocr.test.ts)
 const write = (name: string, body: string | Buffer) => {
   const p = join(tmp, name);
   writeFileSync(p, body);
@@ -114,28 +115,33 @@ test('a page saved in the old Windows encoding is still read', () => {
   assert.equal(convertSource({ filePath: p, format: 'web_page' }).pages[0].text, 'Fee \u2013 $5');
 });
 
+const textPdf = convertSource({ filePath: pdfPath, format: 'text_pdf', ocr });
+
 test('a text PDF is read page by page, with layout text and a second reading', () => {
-  const r = convertSource({ filePath: pdfPath, format: 'text_pdf' });
+  const r = textPdf;
   assert.deepEqual(r.pages.map((p) => p.page), [1, 2, 3]);
-  assert.ok(r.pages.every((p) => p.method === 'pdf_text' && typeof p.altText === 'string'));
   const first = r.pages[0];
+  assert.equal(first.method, 'pdf_text');
   assert.match(first.text, /^Stop payment order {2,}\$30\.00$/m); // the row stays on one line
   assert.match(first.altText!, /Overdraft fees are charged\nfor each item presented\nagainst the account\./);
   assert.equal(first.needsImageReading, false);
   assert.equal(r.textChars, r.pages.reduce((n, p) => n + p.text.length, 0));
 });
 
-test('a PDF page with almost no text is marked for image reading', () => {
-  const r = convertSource({ filePath: pdfPath, format: 'text_pdf' });
-  assert.equal(r.pages[1].text, '2');
+test('a PDF page with almost no text is marked for image reading, and its text layer kept', () => {
+  const r = textPdf;
+  assert.equal(r.pages[1].markedText, '2');
+  assert.equal(r.pages[1].method, 'ocr_tesseract');
   assert.equal(r.pages[1].needsImageReading, true);
   assert.equal(r.needsImageReading, true);
 });
 
-test('a PDF page with a broken text layer is marked for image reading', () => {
-  const page = convertSource({ filePath: pdfPath, format: 'text_pdf' }).pages[2];
-  assert.ok(page.text.length > 20);
+test('a PDF page with a broken text layer is marked for image reading, then read from its image', () => {
+  const page = textPdf.pages[2];
+  assert.ok(page.markedText!.length > 20 && !page.markedText!.includes('Monthly'));
   assert.equal(page.needsImageReading, true);
+  assert.equal(page.method, 'ocr_tesseract');
+  assert.match(page.text, /Monthly service charge for this account/);
 });
 
 test('the thin rule: fewer than 20 letters', () => {
@@ -155,20 +161,23 @@ test('the garbled rule: unreadable characters, or letters that do not form words
   assert.equal(isGarbled(''), false);
 });
 
-test('scanned and shapes PDFs: every page is marked, no text is taken', () => {
+test('scanned and shapes PDFs: every page is marked, the text layer is not taken, the image is read', () => {
   for (const format of ['image_pdf', 'shapes_pdf'] as const) {
-    const r = convertSource({ filePath: pdfPath, format });
+    const r = convertSource({ filePath: pdfPath, format, ocr });
     assert.equal(r.pages.length, 3);
-    assert.ok(r.pages.every((p, i) => p.page === i + 1 && p.method === 'none' && p.text === '' && p.needsImageReading));
+    assert.ok(r.pages.every((p, i) => p.page === i + 1 && p.method === 'ocr_tesseract' && p.needsImageReading && !p.markedText));
     assert.equal(r.needsImageReading, true);
-    assert.equal(r.textChars, 0);
+    assert.equal(r.textChars, r.pages.reduce((n, p) => n + p.text.length, 0));
   }
 });
 
-test('a picture is one page marked for image reading', () => {
+test('a picture that cannot be read is one marked page that says why, and is not converted', () => {
   const png = write('pic.png', Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));
-  const r = convertSource({ filePath: png, format: 'image' });
-  assert.deepEqual(r.pages, [{ page: 1, method: 'none', text: '', needsImageReading: true }]);
+  const r = convertSource({ filePath: png, format: 'image', ocr });
+  assert.equal(r.pages.length, 1);
+  assert.deepEqual({ ...r.pages[0], imageReadingError: '' }, { page: 1, method: 'none', text: '', needsImageReading: true, imageReadingError: '' });
+  assert.match(r.pages[0].imageReadingError!, /tesseract could not read the page/);
+  assert.match(r.notConverted!, /^no page could be read: /);
 });
 
 test('a label that disagrees with the file is refused', () => {
@@ -185,7 +194,7 @@ test('a label that disagrees with the file is refused', () => {
 
 test('formats with no converter yet say so and carry no text', () => {
   for (const format of ['embedded_viewer', 'office_file', 'other'] as const) {
-    const r = convertSource({ filePath: fixture('tables.html'), format });
+    const r = convertSource({ filePath: fixture('tables.html'), format, ocr });
     assert.deepEqual(r.pages, []);
     assert.equal(r.needsImageReading, false);
     assert.equal(r.textChars, 0);

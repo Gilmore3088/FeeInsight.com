@@ -31,6 +31,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 | Rejected by Darwin | counted by reason in `summary.json` (Darwin's report lists each one) |
 | From a casebook excerpt | counted as `caseTextFees`; never published (an excerpt is a test) |
 | Kept, flag `disputed_type` or `incomplete_audience` | `held.json`, until James decides |
+| Kept, quoted from a page read from a scan (OCR) | `held.json`, `ocr_unconfirmed`, until a person confirms it |
 | Kept, but not passed today's quote check (`canGoLive` in `src/fees/publish.ts`) | `held.json`, `quote_check_not_current` |
 | Kept, document fetched more than 90 days ago | `held.json`, `fetched_over_90_days` |
 | Kept, fetch date unknown (or not a past date) | `held.json`, `fetch_date_unknown` |
@@ -42,8 +43,27 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 A held fee lists every reason that holds it, so lifting one hold shows what still holds it.
 
 **The hold list** is one constant, `HELD_FLAGS` in `src/hamilton/rule.ts`:
-`['disputed_type', 'incomplete_audience']`. When James decides to publish one of them, that flag
-comes off the list in one line (and in this table). A fee flagged `incomplete_product` is published
+`['disputed_type', 'incomplete_audience', 'ocr_unconfirmed']`. When James decides to publish one of
+them, that flag comes off the list in one line (and in this table).
+
+**Fees from scanned pages** (`ocr_unconfirmed`). OCR can misread a digit the same way twice, and
+then no plain-code check can see it (`docs/converter.md`). So every fee whose page Rosetta read
+from its image is held. Atlas lists those pages per document (`ocrPages` in the Rosetta stage's
+`documents.json`). A person checks the price against the page image and adds the fee to
+`out/hamilton/ocr-confirmations.json`, a file edited by hand that no code writes:
+
+```
+{ "confirmations": [ { "sourceDocumentId": 1000000000001, "page": 3,
+    "quote": "Stop payment order $30.00", "priceKind": "flat", "amountUsd": 30,
+    "confirmedBy": "James", "confirmedAt": "2026-12-01" } ] }
+```
+
+A confirmation names the document, page, exact quote (spacing aside) and the price confirmed:
+`priceKind` and whichever of `amountUsd`, `amountMaxUsd`, `ratePct`, `rateMinUsd`, `rateMaxUsd` the
+fee carries (a missing one is null). The price is part of the match (`priceKey`), so a quote that
+prints several prices needs one confirmation per row: confirming the $10.00 row does not release
+the $5.00 row. The next publish includes each confirmed fee. An entry missing a field, or with an
+amount that is not a number, confirms nothing and is listed in the summary's `approvalProblems`. A fee flagged `incomplete_product` is published
 with its product unknown (`product: null`, `flag: "incomplete_product"`). Darwin's suggested
 product is never filled in: a suggestion never changes a fee.
 

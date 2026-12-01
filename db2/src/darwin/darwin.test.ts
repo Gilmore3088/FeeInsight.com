@@ -20,7 +20,7 @@ function rec(over: Partial<FeeRecord> = {}): FeeRecord {
     institutionId: 100, sourceDocumentId: 7, page: 2, quote: 'NSF Fee $32.00 per item', feeName: 'NSF Fee', category: null,
     priceKind: 'flat', amountUsd: 32, amountMaxUsd: null, ratePct: null, unit: 'per_item', conditions: null, product: null,
     audience: 'consumer', documentDate: null, readAt: T0.toISOString(), runId: 'knox-secret-run', status: 'checked',
-    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-3', ...over,
+    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-4', ...over,
   };
 }
 const nsf: FeeToCheck = { family: 'nsf', record: rec() };
