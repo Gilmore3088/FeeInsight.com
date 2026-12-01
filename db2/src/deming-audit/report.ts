@@ -7,12 +7,15 @@ import type { Audit } from './audit.ts';
 import type { Step } from './trace.ts';
 
 const NAMES: Record<Step, string> = {
-  key: 'Key (the key line itself is wrong)', magellan: 'Magellan (a document that prints the line)',
+  scope: 'Scope (the key line is outside what DB2 reads)', key: 'Key (the key line itself is wrong)', magellan: 'Magellan (a document that prints the line)',
   rosetta: 'Rosetta (the line in the text Knox may quote)', knox_excerpt: 'Knox, excerpt (the line shown to Knox)',
   knox_read: 'Knox, read (a fee reported on the line, kept by the quote check, family, unit and price right)',
   darwin: 'Darwin (the fee kept)', deming: 'Deming (the fee paired with the key line)',
 };
 const TOP_REASONS = 8;
+/** "147 lines from 6 institutions". */
+const lines = (r: { count: number; institutions: number }, what = 'lines') =>
+  `${r.count} ${what} from ${r.institutions} institution${r.institutions === 1 ? '' : 's'}`;
 const cell = (s: string) => s.replace(/\|/g, '/').replace(/\n/g, ' ');
 
 export function auditMarkdown(a: Audit, runId: string): string {
@@ -27,14 +30,14 @@ export function auditMarkdown(a: Audit, runId: string): string {
   for (const s of a.steps) {
     out.push('', `## ${NAMES[s.step]}`, '', `In ${s.in}, passed ${s.passed}, lost ${s.lost}.`);
     if (!s.reasons.length) continue;
-    out.push('', '| Reason | Count | Examples |', '|---|---|---|');
-    for (const r of s.reasons.slice(0, TOP_REASONS)) out.push(`| ${cell(r.reason)} | ${r.count} | ${r.examples.map(cell).join('<br>')} |`);
+    out.push('', '| Reason | Lines | Examples |', '|---|---|---|');
+    for (const r of s.reasons.slice(0, TOP_REASONS)) out.push(`| ${cell(r.reason)} | ${lines(r)} | ${r.examples.map(cell).join('<br>')} |`);
     const rest = s.reasons.slice(TOP_REASONS).reduce((n, r) => n + r.count, 0);
     if (rest) out.push(`| other reasons | ${rest} | in audit.json |`);
   }
-  out.push('', '## Extras: reader fees with no key line', '', '| Came from | Could stop it | Reason | Count | Examples |', '|---|---|---|---|---|');
+  out.push('', '## Extras: reader fees with no key line', '', '| Came from | Could stop it | Reason | Fees | Examples |', '|---|---|---|---|---|');
   for (const e of a.extraReasons) {
-    out.push(`| ${e.step} | ${e.couldStop.join(', ') || 'none'} | ${cell(e.reason)} | ${e.count} | ${e.examples.map(cell).join('<br>')} |`);
+    out.push(`| ${e.step} | ${e.couldStop.join(', ') || 'none'} | ${cell(e.reason)} | ${lines(e, 'fees')} | ${e.examples.map(cell).join('<br>')} |`);
   }
   return `${out.join('\n')}\n`;
 }

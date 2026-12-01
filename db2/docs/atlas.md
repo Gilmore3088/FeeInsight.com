@@ -117,10 +117,13 @@ false and writes an issue draft, but does not yet fail the command: two runs of 
 differed by about 2 points (PLAN.md), so a drop inside that noise needs a decision from James
 before it becomes a hard fail.
 
-The same run is compared step by step: each percentage from Deming's step audit (`steps` in the
-record, `docs/audit.md`) that fell by more than 1 point since that run is listed in
-`comparison.stepDrops` and gets its own issue draft naming the step. It does not change
-`barPassed` or the exit code. A run from before the audit has no step numbers and is not compared.
+Step by step, each percentage from Deming's step audit (`steps` in the record, `docs/audit.md`) is
+compared with the last complete run on the same key that read the same kind of input (Magellan's
+files, or stored texts given), named in `comparison.stepsComparedWith`. A step that fell by more
+than 1 point is listed in `comparison.stepDrops` and gets its own issue draft naming the step. It
+does not change `barPassed` or the exit code. A run from before the audit has no step numbers and
+is not compared. The audit stage only reports: when it fails, the failure is recorded and drafted,
+but the run's status is decided without it and Hamilton is never blocked by it.
 
 ## Issue drafts
 Atlas writes a draft when a stage failed (a casebook case included), when the cycle stopped at

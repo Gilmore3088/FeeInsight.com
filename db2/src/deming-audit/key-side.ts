@@ -3,12 +3,54 @@
 
 import { asRecord, type KeyLine } from '../deming/key-file.ts';
 import { familyOfKeyName } from '../deming/narrow.ts';
-import { checkFee } from '../fees/quote-check.ts';
+import { checkFee, figuresIn } from '../fees/quote-check.ts';
+import type { FeeLine } from '../deming/score.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { locate, squashed, type Squashed } from './text.ts';
 
-/** Loan, mortgage and credit-card material: out of scope (CLAUDE.md), whatever family it is filed in. */
-export const LOAN = /\bloans?\b|mortgage|subordinat|lien release|home equity|\bheloc\b|credit card|escrow|payoff/i;
+/** Loan, mortgage and credit-card material: out of scope (CLAUDE.md), whatever family it is filed
+ * in. A card that is "debit or credit" is a debit card too, so it stays in scope. */
+export const LOAN = new RegExp([
+  String.raw`\bloans? (documents?|payoff|payments?|statements?|modification|extension|application)`, String.raw`\bto loans?\b`,
+  'mortgage', 'subordinat', 'lien release', 'home equity', String.raw`\bheloc\b`, 'escrow', 'payoff',
+  String.raw`(?<!debit(?: card)?\s*(?:or|/|&|and)\s*)credit card`,
+].join('|'), 'i');
+
+// Words after which a fee's name has ended and its conditions begin ("waived for members with a loan").
+const CONDITION = /\b(?:waived|unless|if|when|except)\b/i;
+
+/** The words that name a fee in its own cell: before its price, before any condition. */
+export function ownName(quote: string, price: Pick<FeeLine, 'priceKind' | 'amountUsd' | 'ratePct'>): string {
+  const cell = ownCell(quote, price);
+  return cell.split(/\$|\d+(?:\.\d+)?\s*%/)[0].replace(/\([^)|]*\)?/g, ' ').split(CONDITION)[0];
+}
+
+const CELLS = /\||\n|\t|;/;
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+/** The part of a quote that is this fee's own: the cell that prints its price and the cells of
+ * words just before it (its name), back to the previous priced cell. A quote that runs on over
+ * several fees holds other fees' names too; only this part says what this fee is. A price not
+ * found (free, varies) gives the first cell. */
+export function ownCell(quote: string, price: Pick<FeeLine, 'priceKind' | 'amountUsd' | 'ratePct'>): string {
+  const cells = quote.split(CELLS);
+  const figs = cells.map((c) => figuresIn(c));
+  const priced = (i: number) => figs[i].money.length + figs[i].percents.length > 0;
+  const at = cells.findIndex((_, i) => (price.priceKind === 'rate'
+    ? figs[i].percents.some((p) => price.ratePct != null && near(p, price.ratePct))
+    : figs[i].money.some((m) => price.amountUsd != null && near(m, price.amountUsd))));
+  if (at < 0) return cells.find((c) => /[a-z]/i.test(c)) ?? quote;
+  let from = at;
+  while (from > 0 && !priced(from - 1)) from--;
+  return cells.slice(from, at + 1).map((c) => c.trim()).filter(Boolean).join(' | ');
+}
+
+/** Why a key line is outside what DB2 reads, or null: no family, or loan material in its own name. */
+export function outOfScope(l: KeyLine): string | null {
+  if (familyOfKeyName(l.feeName) == null) return 'outside the families';
+  if (LOAN.test(ownName(l.quote, l))) return 'loan, mortgage or credit-card material';
+  return null;
+}
 
 // Words that say how a fee is charged, not which fee it is.
 const NOT_A_NAME = new Set(['per', 'item', 'items', 'each', 'fee', 'fees', 'charge', 'charges', 'month', 'monthly',
@@ -35,15 +77,13 @@ export function priceNotInQuote(l: KeyLine): boolean {
 
 export interface OwnText { institutionId: number; text: string; pageStarts: number[] | null }
 
-/** A stored text's pages, squashed, as `keySideReason` reads them. */
+/** A stored text's pages, squashed, as `keyDefect` reads them. */
 export const ownPages = (textId: number, own: OwnText) =>
   storedTextSource(textId, own.text, own.pageStarts).pages.map((p) => squashed(p.text));
 
-/** Why a key line is the key's error, or null. `own` is the squashed pages of the stored text the
- * line was recorded from, when the run has it; without it that check is skipped (unknown, not passed). */
-export function keySideReason(l: KeyLine, own: Squashed[] | undefined): string | null {
-  if (familyOfKeyName(l.feeName) == null) return 'outside the families';
-  if (LOAN.test(l.quote)) return 'loan, mortgage or credit-card material';
+/** Why a key line is the key's own defect, or null. `own` is the squashed pages of the stored text
+ * the line was recorded from, when the run has it; without it that check is skipped (unknown, not passed). */
+export function keyDefect(l: KeyLine, own: Squashed[] | undefined): string | null {
   if (own) {
     const f = locate(own, l.quote);
     if (f === 'none') return 'quote not in its own stored text';

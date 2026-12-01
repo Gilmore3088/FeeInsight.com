@@ -22,10 +22,15 @@ export function checkGates(s: ScoreSummary | null): GateResult[] {
   });
 }
 
-/** The latest earlier complete run on the same key that got a score. A stopped or failed run
- * is not a fair baseline, so it is never compared with. */
+/** What a run read: Magellan's stored files, or stored texts given to it. Step numbers are
+ * compared only between runs of the same kind. */
+export const inputKind = (r: Pick<RunRecord, 'stages'>) =>
+  (r.stages?.find((s) => s.name === 'magellan')?.status === 'ok' ? 'magellan_files' : 'stored_texts');
+
+/** The latest earlier complete run on the same key that got a score (and passes `also`, when
+ * given). A stopped or failed run is not a fair baseline, so it is never compared with. */
 export function previousRun(
-  runsDir: string, keyName: string, beforeRunId: string,
+  runsDir: string, keyName: string, beforeRunId: string, also: (r: RunRecord) => boolean = () => true,
 ): RunRecord | null {
   if (!existsSync(runsDir)) return null;
   const runs: RunRecord[] = [];
@@ -35,7 +40,7 @@ export function previousRun(
       const r = JSON.parse(readFileSync(join(runsDir, f), 'utf8')) as RunRecord;
       const usable = r.status === 'complete' && r.key?.name === keyName
         && r.score?.final && r.finishedAt;
-      if (usable && r.runId !== beforeRunId) runs.push(r);
+      if (usable && r.runId !== beforeRunId && also(r)) runs.push(r);
     } catch {
       // Not a run record (or a damaged one): it is not compared with, and the next run still is.
     }
@@ -141,7 +146,7 @@ export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
     drafts.push({
       slug: 'step-dropped',
       title: `Atlas: ${stepped.map((d) => d.step).join(', ')} dropped by more than ${MAX_DROP_POINTS} point since the last run`,
-      body: `Deming's step audit, compared with run ${r.comparison.previousRunId}:\n` +
+      body: `Deming's step audit, compared with run ${r.comparison.stepsComparedWith} (same kind of input):\n` +
         stepped.map((d) => `- ${d.step}: ${d.previous}% to ${d.now}%, down ${d.points} points`).join('\n') +
         '\nThe audit (audit.md in the run folder) names the top losses at that step.' + foot,
     });

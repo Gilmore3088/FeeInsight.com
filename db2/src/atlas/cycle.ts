@@ -24,7 +24,7 @@ import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import type { KnoxDocReport } from '../deming-audit/text.ts';
 import { writeAudit } from '../deming-audit/report.ts';
-import { checkGates, drops, issueDrafts, previousRun, stepDrops, writeIssueDrafts } from './gates.ts';
+import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops, writeIssueDrafts } from './gates.ts';
 import {
   FILE_ID_BASE, newStage, STAGES, type FetchStage, type FileDocument, type RunRecord, type StageName,
   type StageRecord, type Stop, type StoredText,
@@ -290,6 +290,7 @@ export async function runCycle(
   });
 
   // Deming's step audit: every key line and every extra traced to the step that lost or made it.
+  // It only reports: a failure in it is recorded, but never changes the run's status or blocks Hamilton.
   let steps: RunRecord['steps'] = null;
   await stage('audit', { key: input.keyPath }, (s) => {
     if (!knoxOut || !darwinOut) {
@@ -339,10 +340,12 @@ export async function runCycle(
   }
 
   const prev = previousRun(runsDir, input.key.name, runId);
+  const kind = inputKind({ stages: [...stages.values()] });
+  const prevSteps = previousRun(runsDir, input.key.name, runId, (r) => r.steps != null && inputKind(r) === kind);
   const gates = checkGates(score.final);
   const gatesPassed = gates.every((g) => g.pass);
   const dropped = drops(prev?.score.final ?? null, score.final);
-  const failedBefore = [...stages.values()].some((s) => s.status === 'failed');
+  const failedBefore = [...stages.values()].some((s) => s.status === 'failed' && s.name !== 'audit');
   const decided = stop ? 'stopped' : failedBefore ? 'failed' : 'complete';
 
   // Hamilton, last: publishes only a complete run whose gates all passed, and says why not.
@@ -401,7 +404,11 @@ export async function runCycle(
       ledgerAtStartUsd, ledgerAtEndUsd: ledger.total(), spentUsd: ledger.total() - ledgerAtStartUsd,
     },
     stages: ordered, score, gates, gatesPassed, barPassed: gatesPassed && dropped.length === 0,
-    steps, comparison: { previousRunId: prev?.runId ?? null, drops: dropped, stepDrops: stepDrops(prev?.steps, steps) },
+    steps, comparison: {
+      previousRunId: prev?.runId ?? null, drops: dropped,
+      // Step numbers only against the last complete run that read the same kind of input.
+      stepsComparedWith: prevSteps?.runId ?? null, stepDrops: stepDrops(prevSteps?.steps, steps),
+    },
     issues: [],
   };
   const recordPath = join(runsDir, `${runId}.json`);

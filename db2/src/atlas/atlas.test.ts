@@ -13,7 +13,7 @@ import {
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
 import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
-import { checkGates, drops, issueDrafts, previousRun, stepDrops } from './gates.ts';
+import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops } from './gates.ts';
 import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
 
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item';
@@ -128,7 +128,8 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   ]);
   // Deming's step audit ran after the score: one number per step, and its files in the run folder.
   assert.equal(record.steps!.knoxReadRecallPct, 100);
-  assert.equal(record.steps!.keySideErrors, 0);
+  assert.equal(record.steps!.keyDefects, 0);
+  assert.equal(record.steps!.outOfScopeLines, 0);
   assert.ok(existsSync(stage(record, 'audit').outputs.md));
   assert.deepEqual(record.comparison.stepDrops, []);
   assert.equal(stage(record, 'hamilton').counts.published, 4);
@@ -421,6 +422,37 @@ test('should_flag_a_step_number_that_drops_by_more_than_one_point_and_ignore_cou
   const draft = issueDrafts(record, 'run.json').find((d) => d.slug === 'step-dropped')!;
   assert.match(draft.title, /knoxReadRecallPct/);
   assert.match(draft.body, /95% to 93.5%, down 1.5 points/);
+});
+
+test('should_compare_step_numbers_only_with_a_run_of_the_same_input_kind', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'atlas-'));
+  const runs = join(outDir, 'runs');
+  mkdirSync(runs, { recursive: true });
+  // An earlier complete run on Magellan's files, with much higher step numbers: not compared.
+  const magellanRun = {
+    runId: 'm', status: 'complete', finishedAt: '2026-11-01', key: { name: 'practice-test' }, score: { knox: null, final: { precision: 1 } },
+    stages: [{ name: 'magellan', status: 'ok' }], steps: { knoxReadRecallPct: 100, rosettaTextCoveragePct: 100 },
+  };
+  writeFileSync(join(runs, 'm.json'), JSON.stringify(magellanRun));
+  assert.equal(inputKind(magellanRun as never), 'magellan_files');
+  const { input, ledger } = setup({ outDir });
+  input.key = { ...input.key, lines: [...input.key.lines, line(100, 7, 'Stop Payment Fee', 99)] };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.comparison.previousRunId, 'm', 'the score is still compared with the last run');
+  assert.equal(record.comparison.stepsComparedWith, null);
+  assert.deepEqual(record.comparison.stepDrops, []);
+});
+
+test('should_record_an_audit_failure_without_failing_the_run_or_blocking_hamilton', async () => {
+  const { input, ledger } = setup();
+  input.keyTexts = { 7: { institutionId: 100, text: null as unknown as string, pageStarts: null } };
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(stage(record, 'audit').status, 'failed');
+  assert.equal(record.status, 'complete');
+  assert.equal(stage(record, 'hamilton').status, 'ok');
+  assert.ok(hasDraft(record, '-audit-failed.md'), 'the failure is recorded as an issue draft');
 });
 
 const SITE = 'https://site.example';

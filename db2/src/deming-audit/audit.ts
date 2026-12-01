@@ -23,7 +23,7 @@ export interface AuditInput {
 
 export interface StepCard {
   step: Step; in: number; passed: number; lost: number;
-  reasons: { reason: string; count: number; examples: string[] }[];
+  reasons: { reason: string; count: number; institutions: number; examples: string[] }[];
 }
 
 /** One number per step, compared run to run by Atlas. Percentages end in `Pct`. */
@@ -31,7 +31,7 @@ export type Headline = Record<string, number | null>;
 
 export interface Audit {
   lines: LineTrace[]; extras: ExtraTrace[]; steps: StepCard[];
-  extraReasons: { step: Step; couldStop: Step[]; reason: string; count: number; examples: string[] }[];
+  extraReasons: { step: Step; couldStop: Step[]; reason: string; count: number; institutions: number; examples: string[] }[];
   headline: Headline;
   counts: { keyLines: number; scored: number; matched: number; lost: number; unscored: number; extras: number };
   notes: string[];
@@ -45,7 +45,10 @@ function grouped<T>(items: T[], keyOf: (t: T) => string, example: (t: T) => stri
   const m = new Map<string, T[]>();
   for (const t of items) m.set(keyOf(t), [...(m.get(keyOf(t)) ?? []), t]);
   return [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-    .map(([k, list]) => ({ key: k, first: list[0], count: list.length, examples: list.slice(0, EXAMPLES).map(example) }));
+    .map(([k, list]) => ({
+      key: k, first: list[0], count: list.length, examples: list.slice(0, EXAMPLES).map(example),
+      institutions: new Set(list.map((t) => (t as { institutionId?: number }).institutionId)).size,
+    }));
 }
 
 /** The funnel: a line lost at a step passed every step before it; a matched line passed them all. */
@@ -55,7 +58,7 @@ export function stepCards(lines: LineTrace[]): StepCard[] {
     const reaching = scored.filter((l) => l.step == null || STEPS.indexOf(l.step) >= at);
     const lost = reaching.filter((l) => l.step === step);
     const reasons = grouped(lost, (l) => l.reason ?? '', (l) => `inst ${l.institutionId}, ${l.feeName}, ${l.price}: "${cut(l.quote)}"${l.detail ? ` (${l.detail})` : ''}`)
-      .map((g) => ({ reason: g.key, count: g.count, examples: g.examples }));
+      .map((g) => ({ reason: g.key, count: g.count, institutions: g.institutions, examples: g.examples }));
     return { step, in: reaching.length, passed: reaching.length - lost.length, lost: lost.length, reasons };
   });
 }
@@ -71,7 +74,7 @@ export function auditRun(input: AuditInput): Audit {
   const skipped = new Map((input.notFetched ?? []).map((x) => [x.id, x.reason]));
 
   const lines: LineTrace[] = [], extras: ExtraTrace[] = [];
-  let right = 0, judged = 0;
+  const darwin = { matched: 0, matchedKept: 0, extras: 0, extrasRejected: 0 };
   for (const inst of input.key.institutions) {
     const id = inst.institutionId;
     const mine = <T extends Row>(rows: T[]) => rows.filter((r) => r.record.institutionId === id && docIds.has(r.record.sourceDocumentId));
@@ -85,8 +88,7 @@ export function auditRun(input: AuditInput): Audit {
     });
     lines.push(...out.lines);
     extras.push(...out.extras);
-    right += out.darwin.right;
-    judged += out.darwin.judged;
+    for (const k of Object.keys(darwin) as (keyof typeof darwin)[]) darwin[k] += out.darwin[k];
   }
   lines.sort((a, b) => a.index - b.index);
 
@@ -100,12 +102,14 @@ export function auditRun(input: AuditInput): Audit {
     knoxExcerptCoveragePct: pct(card('knox_excerpt').passed, card('knox_excerpt').in),
     knoxReadRecallPct: pct(card('knox_read').passed, card('knox_read').in),
     quoteCheckPassPct: pct(kept, kept + dropped),
-    darwinDecisionAccuracyPct: pct(right, judged),
+    darwinKeptMatchesPct: pct(darwin.matchedKept, darwin.matched),
+    darwinRejectedExtrasPct: pct(darwin.extrasRejected, darwin.extras),
     scorerLimitLosses: card('deming').lost,
-    keySideErrors: card('key').lost,
+    outOfScopeLines: card('scope').lost,
+    keyDefects: card('key').lost,
   };
   const extraReasons = grouped(extras, (e) => `${e.step}|${e.reason}`, (e) => `inst ${e.institutionId}, ${e.feeName}, ${e.price}: "${cut(e.quote)}"${e.detail ? ` (${e.detail})` : ''}`)
-    .map((g) => ({ step: g.first.step, couldStop: g.first.couldStop, reason: g.first.reason, count: g.count, examples: g.examples }));
+    .map((g) => ({ step: g.first.step, couldStop: g.first.couldStop, reason: g.first.reason, count: g.count, institutions: g.institutions, examples: g.examples }));
   const scored = lines.filter((l) => l.outcome !== 'unscored');
   const notes = [
     'Knox\'s first message and second look are rebuilt with today\'s line picker; a run read with an older picker may have shown other lines.',

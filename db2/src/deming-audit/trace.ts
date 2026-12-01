@@ -8,10 +8,10 @@ import {
 import { innerQuote } from '../deming/same-line.ts';
 import { keyFeeLines, type KeyFile } from '../deming/key-file.ts';
 import { familyFeeLines, priceKey, type FeeRecord } from '../fees/record.ts';
-import { keySideReason, LOAN, noFeeName } from './key-side.ts';
+import { keyDefect, LOAN, noFeeName, outOfScope, ownCell, ownName } from './key-side.ts';
 import { bestFound, pageOf, shown, squash, type DocView, type Found, type KnoxDocReport, type Squashed } from './text.ts';
 
-export const STEPS = ['key', 'magellan', 'rosetta', 'knox_excerpt', 'knox_read', 'darwin', 'deming'] as const;
+export const STEPS = ['scope', 'key', 'magellan', 'rosetta', 'knox_excerpt', 'knox_read', 'darwin', 'deming'] as const;
 export type Step = (typeof STEPS)[number];
 
 export interface Row { family: string; record: FeeRecord; verdict?: 'kept' | 'rejected'; reason?: string }
@@ -76,12 +76,15 @@ export function sameLine(a: string, b: string): boolean {
   return inner != null && !noFeeName(inner);
 }
 
-/** A reader fee stands on a key line's printed line. A fee of another family counts only when the
- * two quotes are alike, not when one quote merely sits in a longer one that joins several fees. */
+/** A reader fee stands on a key line's printed line. When the two quotes are alike (the same words,
+ * or 60% alike) any difference in family, unit or price is a misreading. When one quote only sits
+ * inside a longer one that runs on over several fees, the reader fee counts only at the key's
+ * price and not in another known family: otherwise it is another fee on the run-on line. */
 function onKeyLine(k: FeeLine, r: FeeLine): boolean {
   if (!sameLine(k.quote, r.quote)) return false;
+  if (squash(k.quote) === squash(r.quote) || overlap(ownCell(k.quote, k), r.quote) >= SAME_FEE) return true;
   const kf = familyOf(k, true), rf = familyOf(r, false);
-  return !(kf && rf && kf !== rf) || squash(k.quote) === squash(r.quote) || overlap(k.quote, r.quote) >= SAME_FEE;
+  return !(kf && rf && kf !== rf) && samePrice(k, r);
 }
 
 const rowKey = (r: Row) => `${r.record.sourceDocumentId}|${r.family}|${r.record.feeName}|${r.record.quote}|${priceKey(r.record)}`;
@@ -106,7 +109,9 @@ function misread(k: FeeLine, r: FeeLine): { reason: string; detail: string } | n
   return null;
 }
 
-export function traceInstitution(input: InstitutionInput): { lines: LineTrace[]; extras: ExtraTrace[]; darwin: { right: number; judged: number } } {
+export interface DarwinCounts { matched: number; matchedKept: number; extras: number; extrasRejected: number }
+
+export function traceInstitution(input: InstitutionInput): { lines: LineTrace[]; extras: ExtraTrace[]; darwin: DarwinCounts } {
   const { key, keyIndexes, docs } = input;
   const all = keyFeeLines(key);
   const kl = keyIndexes.map((i) => all[i]);
@@ -164,8 +169,10 @@ export function traceInstitution(input: InstitutionInput): { lines: LineTrace[];
     if (t.deming === 'matched') { t.outcome = 'matched'; lines.push(t); return; }
 
     // Lost: the first step that went wrong, the key's own errors first.
-    const own = keySideReason(l, input.ownTexts.get(l.textId));
-    if (own) lose('key', own);
+    const scope = outOfScope(l);
+    if (scope) lose('scope', scope);
+    const defect = keyDefect(l, input.ownTexts.get(l.textId));
+    if (defect) lose('key', defect);
     if (!docs.length) lose('magellan', `no document stored for the institution${input.notFetched ? ` (${input.notFetched})` : ''}`);
     if (t.magellan.printed === 'none') {
       if (t.rosetta.unreadPages) lose('rosetta', 'in no text read; the documents have scanned pages not read, which may hold it');
@@ -201,7 +208,6 @@ export function traceInstitution(input: InstitutionInput): { lines: LineTrace[];
   // Reader fees the key has no line for (extras), and Darwin's decisions against the key.
   const paired = new Set([...jF.pairs.map((p) => p.r), ...jF.unscored.map((p) => p.r)]);
   const extras: ExtraTrace[] = [];
-  const keySideExtras = new Set<string>();
   finalLines.forEach((r, n) => {
     if (paired.has(n)) return;
     const e = classifyExtra(r, n, { input, kl, jF, finalLines });
@@ -209,18 +215,19 @@ export function traceInstitution(input: InstitutionInput): { lines: LineTrace[];
       institutionId: input.institutionId, family: r.family ?? null, feeName: r.feeName, quote: r.quote, price: priceText(r),
       detail: null, ...e, darwin: finalRows[n].reason ?? '',
     });
-    if (e.step === 'key') keySideExtras.add(rowKey(finalRows[n]));
   });
+  // Darwin's own two numbers: of Knox's fees that pair with a key line at its price, how many it
+  // kept; of Knox's fees that pair with none (Knox's extras), how many it rejected.
   const knoxMatched = new Set(jK.pairs.filter((p) => samePrice(knoxLines[p.r], jK.scoredKey[p.k])).map((p) => p.r));
-  const knoxUnscored = new Set(jK.unscored.map((p) => p.r));
-  let correct = 0, judged = 0;
+  const knoxPaired = new Set([...jK.pairs.map((p) => p.r), ...jK.unscored.map((p) => p.r)]);
+  const darwin = { matched: 0, matchedKept: 0, extras: 0, extrasRejected: 0 };
   input.knox.forEach((row, n) => {
     const v = verdictOf.get(rowKey(row));
-    if (!v || knoxUnscored.has(n) || keySideExtras.has(rowKey(row))) return;
-    judged++;
-    if ((v.verdict === 'kept') === knoxMatched.has(n)) correct++;
+    if (!v) return;
+    if (knoxMatched.has(n)) { darwin.matched++; if (v.verdict === 'kept') darwin.matchedKept++; }
+    if (!knoxPaired.has(n)) { darwin.extras++; if (v.verdict === 'rejected') darwin.extrasRejected++; }
   });
-  return { lines, extras, darwin: { right: correct, judged } };
+  return { lines, extras, darwin };
 }
 
 interface ExtraContext {
@@ -240,14 +247,14 @@ function classifyExtra(r: FeeLine, n: number, c: ExtraContext): Pick<ExtraTrace,
     const s = jF.scoredKey.indexOf(k);
     if (jF.pairs.some((p) => p.k === s && p.r !== n) && samePrice(k, r)) return knox('a second fee on a key line another fee matched (twin read)');
     const why = misread(k, r);
-    const keyWrong = why ? keySideReason(l, input.ownTexts.get(l.textId)) : null;
+    const keyWrong = why ? outOfScope(l) ?? keyDefect(l, input.ownTexts.get(l.textId)) : null;
     if (keyWrong) return { step: 'key', couldStop: [], reason: `the key's line is wrong: ${keyWrong}` };
     if (why) return { ...knox(why.reason), detail: why.detail };
     return { step: 'deming', couldStop: [], reason: scorerRule(k, r, false) };
   }
   const fam = familyOf(r, false);
   if (lines.some(({ k }) => familyOf(k, true) === fam && samePrice(k, r))) return knox('same fee and price as a key line printed elsewhere (twin printing)');
-  if (LOAN.test(r.quote)) return knox('loan, mortgage or credit-card material');
+  if (LOAN.test(ownName(r.quote, r))) return knox('loan, mortgage or credit-card material');
   if (r.audience === 'business') return { step: 'key', couldStop: [], reason: 'a business line the key leaves out' };
   return knox('no key line on this printed line (a key omission or not a fee: needs a person)');
 }

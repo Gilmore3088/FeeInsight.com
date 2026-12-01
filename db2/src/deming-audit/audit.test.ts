@@ -8,7 +8,7 @@ import type { FeeRecord, Unit } from '../fees/record.ts';
 import type { PriceKind } from '../deming/score.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { auditRun, type AuditInput } from './audit.ts';
-import { noFeeName, priceNotInQuote } from './key-side.ts';
+import { noFeeName, outOfScope, ownCell, priceNotInQuote } from './key-side.ts';
 import { auditMarkdown, writeAudit } from './report.ts';
 import { locate, squashed } from './text.ts';
 import type { Row } from './trace.ts';
@@ -104,7 +104,7 @@ test('should_trace_each_key_line_to_the_first_step_that_lost_it', () => {
   const at = (quote: string) => [lineOf(a, quote).step, lineOf(a, quote).reason];
   assert.equal(lineOf(a, 'NSF Fee | $30.00 per item').outcome, 'matched');
   assert.deepEqual(at('Stop Payment Renewal | $15.00'), ['key', 'quote not in its own stored text']);
-  assert.deepEqual(at('Person to Person Transfer | $1.00'), ['key', 'outside the families']);
+  assert.deepEqual(at('Person to Person Transfer | $1.00'), ['scope', 'outside the families']);
   assert.deepEqual(at('NSF Fee | $30.00'), ['magellan', 'no document stored for the institution (blocked_for_automation)']);
   assert.deepEqual(at('Notary Service | $5.00'), ['rosetta', 'name and price printed apart (columns split)']);
   assert.deepEqual(at('Check account balances | FREE'), ['knox_excerpt', 'no family word near the line, so not in the first message']);
@@ -121,16 +121,17 @@ test('should_trace_each_key_line_to_the_first_step_that_lost_it', () => {
 test('should_count_each_step_as_a_funnel_and_give_one_number_per_step', () => {
   const a = auditRun(input());
   assert.deepEqual(a.steps.map((s) => [s.step, s.in, s.passed, s.lost]), [
-    ['key', 11, 9, 2], ['magellan', 9, 8, 1], ['rosetta', 8, 7, 1], ['knox_excerpt', 7, 6, 1],
+    ['scope', 11, 10, 1], ['key', 10, 9, 1], ['magellan', 9, 8, 1], ['rosetta', 8, 7, 1], ['knox_excerpt', 7, 6, 1],
     ['knox_read', 6, 3, 3], ['darwin', 3, 2, 1], ['deming', 2, 1, 1],
   ]);
   assert.deepEqual(a.headline, {
     magellanFetchCoveragePct: 88.9, rosettaTextCoveragePct: 87.5, knoxExcerptCoveragePct: 85.7, knoxReadRecallPct: 50,
-    quoteCheckPassPct: 83.3, darwinDecisionAccuracyPct: 20, scorerLimitLosses: 1, keySideErrors: 2,
+    quoteCheckPassPct: 83.3, darwinKeptMatchesPct: 50, darwinRejectedExtrasPct: 0, scorerLimitLosses: 1,
+    outOfScopeLines: 1, keyDefects: 1,
   });
   const read = a.steps.find((s) => s.step === 'knox_read')!;
   assert.equal(read.reasons.length, 3);
-  assert.ok(read.reasons.every((r) => r.examples.length === 1 && r.examples[0].startsWith('inst 1,')));
+  assert.ok(read.reasons.every((r) => r.examples.length === 1 && r.examples[0].startsWith('inst 1,') && r.institutions === 1));
 });
 
 test('should_say_where_each_extra_came_from_and_what_could_have_stopped_it', () => {
@@ -176,6 +177,30 @@ test('should_find_the_keys_own_errors_in_a_quote', () => {
   assert.ok(!noFeeName('Stop Payment $25.00'));
   assert.ok(priceNotInQuote(keyLine(1, 7, 'wire', 'Outbound Wires | $35/$75', 'flat', 12)));
   assert.ok(!priceNotInQuote(keyLine(1, 7, 'notary fee', 'Notary | No Cost', 'free', null)), 'a free line is not judged by the quote check\'s words');
+});
+
+test('should_test_loan_words_only_in_the_lines_own_cell_of_a_run_on_quote', () => {
+  const runOn = keyLine(1, 7, 'nsf', 'NSF Fee | $30.00 | Loan Payoff Statement | $25.00', 'flat', 30);
+  assert.equal(ownCell(runOn.quote, runOn), 'NSF Fee | $30.00');
+  assert.equal(outOfScope(runOn), null, 'another fee\'s loan words do not make this line out of scope');
+  const loan = keyLine(1, 7, 'legal process', 'Interim statement | $2.00 | Subordination Agreement | $195.00', 'flat', 195);
+  assert.equal(outOfScope(loan), 'loan, mortgage or credit-card material');
+  const debit = keyLine(1, 7, 'card replacement', 'Debit or Credit Card $10.00 per card', 'flat', 10);
+  assert.equal(outOfScope(debit), null, 'a debit-or-credit card is a debit card too');
+  const waived = keyLine(1, 7, 'account verification', 'Verification of deposit (waived for loans) $10.00', 'flat', 10);
+  assert.equal(outOfScope(waived), null, 'a loan named only in the conditions');
+});
+
+test('should_say_nothing_reported_when_knox_read_another_fee_of_a_run_on_line', () => {
+  const runOn = 'Legal Process | $100.00 | Research per hour | $30.00';
+  const text = TEXT.replace('Legal Process | $100.00', runOn);
+  const key = { ...KEY, lines: [keyLine(1, 7, 'legal process', runOn, 'flat', 100)] };
+  const other = fee('research_copy', 'Research per hour', 'Research per hour | $30.00', 30);
+  const a = auditRun(input({
+    key, docs: [{ textId: 7, institutionId: 1, source: storedTextSource(7, text, null) }],
+    ownTexts: { 7: { institutionId: 1, text, pageStarts: null } }, knox: [other], verdicts: [{ ...other, verdict: 'kept', reason: 'confirmed' }],
+  }));
+  assert.deepEqual([a.lines[0].step, a.lines[0].reason], ['knox_read', 'nothing reported on the line']);
 });
 
 test('should_write_audit_json_and_one_table_per_step', () => {

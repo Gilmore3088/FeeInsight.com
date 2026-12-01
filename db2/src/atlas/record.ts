@@ -90,7 +90,11 @@ export interface RunRecord {
   barPassed: boolean;                // the gates, and no drop of over 1 point since the last run
   /** One number per step from Deming's step audit (`src/deming-audit`); null when it did not run. */
   steps: Record<string, number | null> | null;
-  comparison: { previousRunId: string | null; drops: Drop[]; stepDrops: StepDrop[] };
+  comparison: {
+    previousRunId: string | null; drops: Drop[];
+    stepsComparedWith: string | null; // the last complete run of the same input kind with step numbers
+    stepDrops: StepDrop[];
+  };
   issues: string[];                  // issue draft files written for this run
 }
 
