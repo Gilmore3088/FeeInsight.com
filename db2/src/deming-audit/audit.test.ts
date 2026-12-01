@@ -235,3 +235,38 @@ test('should_not_call_a_fee_with_another_name_a_misreading_of_the_key_line', () 
   const l = lineOf(a, 'Stop Payment | $25.00');
   assert.deepEqual([l.step, l.reason], ['knox_read', 'nothing reported on the line']);
 });
+
+// Cases from the practice key where Knox read another fee printed beside the key's line.
+for (const [keyName, family, keyQuote, keyPrice, readerName, readerFamily, readerQuote, readerPrice] of [
+  ['rush card', 'card_replacement', 'Emergency Card Replacement $50.00', 50, 'Replacement Debit Card', 'card_replacement', 'Replacement Debit Card $10.00', 10],
+  ['early closure', 'early_closure', 'Account Reopen (within 90 days) | $10', 10, 'Account Closing (within 90 days)', 'early_closure', 'Account Closing (within 90 days) | $5', 5],
+  ['ira termination', 'ira', 'IRA Early Closure (within first year) | $25.00', 25, 'HSA (Health Savings Accounts) Early Closure (within first year)', 'early_closure', 'HSA (Health Savings Accounts) Early Closure (within first year) | $25.00', 25],
+  ['balance inquiry', 'atm', 'One Plus Banking.....FREE', 0, 'One Plus Banking Fax', 'research_copy', 'One Plus Banking Fax.....$1.00', 1],
+  ['deposited item return', 'deposited_item_return', 'Returned Item Fee | $10/item', 10, 'Foreign Item Returned', 'deposited_item_return', 'Foreign Item Returned | $40/item', 40],
+] as const) {
+  test(`should_read_nothing_reported_when_knox_read_${readerName.replace(/\W+/g, '_').toLowerCase()}_not_${keyName.replace(/ /g, '_')}`, () => {
+    const text = `Fee Schedule\n${keyQuote}\n${readerQuote}`;
+    const other = fee(readerFamily, readerName, readerQuote, readerPrice);
+    const key = { ...KEY, lines: [keyLine(1, 7, keyName, keyQuote, keyPrice ? 'flat' : 'free', keyPrice || null)] };
+    const a = auditRun(input({
+      key, docs: [{ textId: 7, institutionId: 1, source: storedTextSource(7, text, null) }],
+      ownTexts: { 7: { institutionId: 1, text, pageStarts: null } }, knox: [other],
+      verdicts: [{ ...other, verdict: 'kept', reason: 'confirmed' }], reports: [{ textId: 7 }],
+    }));
+    assert.equal(family.length > 0, true);
+    assert.deepEqual([a.lines[0].step, a.lines[0].reason], ['knox_read', 'nothing reported on the line']);
+  });
+}
+
+test('should_still_call_a_fee_of_the_same_name_in_another_family_a_misreading', () => {
+  const quote = 'Returned Statement fee | $10/each';
+  const text = `Fee Schedule\n${quote}`;
+  const other = fee('research_copy', 'Returned Statement fee', quote, 10);
+  const key = { ...KEY, lines: [keyLine(1, 7, 'paper statement', quote, 'flat', 10)] };
+  const a = auditRun(input({
+    key, docs: [{ textId: 7, institutionId: 1, source: storedTextSource(7, text, null) }],
+    ownTexts: { 7: { institutionId: 1, text, pageStarts: null } }, knox: [other],
+    verdicts: [{ ...other, verdict: 'kept', reason: 'confirmed' }], reports: [{ textId: 7 }],
+  }));
+  assert.deepEqual([a.lines[0].step, a.lines[0].reason], ['knox_read', 'filed under another family than the key\'s']);
+});

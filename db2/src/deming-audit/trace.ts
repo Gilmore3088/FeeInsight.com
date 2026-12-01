@@ -3,7 +3,7 @@
 // pairing rule (`score.ts`), unchanged. Rules are in docs/audit.md.
 
 import {
-  familyOf, judgeInstitution, judgePair, overlap, SAME_FEE, samePrice, unitsClash, type FeeLine,
+  familyOf, familyWords, judgeInstitution, judgePair, overlap, SAME_FEE, samePrice, unitsClash, words, type FeeLine,
 } from '../deming/score.ts';
 import { innerQuote } from '../deming/same-line.ts';
 import { keyFeeLines, type KeyFile } from '../deming/key-file.ts';
@@ -86,8 +86,26 @@ function onKeyLine(k: FeeLine, r: FeeLine): boolean {
   const alike = squash(k.quote) === squash(r.quote) || overlap(ownCell(k.quote, k), r.quote) >= SAME_FEE;
   const kf = familyOf(k, true), rf = familyOf(r, false);
   if (!alike && ((kf && rf && kf !== rf) || !samePrice(k, r))) return false;
-  // A difference is a misreading only when the reader's fee name shares a word with the key's own name.
-  return misread(k, r) == null || overlap(ownName(k.quote, k), r.feeName) > 0;
+  return misread(k, r) == null || sameFeeName(k, r);
+}
+
+// Words that say how often a fee is charged, not which fee it is.
+const UNIT_WORDS = new Set(['per', 'item', 'each', 'month', 'monthly', 'day', 'daily', 'year', 'yearly', 'annual', 'hour', 'time', 'occurrence']);
+const nameSet = (t: string) => new Set([...words(t)].filter((w) => /^[a-z]{2,}$/.test(w) && !UNIT_WORDS.has(w)));
+
+/** True when the reader's fee name names the key line's fee: every word of the key's own name
+ * (brackets, conditions, filler and unit words aside) is in the reader's name, and the reader's
+ * name adds no word beyond the two families' own words. Only then is a difference in family, unit
+ * or price Knox's misreading. A fee whose name adds a word ("One Plus Banking Fax" beside "One
+ * Plus Banking", "Foreign Item Returned" beside "Returned Item Fee") or lacks one ("Replacement
+ * Debit Card" beside "Emergency Card Replacement") is another fee on the line. A key line whose
+ * own name holds no such word falls back to the two names being 60% alike. */
+export function sameFeeName(k: FeeLine, r: FeeLine): boolean {
+  const own = nameSet(ownName(k.quote, k)), theirs = nameSet(r.feeName);
+  if (!own.size) return overlap(ownName(k.quote, k), r.feeName) >= SAME_FEE;
+  const kf = familyOf(k, true), rf = familyOf(r, false);
+  const family = new Set([...(kf ? familyWords(kf) : []), ...(rf ? familyWords(rf) : [])]);
+  return [...own].every((w) => theirs.has(w)) && [...theirs].every((w) => own.has(w) || family.has(w));
 }
 
 const rowKey = (r: Row) => `${r.record.sourceDocumentId}|${r.family}|${r.record.feeName}|${r.record.quote}|${priceKey(r.record)}`;
@@ -156,7 +174,9 @@ export function traceInstitution(input: InstitutionInput): { lines: LineTrace[];
     const kp = jK.pairs.find((p) => p.k === s);
     const onLine = knoxLines.map((r, n) => ({ r, n })).filter(({ r }) => onKeyLine(k, r));
     const right = kp && samePrice(k, knoxLines[kp.r]) ? kp.r : onLine.find(({ r }) => misread(k, r) == null)?.n;
-    const read = right ?? (kp ? kp.r : onLine[0]?.n);
+    // The scorer's pair at another price is Knox's misreading only when the names name one fee.
+    const wrongPrice = kp && sameFeeName(k, knoxLines[kp.r]) ? kp.r : undefined;
+    const read = right ?? wrongPrice ?? onLine[0]?.n;
     if (read != null) {
       const r = knoxLines[read];
       const reported = kp && read === kp.r ? (samePrice(k, r) ? 'paired' : 'wrong_price') : 'same_line';

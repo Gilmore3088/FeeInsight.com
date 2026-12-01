@@ -45,7 +45,8 @@ passed every step. Each step's number is passed / in.
 
 Scope is a property of the key line: it is judged for every scored line, matched or not, and an
 out-of-scope line leaves the funnel at scope and is in no later step's count, so `outOfScopeLines`
-is the same for every run on one key. The key's own defects are checked next, only for a line that
+is the same for every run on one key. So the funnel's last "passed" is below the run's matched count:
+out-of-scope lines the reader matched leave at the scope step. The key's own defects are checked next, only for a line that
 was lost: a line the reader
 matched is matched whatever its quote looks like. "Its own stored text" is the text the line was
 recorded from; when the run does not have it (Atlas `--key-texts`, the CLI's `--texts`), that check
@@ -66,8 +67,13 @@ another fee's loan words, or "waived for members with a loan", do not put a line
 
 A reader fee stands on a key line's printed line when the two quotes are the same words, or the
 reader's quote is 60% alike the key's own cell: then a different family, unit or price is Knox's
-misreading, but only when the reader's fee name shares a word with the key's own name; a fee of
-another name is another fee, and the key line is "nothing reported". When the reader's quote only sits inside a longer key quote, it stands on the line only
+misreading, but only when the reader's fee name names the key's fee: every word of the key's own
+name (brackets, conditions, filler and unit words aside) is in the reader's name, and the reader's
+name adds no word beyond the two families' own words. A fee of another name ("Replacement Debit
+Card" beside "Emergency Card Replacement", "HSA Early Closure" beside "IRA Early Closure", "One Plus
+Banking Fax" beside "One Plus Banking") is another fee, and the key line is "nothing reported". A
+60%-alike test is used only when the key's own name holds no such word: on its own it let a name
+with an extra word ("Fax", "Foreign") pass. When the reader's quote only sits inside a longer key quote, it stands on the line only
 at the key's price and not in another known family; otherwise it is another fee of the run-on line,
 and the key line is "nothing reported".
 
