@@ -145,6 +145,11 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.score.final!.precision, 1);
   assert.equal(record.score.final!.recall, 1);
   assert.equal(record.score.final!.coverage, 1);
+  // The split by source document is measured beside the score; the gates read only the headline.
+  const split = record.score.final!.bySource!;
+  assert.equal(split.url.own.fees + split.url.other.fees, record.score.final!.readerFees);
+  assert.deepEqual(record.gates.map((g) => g.metric), ['precision', 'recall', 'coverage']);
+  assert.ok(Object.keys(record.steps!).every((k) => !/source|own/i.test(k)), 'the split is not a step number');
   assert.ok(record.gatesPassed);
   assert.ok(record.barPassed);
   assert.deepEqual(record.issues, []);

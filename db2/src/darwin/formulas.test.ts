@@ -15,7 +15,7 @@ const rec = (over: Partial<FeeRecord>): FeeRecord => ({
   institutionId: 900000006, sourceDocumentId: 900000006, page: null, quote: QUOTE, feeName: 'Check Cashing', category: null,
   priceKind: 'rate', amountUsd: null, amountMaxUsd: null, ratePct: 2, rateMinUsd: 5, rateMaxUsd: null, unit: 'per_item',
   conditions: null, product: null, audience: 'consumer', documentDate: null, readAt: T0.toISOString(), runId: 'knox-r',
-  status: 'checked', withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-4', ...over,
+  status: 'checked', withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-5', ...over,
 });
 
 test('should_show_darwin_a_rates_minimum_and_maximum', () => {

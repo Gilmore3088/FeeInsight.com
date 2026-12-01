@@ -41,6 +41,7 @@ export const isStopError = (err: unknown) => err instanceof SpendCapError
 export interface Doc {
   textId: number; institutionId: number; source: StandardSource;
   fetchedAt: string | null;        // from the source, when it is known
+  url?: string | null;             // a stored file's address, when Magellan gave one
 }
 
 const errText = (err: unknown) => `${(err as Error).name}: ${(err as Error).message}`;
@@ -120,7 +121,7 @@ export function rosettaStage(sets: TextSet[], files: FileDocument[]): RosettaOut
       lowConfidence += marked.filter((p) => p.lowConfidence).length;
       docs.push({
         textId: f.sourceDocumentId, institutionId: f.institutionId, source,
-        fetchedAt: f.fetchedAt ?? null,
+        fetchedAt: f.fetchedAt ?? null, url: f.url ?? null,
       });
     } catch (err) {
       notConverted++;

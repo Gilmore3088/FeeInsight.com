@@ -190,7 +190,7 @@ const record = (over: object = {}) => ({
   institutionId: 42, sourceDocumentId: 7, page: null, quote: QUOTE, feeName: 'Monthly service charge', category: null,
   priceKind: 'flat', amountUsd: 25, amountMaxUsd: null, ratePct: null, unit: 'per_month', conditions: null, product: null,
   audience: 'consumer', documentDate: null, readAt: '2026-11-30T00:00:00Z', runId: 'r', status: 'checked',
-  withdrawalReason: null, quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-4', ...over,
+  withdrawalReason: null, quoteCheckedAt: '2026-11-30T00:00:00Z', quoteCheckVersion: 'quote-check-5', ...over,
 });
 
 test('should_read_knox_records_with_their_text_and_family_and_its_report', () => {

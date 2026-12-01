@@ -37,7 +37,8 @@ test('should_read_a_listed_file_with_its_id_format_source_and_date', () => {
   assert.deepEqual(s.mismatches, []);
   assert.deepEqual(s.files, [{
     sourceDocumentId: fileIdOf(80, sha256(PDF)), institutionId: 80, filePath: join(dir, '80', 'fees.pdf'),
-    format: 'text_pdf', fetchedAt: '2026-11-30T00:00:00.000Z', origin: 'person_supplied', sourceUrl: 'https://bank.test/fees.pdf',
+    format: 'text_pdf', fetchedAt: '2026-11-30T00:00:00.000Z', url: 'https://bank.test/fees.pdf',
+    origin: 'person_supplied', sourceUrl: 'https://bank.test/fees.pdf',
   }]);
 });
 

@@ -683,6 +683,27 @@ characters: stored texts 599,939 to 408,086 (32% cut), Magellan files 2,947,495 
 cut). 9 of 243 Magellan documents print no price (all gave 0 fees; $0.18 in that run). Spend saved
 is not measured: only a paid run can show it, and whether recall holds.
 
+## Free "No X fee" lines, and precision by source document (2026-12-01, branch db2/free-lines-split-precision)
+From the offline end-to-end study (`e2e-study-2026-12-01.md` in the runs folder), two plain-code
+changes, no model call.
+- Quote check `quote-check-5`: a quote that is only a "No <X> Fee/Charge" cell, X naming the fee,
+  plus at most one bare label of the same fee, with no price above zero, is a printed free price
+  ("No Maintenance Fee", "Maintenance Fee: No maintenance fee"). Any other word anywhere (a
+  condition, a footnote mark, a bracket) refuses it; rules in `docs/fee-record.md`. Of the 11 key
+  lines run 06-33-21 lost to the free rule, the dropped Knox fees on 7 (all institution 458) now
+  pass; the other 4 are run-on cells ("Bill Payment No monthly charge"), "No Cost" and "...underFree".
+  Bare "no fee"/"no charge" is unchanged; held to the same rule it would drop 38 of 219 kept free
+  fees on that run (P 67.4 to 67.9, R 66.7 to 66.0): James's call. Hamilton holds `quote-check-4`
+  runs until re-checked (by design). `FREE_PHRASE` and Knox's fee pages are unchanged.
+- Deming reports precision split by source document (`src/deming/by-source.ts`, docs/scoring.md):
+  fees from the key's own document (by address, and by content: the file prints at least half the
+  institution's key quotes) against fees from other documents. In `score.final.bySource`, the
+  Deming stage counts and the step audit. Measurement only: headline score, gates and step numbers
+  unchanged. Rescored offline on `atlas-2026-12-01T06-33-21-340Z`: headline P 67.4% R 66.7%; own
+  document by address P 82.7% (R 49.1%), other documents P 49.6%; by content P 78.9% (R 60.9%),
+  other P 33.3%. The 17-point end-to-end drop is mostly fees from documents the one-document key
+  does not hold.
+
 ## Magellan reaches more fee schedules (2026-12-01, branch db2/magellan-coverage)
 From the end-to-end study of 2026-12-01 (fetch coverage 84.4%; report in the runs folder,
 `atlas/e2e-study-2026-12-01.md`). Plain code, no new model calls or budgets.

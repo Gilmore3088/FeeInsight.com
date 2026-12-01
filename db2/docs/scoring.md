@@ -198,6 +198,30 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - Category is not scored yet. It joins the score when the fee record format (piece 12) fixes the
   category list.
 
+## Precision by source document (measurement only)
+The practice key was recorded from one document per institution, so a fee read from any other
+document (a product page, a newer schedule, a disclosure booklet) has no key line to match even
+when it is a real fee. Deming reports the score split by where each final fee came from
+(`src/deming/by-source.ts`), in the run record (`score.final.bySource`), in the Deming stage's
+counts (`ownDocumentFees`, `otherDocumentFees`) and in the step audit (`bySource` in audit.json, a
+table in audit.md). Two readings of "the key's own document":
+- **URL**: the document's address is the key's source address for that institution (scheme,
+  `www.`, fragment and end slash ignored; the host and path in lower case; the query is kept as
+  written, its keys sorted, except cache-busting and tracking keys: `utm_*`, `cb`, `sfvrsn`, and
+  `v`, `ver`, `t` when the value is a version, timestamp or hash), or it is the key's own stored text
+  (same text id; a stored file's id is never in a stored text's range).
+- **Content**: a URL match, or the document prints at least half of the institution's key quotes
+  (the audit's `locate`, whole or with its cells side by side, in a readable page): the same
+  schedule at a new address or in a newer version.
+
+Under each reading the final fees from own documents are scored alone against the whole key, then
+the fees from other documents alone. It is a measurement only: the headline precision and recall,
+the gates, `barPassed` and the step numbers are unchanged, and the split is never compared from run
+to run. On `atlas-2026-12-01T06-33-21-340Z` (Magellan's files): headline P 67.4%, R 66.7%; URL
+reading, own documents P 82.7% (R 49.1%, 1,326 fees), other documents P 49.6% (872 fees); content
+reading, own P 78.9% (R 60.9%, 1,724 fees), other P 33.3% (474 fees). Own plus other is every
+scored fee (2,198) under both readings.
+
 ## What the scorer never does
 - It never reads reader code or prompts, and reader code never reads the `sealed` schema.
 - It has no switches and no per-bank rules. A rule change here is a change to this page and the

@@ -9,7 +9,7 @@ import { validateFee, type FeeRecord } from './record.ts';
 import { isLimit, LIMIT_FORMS } from './rate-limits.ts';
 
 /** Changes whenever the same fee and text could get a different answer. */
-export const QUOTE_CHECK_VERSION = 'quote-check-4';
+export const QUOTE_CHECK_VERSION = 'quote-check-5';
 
 export interface CheckResult {
   ok: boolean;
@@ -66,6 +66,63 @@ const has = (list: number[], n: number) => list.some((v) => Math.abs(v - n) < 1e
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
 export const FREE_PHRASE = /(?<![a-z])(free|no\s+charge|no\s+fee|n\/c|waived|included|complimentary|none)(?![a-z])/i;
+// "No Maintenance Fee", "NO MONTHLY SERVICE CHARGE" (quote-check-5): the quote is one cell that is
+// only "no", one to three words naming the fee, then "fee(s)" or "charge(s)", with at most plain
+// punctuation after it, and at most one other cell that is a bare label of the same fee
+// ("Maintenance Fee: No maintenance fee"). Any other word anywhere ("for students", "first 12
+// months", "*", a bracket) may be a condition, so the quote does not count.
+const NO_NAMED_FEE_CELL = /^no\s+((?:[a-z][a-z'-]*\s+){1,3})(?:fees?|charges?)[.,;!]?$/i;
+// Where one cell of a printed line ends: a line break, a bar, a tab or a label's colon.
+const CELL_END = /\n|\||\t|:/;
+// A bullet or private-use mark in front of a cell is layout, not words.
+const BULLET = /^[•·\uf000-\uf8ff-]+\s*/;
+// A word that says how often, not which fee: it may sit in the name or a label without counting.
+const WEAK = new Set(['monthly']);
+
+/** The words of a fee name that tell which fee it is: three letters or more, filler left out. */
+const tellingWords = (feeName: string) =>
+  (normalizeText(feeName).toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !FILLER.has(w));
+
+/** True when the words after "no" name this fee: every one is a word of the fee's name (or
+ * "monthly"), and they hold more than half of the name's telling words ("No ATM fee" does not
+ * name a "Foreign ATM fee"). */
+function namesTheFee(words: string[], name: string[]): boolean {
+  const strong = name.filter((w) => !WEAK.has(w));
+  const base = strong.length ? strong : name;
+  if (!base.length || words.some((w) => !name.includes(w) && !WEAK.has(w))) return false;
+  return 2 * base.filter((w) => words.includes(w)).length > base.length;
+}
+
+/** True when a cell is only a label of this fee: words of its name and filler, no figure. */
+function isLabel(cell: string, name: string[]): boolean {
+  if (/\d/.test(cell)) return false;
+  const words = cell.toLowerCase().replace(/[.,;!]$/, '').split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.every((w) => /^[a-z]+$/.test(w) && (name.includes(w) || FILLER.has(w) || WEAK.has(w)));
+}
+
+/** True when the quote says that this named fee is not charged and nothing else: one "No <X>
+ * Fee" cell whose words name the fee, at most one other cell that is only a label of it, and no
+ * money or percent figure above zero. Waiver prose and conditions ("No monthly fee\nfor
+ * students", "No monthly fee | Students only", "No ATM fee at our ATMs; $2.00 at others") never
+ * count. */
+export function saysNoNamedFee(quote: string, feeName: string): boolean {
+  const { money, percents } = figuresIn(quote);
+  if ([...money, ...percents].some((n) => n > 0)) return false;
+  const name = tellingWords(feeName);
+  const cells = quote.split(CELL_END).map((c) => normalizeText(c).replace(BULLET, '')).filter(Boolean);
+  const free = cells.filter((c) => {
+    const m = NO_NAMED_FEE_CELL.exec(c);
+    return m != null && namesTheFee(m[1].toLowerCase().trim().split(/\s+/), name);
+  });
+  if (free.length !== 1) return false;
+  const others = cells.filter((c) => c !== free[0]);
+  return others.length <= 1 && others.every((c) => isLabel(c, name));
+}
+
+/** True when the quote says the fee is free: a free word (`FREE_PHRASE`) or a "No <X> Fee" cell. */
+export const saysFree = (quote: string, feeName: string) =>
+  FREE_PHRASE.test(normalizeText(quote)) || saysNoNamedFee(quote, feeName);
+
 const UP_TO = /(?<![a-z])(up\s+to|not\s+to\s+exceed|no\s+more\s+than|maximum|max)(?![a-z])/i;
 // Words that say nothing about which fee it is.
 const FILLER = new Set(['fee', 'fees', 'charge', 'charges', 'the', 'and', 'for', 'per', 'each']);
@@ -104,7 +161,7 @@ function priceProblems(r: FeeRecord): string[] {
       break;
     }
     case 'free':
-      if (!has(money, 0) && !FREE_PHRASE.test(normalizeText(r.quote))) p.push('the quote does not say the fee is free (free, no charge, no fee, n/c, waived, included, complimentary, none or $0)');
+      if (!has(money, 0) && !saysFree(r.quote, r.feeName)) p.push('the quote does not say the fee is free (free, no charge, no fee, n/c, waived, included, complimentary, none, "no <fee name> fee" or $0)');
       need(r.amountMaxUsd, 'the highest amount');
       break;
     case 'varies':

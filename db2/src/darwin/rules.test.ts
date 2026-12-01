@@ -14,7 +14,7 @@ function rec(over: Partial<FeeRecord> = {}): FeeRecord {
     institutionId: 100, sourceDocumentId: 7, page: null, quote: 'Stop payment $30.00', feeName: 'Stop payment', category: null,
     priceKind: 'flat', amountUsd: 30, amountMaxUsd: null, ratePct: null, unit: 'per_item', conditions: null, product: null,
     audience: 'consumer', documentDate: null, readAt: T0.toISOString(), runId: 'knox-r', status: 'checked',
-    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-4', ...over,
+    withdrawalReason: null, quoteCheckedAt: T0.toISOString(), quoteCheckVersion: 'quote-check-5', ...over,
   };
 }
 const flat = (quote: string, amountUsd: number) => rec({ quote, amountUsd });

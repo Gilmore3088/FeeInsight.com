@@ -31,10 +31,16 @@ const read = (name: string) => JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')
 const record = JSON.parse(readFileSync(`${dir}.json`, 'utf8'));
 const texts = JSON.parse(readFileSync(values.texts, 'utf8'));
 const documents = read('documents.json') as Record<string, { institutionId: number; origin: string }>;
-const files = existsSync(`${dir}/magellan-files.json`) ? read('magellan-files.json') as { sourceDocumentId: number; filePath: string; format: any }[] : [];
+const files = existsSync(`${dir}/magellan-files.json`) ? read('magellan-files.json') as { sourceDocumentId: number; filePath: string; format: any; url?: string | null }[] : [];
 const fileOf = new Map(files.map((f) => [f.sourceDocumentId, f]));
+// A file's address, for the precision split by source document: from the file list, or, for a run
+// written before files carried one, from Magellan's state by the stored file's name.
+const magellanState = record.stages?.find((s: any) => s.name === 'magellan')?.outputs?.state;
+const stored = magellanState && existsSync(magellanState) ? JSON.parse(readFileSync(magellanState, 'utf8')).documents ?? [] : [];
+const urlByFile = new Map<string, string>(stored.map((d: any) => [basename(d.storagePath ?? ''), d.url]));
+const urlOf = (f: { filePath: string; url?: string | null }) => f.url ?? urlByFile.get(basename(f.filePath)) ?? null;
 
-const docs: { textId: number; institutionId: number; source: StandardSource }[] = [];
+const docs: { textId: number; institutionId: number; source: StandardSource; url?: string | null }[] = [];
 for (const [id, d] of Object.entries(documents)) {
   if (d.origin === 'casebook') continue;
   const textId = Number(id);
@@ -45,7 +51,7 @@ for (const [id, d] of Object.entries(documents)) {
   } else {
     const f = fileOf.get(textId);
     if (!f) { console.error(`stored file ${id} is not in magellan-files.json`); process.exit(2); }
-    docs.push({ textId, institutionId: d.institutionId, source: convertSource({ filePath: f.filePath, format: f.format, sourceDocumentId: textId }) });
+    docs.push({ textId, institutionId: d.institutionId, url: urlOf(f), source: convertSource({ filePath: f.filePath, format: f.format, sourceDocumentId: textId }) });
   }
 }
 const magellan = record.stages?.find((s: any) => s.name === 'magellan');
@@ -58,5 +64,5 @@ const audit = auditRun({
   feePages: record.versions?.knoxFeePages,
 });
 const paths = writeAudit(dir, basename(dir), audit);
-console.log(JSON.stringify({ ...audit.counts, ...audit.headline }, null, 1));
+console.log(JSON.stringify({ ...audit.counts, ...audit.headline, bySource: audit.bySource }, null, 1));
 console.log(`wrote ${paths.json} and ${paths.md}`);

@@ -3,6 +3,7 @@
 
 import type { ModelClient } from '../model/wrapper.ts';
 import type { Format } from '../rosetta/convert.ts';
+import type { BySource } from '../deming/by-source.ts';
 
 export const STAGES = ['magellan', 'rosetta', 'knox', 'darwin', 'deming', 'audit', 'casebook', 'hamilton'] as const;
 export type StageName = (typeof STAGES)[number];
@@ -52,6 +53,9 @@ export interface ScoreSummary {
   missed: number;
   covered: number;
   institutions: number;
+  /** Measurement only, never gated: the score split by fees from the key's own document and from
+   * other documents (`src/deming/by-source.ts`). Final fees only. */
+  bySource?: BySource;
 }
 
 export type Metric = 'precision' | 'recall' | 'coverage';
@@ -108,8 +112,9 @@ export interface FileDocument {
   filePath: string;
   format: Format;
   fetchedAt?: string | null;       // when Magellan fetched it, or when a person got it
+  url?: string | null;             // the address Magellan fetched it from, or a person got it from
   origin?: 'person_supplied';      // set only for a file a person supplied (supplied.ts)
-  sourceUrl?: string;              // where a person-supplied file came from
+  sourceUrl?: string;              // where a person-supplied file came from (the same as url)
 }
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and

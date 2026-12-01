@@ -23,6 +23,7 @@ import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
 import { auditRun } from '../deming-audit/audit.ts';
+import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
 import type { KnoxDocReport } from '../deming-audit/text.ts';
 import { writeAudit } from '../deming-audit/report.ts';
 import { withSupplied, type SuppliedFiles } from './supplied.ts';
@@ -286,6 +287,7 @@ export async function runCycle(
   const darwinOut = darwin as DarwinOut | null;
 
   const score: RunRecord['score'] = { knox: null, final: null };
+  let bySource: BySource | undefined;
   await stage('deming', { key: input.keyPath, keyName: input.key.name }, (s) => {
     if (!knoxOut || !darwinOut) {
       s.status = 'skipped';
@@ -295,12 +297,17 @@ export async function runCycle(
     // Only fees read from practice texts are scored; case texts are left out.
     score.knox = summarize(input.key, toLines(knoxOut.records.filter(isPractice)));
     score.final = summarize(input.key, toLines(darwinOut.verdicts.filter(isPractice)));
+    // Measurement only: the same final fees split by the document they came from. Not gated.
+    bySource = scoreBySource(input.key, darwinOut.verdicts.filter(isPractice),
+      matchDocuments(input.key, docs.filter((d) => !caseIds.has(d.textId))));
+    score.final.bySource = bySource;
     s.counts = {
       keyLines: score.final.keyLines, knoxFees: score.knox.readerFees,
       finalFees: score.final.readerFees, matched: score.final.matched,
       leftOutUnscored: score.final.againstUnscored ?? 0,
       // Precision (percent) with every fee left out on an unscored key line counted as an error.
       worstCasePrecisionPct: Math.round(1000 * (score.final.precisionWorstCase ?? 0)) / 10,
+      ownDocumentFees: bySource.url.own.fees, otherDocumentFees: bySource.url.other.fees,
     };
     s.note = 'Gates are judged on the final fees (after Darwin); '
       + 'Knox\'s own score is kept beside it.';
@@ -321,7 +328,7 @@ export async function runCycle(
       ownTexts: input.keyTexts ?? input.texts, knox: knoxOut.records.filter(isPractice),
       reports: knoxOut.documents as unknown as KnoxDocReport[], verdicts: darwinOut.verdicts.filter(isPractice),
       notFetched: review && existsSync(review) ? JSON.parse(readFileSync(review, 'utf8')) : [],
-      magellanRan: stages.get('magellan')?.status === 'ok', feePages: feePagesVersion,
+      magellanRan: stages.get('magellan')?.status === 'ok', feePages: feePagesVersion, bySource,
     });
     steps = a.headline;
     s.counts = Object.fromEntries(Object.entries(a.headline).filter(([, v]) => v != null)) as Record<string, number>;

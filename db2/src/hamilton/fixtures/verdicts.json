@@ -22,7 +22,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -52,7 +52,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -82,7 +82,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "incomplete_product",
@@ -112,7 +112,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -172,7 +172,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "disputed_type",
@@ -202,7 +202,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "incomplete_audience",
@@ -232,7 +232,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -262,7 +262,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "rejected",
   "reason": "wrong_price",
@@ -292,7 +292,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -322,7 +322,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -352,7 +352,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",
@@ -382,7 +382,7 @@
    "status": "checked",
    "withdrawalReason": null,
    "quoteCheckedAt": "2026-11-29T10:00:00.000Z",
-   "quoteCheckVersion": "quote-check-4"
+   "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
   "reason": "confirmed",

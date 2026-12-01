@@ -138,7 +138,8 @@ export function loadSuppliedFiles(dir: string, now: Date, institutions: Institut
       sourceDocumentId: id, institutionId: e.institutionId!, filePath: path,
       format: formatOf(body, PAGE_EXT.test(path) ? 'text/html' : ''),
       fetchedAt: new Date(Date.parse(e.obtainedAt!)).toISOString(),
-      origin: 'person_supplied', sourceUrl: e.sourceUrl!,
+      // The address goes where Magellan's does (url), so Deming's by-source split treats it alike.
+      url: e.sourceUrl!, origin: 'person_supplied', sourceUrl: e.sourceUrl!,
     });
   }
   checkLayout(dir, listed, fail);
