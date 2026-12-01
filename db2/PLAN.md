@@ -539,6 +539,61 @@ run (34 one-call documents matched exactly: 6,288 tokens in, 3,866 out on averag
 million), about $2.3 a run, plus about $0.2 for added fees sent back once and about $0.4 for Darwin
 to check the added fees: a whole-key run from $12.02 to about $14.9 (range about $14.3 to $15.6).
 
+## Darwin and Knox's extras (2026-11-30, branch db2/darwin-extras)
+The step audit (#3062) on run `atlas-2026-11-30T23-03-30-248Z` says Darwin keeps 99.6% of the
+fees that match the key and rejects none of Knox's 328 extras. Every extra was read against its
+stored text (not the key) to ask whether it is a reader error Darwin could catch:
+
+| Class (judged from the stored text) | Extras | Example |
+|---|---|---|
+| Real error: a service's monthly fee filed as an account's monthly maintenance | 1 | "Private ATM Monthly Maintenance $150.00/month" |
+| Real fee at the right price and type, but its name is a fragment of a wrapped line | 4 | "per presentment ..$30.00", "opening ..$25.00", "(Series) $35.00", "Additional $3" |
+| The same printed fee as a key line the scorer cannot pair (the key quotes only the price, or another printing) | 75 | key "$35.00" against reader "3" x 5" \| $35.00" |
+| A different fee at the same price as a key line (the key leaves it out) | 41 | "Special Statement Cut Off Fee, monthly ..$12" beside "Duplicate Statement, monthly ..$12" |
+| A printed fee with no key line (the key leaves it out) | 111 | "Return Mail ..$15", "Wire Transfer Return Fee ..$25.00 ea." |
+| A business fee the key leaves out | 20 | "Non-Customer ATM Transactions \| $3.50" |
+| A second fee on a line or row the key holds as one (two prices, two rows merged) | 17 | "$15.00 (online) $20.00 (in person or by phone)" |
+| Scorer: the key line exists, the name test fails | 25 | "Incoming \| $ 15.00" under a wire heading |
+| Type differs from the key, both defensible under the family list | 12 | "Return Statement \| $10.00": research_copy against the key's paper_statement |
+| Unit differs from the key, price right | 6 | "Late Payment: $5.00/month" |
+| The key's line is wrong or priced as varies | 16 | "Rushed Debit Card Request \| $30 \| $30" keyed as varies |
+
+None of the classes asked about turned up: no wrong fee on a line, no condition read as a fee, no
+limit or threshold read as a price, no price from a neighbouring cell and no duplicate of a kept
+fee from a second document (each institution has one stored text on this run). So Darwin's 0% is
+right for about 99% of these extras: they are correct fees the key leaves out or cannot pair,
+the same finding as the whole-key review above. Precision on this key is now set mostly by the
+key (#3041), not by Knox or Darwin.
+
+What changed, for the classes that are real and for the ones asked about:
+- Plain code, before the model: a flat price printed in its quote only as a threshold ("over
+  $5,000", "falls below $600", "balance is $500 or less", "$1,500 minimum balance", "$2,000 daily
+  limit") is `wrong_price` with no model call (`src/darwin/rules.ts`). Prices beside such words
+  go to the model: "$15 minimum balance fee", "minimum of $10", "$10 or more pages".
+- Plain code, after the model: a fee printed again in another document with the same type, price,
+  name (digits kept, so box sizes differ) and product, and no clashing audience, is `twin`
+  (`reprintsOf`, `src/fees/twins.ts`). A group never holds two rows of one document, and fees on
+  the account itself are left out (each account prints its own "Maintenance Fee"). The row kept is
+  the one whose quote prints the fee's whole name (a table row over a sentence), then the shorter
+  quote, then document order.
+- Prompt `darwin-prompt-8`: thresholds, the neighbouring cell of a two-fee row, a service's
+  monthly fee is not monthly maintenance (disputed_type, or wrong_fee_type when no type fits), and
+  a list of look-alikes that are fees of their own (a second price on the line, the business and
+  consumer copies, a fee next to another at the same price, a free entry), with "never reject a
+  fee for looking like another fee". A name fragment is not a rejection: the fee is right.
+
+Effect without a model call (the plain rules on stored verdicts, scored on the practice key):
+- This run: no threshold and no reprint fires. P 83.2%, R 78.8%, matched 1,691, extra 328 before
+  and after; no matched fee rejected.
+- Run `21-21-01` (Magellan's documents, several per institution): 11 reprints rejected, 10 of them
+  extras. P 69.5% to 69.9%, R 60.6% to 60.5%, extra 560 to 550, matched 1,301 to 1,300. The one
+  pair lost is the key recording one printed line twice ("Money Orders & TCFCU Checks $2.00" as
+  both money order and cashier's check).
+- All eight stored runs: the threshold rule fires on none of 10,754 Darwin verdicts or Knox
+  records, so it is a guard for now.
+What only a paid run can show: whether the prompt lines make the model reject a service fee filed
+as monthly maintenance, and that it does not start rejecting the correct look-alikes.
+
 ## Deming's step audit: a loss funnel every cycle (2026-11-30, branch db2/step-audit)
 Plain code, no model (`src/deming-audit/`, rules in `docs/audit.md`); Atlas runs it as the `audit`
 stage after the score. It does by code what the cause tables above did by hand: every key line goes
