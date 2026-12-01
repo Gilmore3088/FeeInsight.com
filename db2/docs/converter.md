@@ -128,7 +128,9 @@ and Hamilton holds whatever passes:
    page does not count: "Stop payment $38.00" is refused when the second reading has "Stop payment
    $30.00" on that line, even if "$38.00" is elsewhere on the page.
 3. **Character confidence of the quoted figures.** On the lines the quote sits on, every word that
-   holds one of the quote's figures must have each price character read at 97 or more.
+   holds one of the quote's figures must have each price character read at 97 or more, and every
+   money and percent figure in the quote must have such a word there. A quoted figure with no
+   confidence recorded on its lines (no `figures` on the page, or only on other lines) is refused.
 4. **Hamilton holds every fee from a scanned page** (`ocr_unconfirmed`) until a person checks it
    against the page image (`docs/hamilton.md`). This catches the case none of the rules above can
    see: the same misread in both readings, with sure characters.

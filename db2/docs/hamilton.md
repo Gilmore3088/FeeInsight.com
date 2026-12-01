@@ -54,12 +54,16 @@ from its image is held. Atlas lists those pages per document (`ocrPages` in the 
 
 ```
 { "confirmations": [ { "sourceDocumentId": 1000000000001, "page": 3,
-    "quote": "Stop payment order $30.00", "confirmedBy": "James", "confirmedAt": "2026-12-01" } ] }
+    "quote": "Stop payment order $30.00", "priceKind": "flat", "amountUsd": 30,
+    "confirmedBy": "James", "confirmedAt": "2026-12-01" } ] }
 ```
 
-A confirmation names the document, page and exact quote (spacing aside); the next publish
-includes the fee. An entry missing any field confirms nothing and is listed in the summary's
-`approvalProblems`. A fee flagged `incomplete_product` is published
+A confirmation names the document, page, exact quote (spacing aside) and the price confirmed:
+`priceKind` and whichever of `amountUsd`, `amountMaxUsd`, `ratePct`, `rateMinUsd`, `rateMaxUsd` the
+fee carries (a missing one is null). The price is part of the match (`priceKey`), so a quote that
+prints several prices needs one confirmation per row: confirming the $10.00 row does not release
+the $5.00 row. The next publish includes each confirmed fee. An entry missing a field, or with an
+amount that is not a number, confirms nothing and is listed in the summary's `approvalProblems`. A fee flagged `incomplete_product` is published
 with its product unknown (`product: null`, `flag: "incomplete_product"`). Darwin's suggested
 product is never filled in: a suggestion never changes a fee.
 

@@ -88,14 +88,33 @@ test('should_hold_a_fee_from_a_scanned_page_until_a_person_confirms_it', () => {
 
   // The confirmations file: a good entry confirms, a bad one confirms nothing and is listed.
   const dir = mkdtempSync(join(tmpdir(), 'hamilton-ocr-'));
+  const { priceKind, amountUsd, amountMaxUsd, ratePct } = record;
   writeFileSync(join(dir, OCR_CONFIRMATIONS), JSON.stringify({ confirmations: [
-    { sourceDocumentId: record.sourceDocumentId, page: record.page, quote: `  ${record.quote} `, confirmedBy: 'James', confirmedAt: '2026-12-01' },
-    { sourceDocumentId: 5, page: 1, quote: 'x $1.00' },
+    { sourceDocumentId: record.sourceDocumentId, page: record.page, quote: `  ${record.quote} `, priceKind, amountUsd,
+      amountMaxUsd, ratePct, confirmedBy: 'James', confirmedAt: '2026-12-01' },
+    { sourceDocumentId: 5, page: 1, quote: 'x $1.00', priceKind: 'flat', amountUsd: 1 },
+    { sourceDocumentId: 5, page: 1, quote: 'x $1.00', amountUsd: 1, confirmedBy: 'James', confirmedAt: '2026-12-01' },
   ] }));
   const c = ocrConfirmationsFor(dir);
   assert.ok(c.confirmed.has(ocrKey(record)));
   assert.equal(c.confirmed.size, 1);
-  assert.match(c.problems[0], /confirmation 2 .* needs a sourceDocumentId, page, quote, confirmedBy/);
+  assert.equal(c.problems.length, 2);
+  assert.match(c.problems[0], /confirmation 2 .* needs a sourceDocumentId, page, quote, priceKind/);
+});
+
+test('should_release_only_the_confirmed_price_of_a_scanned_quote_that_prints_several', () => {
+  const v = named('Monthly Service Fee');
+  const page = v.record.page ?? 1;
+  const quote = 'Monthly service fee $10.00 or $5.00 with e-statements';
+  const ten = { ...v, record: { ...v.record, page, quote, priceKind: 'flat' as const, amountUsd: 10, amountMaxUsd: null } };
+  const five = { ...v, record: { ...ten.record, amountUsd: 5 } };
+  const scanned: DocumentInfo = { ...DOCUMENTS['7'], ocrPages: [page] };
+  const confirmed = new Set([ocrKey(ten.record)]);
+  assert.notEqual(ocrKey(ten.record), ocrKey(five.record));
+  assert.equal(decide(ten, scanned, NOW, confirmed).kind, 'fee');
+  const still = decide(five, scanned, NOW, confirmed);
+  assert.equal(still.kind, 'held');
+  if (still.kind === 'held') assert.deepEqual(still.row.reasons, ['ocr_unconfirmed']);
 });
 
 test('should_publish_incomplete_product_with_the_product_unknown', () => {

@@ -147,13 +147,25 @@ export function scanProblems(page: StandardPage, quote: string): string[] {
   }
   const wanted = figuresIn(quote);
   const lines = quoteLines(page.text, quote);
+  const seen = { money: [] as number[], percents: [] as number[] };
   for (const f of page.figures ?? []) {
     if (lines && !lines.has(f.line)) continue;
     const got = figuresIn(f.word);
-    const inQuote = got.money.some((n) => has(wanted.money, n)) || got.percents.some((n) => has(wanted.percents, n));
-    if (inQuote && (f.charConf == null || f.charConf < MIN_FIGURE_CONFIDENCE)) {
+    const money = got.money.filter((n) => has(wanted.money, n));
+    const percents = got.percents.filter((n) => has(wanted.percents, n));
+    if (!money.length && !percents.length) continue;
+    seen.money.push(...money);
+    seen.percents.push(...percents);
+    if (f.charConf == null || f.charConf < MIN_FIGURE_CONFIDENCE) {
       p.push(`the figure "${f.word}" was read from the scan with confidence ${f.charConf ?? 'unknown'} (under ${MIN_FIGURE_CONFIDENCE}); it may be misread`);
     }
+  }
+  // A quoted figure with no recorded confidence on the quote's lines cannot be vouched for.
+  for (const n of wanted.money.filter((v) => !has(seen.money, v))) {
+    p.push(`${usd(n)} has no character confidence recorded on the quote's lines of the scanned page`);
+  }
+  for (const n of wanted.percents.filter((v) => !has(seen.percents, v))) {
+    p.push(`${n}% has no character confidence recorded on the quote's lines of the scanned page`);
   }
   return p;
 }

@@ -177,6 +177,13 @@ test('should_refuse_a_misread_in_both_readings_when_its_characters_were_unsure',
   // An unsure figure on another line of the page does not count against this quote.
   const other = ocrPage({ text: 'Stop payment order $30.00\nWire $30.00', figures: [sure(0, '$30.00'), sure(1, '$30.00', 50)] });
   assert.equal(checkFee(fee, other).ok, true);
+  // A quoted figure with no confidence recorded on the quote's lines is refused: figures missing,
+  // empty, on another line only, or a word that holds a different figure.
+  for (const figures of [undefined, [], [sure(1, '$30.00')], [sure(0, '$3.00')]]) {
+    const r = checkFee(fee, ocrPage({ text: 'Stop payment order $30.00\nWire $30.00', figures }));
+    assert.equal(r.ok, false, JSON.stringify(figures));
+    assert.ok(says(r.problems, '$30.00 has no character confidence recorded'), r.problems.join('; '));
+  }
   // Read the same way in both and sure of every character: the check cannot see it. Hamilton
   // holds it as ocr_unconfirmed until a person confirms it (src/hamilton/hamilton.test.ts).
   assert.equal(checkFee(misread, ocrPage({ ...both, figures: [sure(0, '$38.00')] })).ok, true);

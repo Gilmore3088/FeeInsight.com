@@ -5,7 +5,7 @@
 
 import { canGoLive } from '../fees/publish.ts';
 import { isFamily, type Family } from '../fees/families.ts';
-import type { Audience, Unit } from '../fees/record.ts';
+import { priceKey, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
 import type { Verdict } from '../darwin/check.ts';
 
 /** The holds that wait for a person. Darwin's flags (`disputed_type`, `incomplete_audience`) hold
@@ -15,9 +15,13 @@ import type { Verdict } from '../darwin/check.ts';
  * published with its product unknown. */
 export const HELD_FLAGS: readonly string[] = ['disputed_type', 'incomplete_audience', 'ocr_unconfirmed'];
 
-/** How a person's confirmation names one fee from a scanned page: document, page and quote. */
-export const ocrKey = (r: { sourceDocumentId: number; page: number | null; quote: string }) =>
-  `${r.sourceDocumentId}|${r.page}|${r.quote.replace(/\s+/g, ' ').trim()}`;
+/** How a person's confirmation names one fee from a scanned page: document, page, quote and the
+ * price confirmed. The price is part of it, so confirming one price of a quote that prints several
+ * releases only that row. */
+export type OcrConfirmable = Pick<FeeRecord, 'sourceDocumentId' | 'page' | 'quote' | 'priceKind' | 'amountUsd'
+  | 'amountMaxUsd' | 'ratePct' | 'rateMinUsd' | 'rateMaxUsd'>;
+export const ocrKey = (r: OcrConfirmable) =>
+  `${r.sourceDocumentId}|${r.page}|${r.quote.replace(/\s+/g, ' ').trim()}|${priceKey(r as FeeRecord)}`;
 
 /** PLAN.md, "The bar": every published fee from a document fetched in the last 90 days. */
 export const FRESH_DAYS = 90;
