@@ -203,10 +203,35 @@ test('should_read_each_site_map_once_even_when_two_indexes_or_a_redirect_name_it
     [`${SITE}/page-sitemap.xml`]: sitemap([`${SITE}/about`]),
   }, [done]);
   await findSources(ctx, INST);
-  assert.equal(web.paths().filter((p) => p === `${SITE}/sitemap_index.xml`).length, 1);
+  // The repeated name is asked once; /sitemap.xml is always asked, and its redirect lands on the
+  // index a second time over HTTP, but the index is not read (or its files queued) again.
+  assert.equal(web.paths().filter((p) => p === `${SITE}/sitemap_index.xml`).length, 2);
+  assert.equal(web.paths().filter((p) => p === `${SITE}/sitemap.xml`).length, 1);
   assert.equal(web.paths().filter((p) => p === `${SITE}/page-sitemap.xml`).length, 1);
-  assert.ok(!web.paths().includes(`${SITE}/sitemap.xml`), 'the fallback is skipped once a home-site site map was read');
 });
+
+// The home site's /sitemap.xml lists the fee schedule; robots.txt names one other site map that
+// answers but does not help. In every case the schedule must reach the model.
+const NAMED = `${SITE}/news-sitemap.xml`;
+const fallbackCases: [string, string, Page][] = [
+  ['a partial (news only) site map', NAMED, sitemap([`${SITE}/news/branch-opening`])],
+  ['an empty site map', NAMED, '<urlset></urlset>'],
+  ['a soft-404 page answering 200', NAMED, '<html><title>Page not found</title><p>Sorry, nothing here.</p></html>'],
+  ['a site map on a subdomain', 'https://cdn.bank.test/sitemap.xml', sitemap([`${SITE}/about`])],
+];
+for (const [what, named, body] of fallbackCases) {
+  test(`should_still_read_the_home_sitemap_xml_when_robots_names_${what.replace(/\W+/g, '_')}`, async () => {
+    const { ctx, model, web } = setup({
+      [`${SITE}/robots.txt`]: `User-agent: *\nAllow: /\nSitemap: ${named}`, [named]: body,
+      [`${SITE}/`]: '<a href="/about">About us</a>',
+      [`${SITE}/sitemap.xml`]: sitemap([`${SITE}/docs/fee-schedule.pdf`]),
+    }, [done]);
+    await findSources(ctx, INST);
+    assert.ok(web.paths().includes(named), 'the named site map is read first');
+    assert.ok(web.paths().includes(`${SITE}/sitemap.xml`));
+    assert.match(model.requests[0].messages[0].content, /bank\.test\/docs\/fee-schedule\.pdf/, what);
+  });
+}
 
 test('should_read_the_home_sites_sitemap_xml_when_every_site_map_robots_names_fails', async () => {
   // The Texas Capital pattern: robots.txt names site maps on development hosts that refuse.

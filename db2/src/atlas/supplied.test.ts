@@ -85,6 +85,14 @@ test('should_compare_manifest_names_exactly_and_not_also_call_the_file_unlisted'
   assert.equal(ok.files.length, 1);
 });
 
+test('should_explain_a_name_that_differs_only_in_unicode_form', () => {
+  const nfd = 'Tarifa-Café.pdf', nfc = 'Tarifa-Café.pdf';
+  const s = load(folder([entry({ file: nfc })], { [`80/${nfd}`]: PDF }));
+  assert.equal(s.files.length, 0);
+  assert.equal(s.failures.length, 1, 'one failure, not also "unlisted"');
+  assert.match(details(s)[0], /two different Unicode forms \(NFC and NFD\)/);
+});
+
 test('should_fail_an_institution_that_is_not_on_the_list', () => {
   const s = load(folder([entry({ institutionId: 99 })], { '99/fees.pdf': PDF }));
   assert.equal(s.files.length, 0);

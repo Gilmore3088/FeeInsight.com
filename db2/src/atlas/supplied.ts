@@ -84,10 +84,16 @@ function insideProblem(path: string, root: string, kind: 'file' | 'folder'): str
 function exactName(dir: string, institutionId: number, file: string, listed: Set<string>): string | null {
   const names = readdirSync(join(dir, String(institutionId)));
   if (names.includes(file)) return null;
-  const near = names.find((n) => n.toLowerCase() === file.toLowerCase());
-  if (near) listed.add(join(dir, String(institutionId), near)); // already failed here, by name
-  return near ? `the manifest says ${file} but the file is named ${near}; names must match exactly`
-    : `no file at ${join(dir, String(institutionId), file)}`;
+  const nfc = (s: string) => s.normalize('NFC');
+  const sameForm = names.find((n) => nfc(n) === nfc(file));
+  const near = sameForm ?? names.find((n) => nfc(n).toLowerCase() === nfc(file).toLowerCase());
+  if (!near) return `no file at ${join(dir, String(institutionId), file)}`;
+  listed.add(join(dir, String(institutionId), near)); // already failed here, by name
+  if (sameForm) {
+    return `the manifest's name ${file} and the file's name look the same but write an accented letter ` +
+      'in two different Unicode forms (NFC and NFD); retype the name in the manifest or rename the file';
+  }
+  return `the manifest says ${file} but the file is named ${near}; names must match exactly`;
 }
 
 /** Reads the folder against the institution list. Every problem is a named failure. */
