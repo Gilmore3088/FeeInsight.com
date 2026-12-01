@@ -12,6 +12,7 @@ import {
 } from '../model/wrapper.ts';
 import { CONVERTER_VERSION } from '../rosetta/convert.ts';
 import { KNOX_PROMPT_VERSION } from '../knox/prompt.ts';
+import { FEE_PAGES_VERSION } from '../knox/fee-pages.ts';
 import { DARWIN_PROMPT_VERSION } from '../darwin/prompt.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
@@ -116,6 +117,7 @@ export interface CycleInput {
   fetch?: FetchStage;                // Magellan (fetch.ts), when an institution list is given
   now: () => Date;
   log?: (line: string) => void;
+  feePages?: boolean;                // Knox sees only a long document's fee pages (default on)
 }
 
 export async function runCycle(
@@ -231,9 +233,11 @@ export async function runCycle(
     s.outputs = { documents: writeJson(stageDir, 'documents.json', documents) };
   });
 
+  const feePagesOn = input.feePages !== false;
+  const feePagesVersion = feePagesOn ? FEE_PAGES_VERSION : 'off';
   let knox: KnoxOut | null = null;
-  await stage('knox', { documents: docs.length, prompt: KNOX_PROMPT_VERSION }, async (s) => {
-    const k = await knoxStage(ctx, docs, stopped);
+  await stage('knox', { documents: docs.length, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion }, async (s) => {
+    const k = await knoxStage(ctx, docs, stopped, feePagesOn);
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);
@@ -242,7 +246,7 @@ export async function runCycle(
       caseFees: writeJson(stageDir, 'knox-case-fees.json', toLines(k.records.filter(isCase))),
       records: writeJson(stageDir, 'knox-records.json', k.records),
       report: writeJson(stageDir, 'knox-report.json',
-        { runId, prompt: KNOX_PROMPT_VERSION, model: input.model, documents: k.documents }),
+        { runId, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion, model: input.model, documents: k.documents }),
     };
   });
   const knoxOut = knox as KnoxOut | null;
@@ -307,7 +311,7 @@ export async function runCycle(
       ownTexts: input.keyTexts ?? input.texts, knox: knoxOut.records.filter(isPractice),
       reports: knoxOut.documents as unknown as KnoxDocReport[], verdicts: darwinOut.verdicts.filter(isPractice),
       notFetched: review && existsSync(review) ? JSON.parse(readFileSync(review, 'utf8')) : [],
-      magellanRan: stages.get('magellan')?.status === 'ok',
+      magellanRan: stages.get('magellan')?.status === 'ok', feePages: feePagesVersion,
     });
     steps = a.headline;
     s.counts = Object.fromEntries(Object.entries(a.headline).filter(([, v]) => v != null)) as Record<string, number>;
@@ -393,7 +397,7 @@ export async function runCycle(
     runId, startedAt, finishedAt: now().toISOString(), status, stoppedAt: finalStop,
     model: input.model,
     versions: {
-      knoxPrompt: KNOX_PROMPT_VERSION, darwinPrompt: DARWIN_PROMPT_VERSION,
+      knoxPrompt: KNOX_PROMPT_VERSION, knoxFeePages: feePagesVersion, darwinPrompt: DARWIN_PROMPT_VERSION,
       converter: CONVERTER_VERSION, quoteCheck: QUOTE_CHECK_VERSION,
     },
     key: {

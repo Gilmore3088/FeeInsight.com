@@ -3,7 +3,7 @@
 //     --model <id> --input-price <usd per million> --output-price <usd per million>
 //     --budget-usd <n, at most 200> [--out out/atlas] [--casebook casebook] [--root ..]
 //     [--institutions <list.json> --contact <email or web address> [--magellan-out out/magellan]]
-//     [--publish-out out/hamilton] [--key-texts <texts the key was recorded from>]
+//     [--publish-out out/hamilton] [--key-texts <texts the key was recorded from>] [--no-fee-pages]
 // With --institutions, Magellan runs first: it finds and fetches each institution's sources
 // under robots.txt, with a User-Agent that names the operator's --contact, and Rosetta converts
 // its current stored files with the stored texts. Without it, nothing is fetched.
@@ -14,6 +14,8 @@
 // complete run whose gates passed to out/hamilton/<run id>/ (src/hamilton); otherwise it is skipped. Exits 1 when the cycle
 // stopped or failed, or a gate was not passed. A score drop alone does not change the exit code
 // yet (barPassed in the record): James decides when it becomes a hard fail.
+// --no-fee-pages shows Knox the whole of each long document, as before the fee-page selection
+// (src/knox/fee-pages.ts), so the two can be compared; the run record says which was used.
 // ANTHROPIC_API_KEY is read from the environment and used only by the wrapper's transport, for
 // Knox's and Darwin's calls; Atlas itself makes none. Atlas files nothing: drafts stay files.
 
@@ -38,7 +40,8 @@ const { values } = parseArgs({ options: {
   institutions: { type: 'string' }, contact: { type: 'string' },
   'magellan-out': { type: 'string', default: 'out/magellan' },
   'publish-out': { type: 'string', default: 'out/hamilton' },
-} });
+  'fee-pages': { type: 'boolean', default: true },
+}, allowNegative: true });
 const inPrice = Number(values['input-price']);
 const outPrice = Number(values['output-price']);
 const budget = Number(values['budget-usd']);
@@ -49,7 +52,7 @@ if (!values.texts || !values.key || !values.ledger || !values.model || !pricesOk
     `--model <id> --input-price <n> --output-price <n> --budget-usd <n, at most ${PAUSE_AT_USD}> ` +
     '[--out out/atlas] [--casebook casebook] [--root ..] '
     + '[--institutions <list.json> --contact <email or web address> '
-    + '[--magellan-out out/magellan]] [--publish-out out/hamilton]');
+    + '[--magellan-out out/magellan]] [--publish-out out/hamilton] [--no-fee-pages]');
   process.exit(2);
 }
 if (values.institutions && !values.contact?.trim()) {
@@ -95,7 +98,7 @@ try {
     outDir: values.out!, publishDir: values['publish-out']!,
     client, ledger, model: values.model, cycleBudgetUsd: budget,
     texts, textsPath: values.texts, keyTexts, key, keyPath, casebook, fetch,
-    now, log: (line) => console.error(line),
+    now, log: (line) => console.error(line), feePages: values['fee-pages'],
   });
   console.log(recordPath);
   for (const issue of record.issues) console.log(`issue draft: ${issue}`);

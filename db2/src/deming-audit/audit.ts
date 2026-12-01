@@ -4,6 +4,7 @@
 // It never changes the scorer's rule or the key: it reads them. Rules are in docs/audit.md.
 // Atlas runs it as the `audit` stage after Deming's score; `cli.ts` runs it on a run folder.
 
+import { FEE_PAGES_VERSION } from '../knox/fee-pages.ts';
 import type { KeyFile } from '../deming/key-file.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { ownPages, type OwnText } from './key-side.ts';
@@ -19,6 +20,7 @@ export interface AuditInput {
   verdicts: Row[];                           // Darwin's verdicts on those fees
   notFetched?: { id: number; reason: string }[]; // Magellan's review list, when Magellan ran
   magellanRan: boolean;
+  feePages?: string;                         // the run's versions.knoxFeePages; missing or "off": whole text
 }
 
 export interface StepCard {
@@ -66,11 +68,19 @@ export function stepCards(lines: LineTrace[]): StepCard[] {
   });
 }
 
+/** What the audit says about the fee-page selection it rebuilt Knox's first message with. */
+function feePagesNotes(used: string | undefined): string[] {
+  if (used == null || used === 'off') return ['Knox read whole documents on this run (no fee-page selection), so the first message is rebuilt from the whole text.'];
+  if (used === FEE_PAGES_VERSION) return [`Knox saw only the fee pages (${used}); the first message is rebuilt the same way.`];
+  return [`This run used fee pages ${used}, but the audit rebuilds the first message with ${FEE_PAGES_VERSION}: the Knox excerpt step may differ from what Knox was shown.`];
+}
+
 export function auditRun(input: AuditInput): Audit {
   const keptQuotes = new Map<number, string[]>();
   for (const r of input.knox) keptQuotes.set(r.record.sourceDocumentId, [...(keptQuotes.get(r.record.sourceDocumentId) ?? []), r.record.quote]);
   const reportOf = new Map(input.reports.map((r) => [r.textId, r]));
-  const views = input.docs.map((d) => docView(d.textId, d.institutionId, d.source, reportOf.get(d.textId), keptQuotes.get(d.textId) ?? []));
+  const trimmed = input.feePages != null && input.feePages !== 'off';
+  const views = input.docs.map((d) => docView(d.textId, d.institutionId, d.source, reportOf.get(d.textId), keptQuotes.get(d.textId) ?? [], trimmed));
   const docIds = new Set(input.docs.map((d) => d.textId));
   const own = new Map<number, Squashed[]>();
   for (const [id, t] of Object.entries(input.ownTexts)) own.set(Number(id), ownPages(Number(id), t));
@@ -116,6 +126,7 @@ export function auditRun(input: AuditInput): Audit {
   const scored = lines.filter((l) => l.outcome !== 'unscored');
   const notes = [
     'Knox\'s first message and second look are rebuilt with today\'s line picker; a run read with an older picker may have shown other lines.',
+    ...feePagesNotes(input.feePages),
     input.magellanRan ? 'Magellan ran: its stored files are the documents.' : 'Magellan did not run: the stored texts given are the documents, so its number is their coverage.',
     Object.keys(input.ownTexts).length ? 'Key lines were checked against the stored texts they were recorded from.' : 'The key\'s own stored texts were not given, so "quote not in its own stored text" was not checked.',
   ];
