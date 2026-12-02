@@ -50,6 +50,13 @@ test('should_refuse_an_acceptance_by_a_model_or_anyone_not_listed', () => {
   }
 });
 
+test('should_accept_a_delegated_decision_and_record_who_made_it', () => {
+  const r = applyCorrections(practiceKey(), file([priceFix({ decidedBy: 'Claude for James Gilmore', decisionReason: 'the text prints $25' })]), texts);
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.applied, ['K0001']);
+  assert.match(r.key.lines[0].recordedBy, /corrected K0001 \(Claude for James Gilmore\)/);
+});
+
 test('should_refuse_corrections_written_for_another_key', () => {
   const r = applyCorrections(practiceKey({ name: 'other-key' }), file([priceFix()]), texts);
   assert.match(r.problems.join(), /for "practice", not "other-key"/);
