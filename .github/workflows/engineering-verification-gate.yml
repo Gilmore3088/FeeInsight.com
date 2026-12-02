@@ -49,7 +49,13 @@ jobs:
           node --input-type=module <<'NODE'
           import {appendFileSync} from 'node:fs';
           const pr=process.env.PR_NUMBER;
-          const resolved=/^[1-9][0-9]*$/.test(pr ?? '');
+          let resolved=/^[1-9][0-9]*$/.test(pr ?? '');
+          // Only PRs that declare an engineering contract are audited; others are skipped, as resolve-run already does.
+          if (resolved) {
+            const response=await fetch('https://api.github.com/repos/'+process.env.GITHUB_REPOSITORY+'/pulls/'+pr,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(20000)});
+            if (!response.ok) throw new Error('PR metadata read failed: '+response.status);
+            resolved=/<!--[ \t]*engineering-contract:/.test((await response.json()).body ?? '');
+          }
           appendFileSync(process.env.GITHUB_OUTPUT,'resolved='+resolved+'\n'+(resolved?'pr_number='+pr+'\n':''));
           NODE
           fi
@@ -71,7 +77,7 @@ jobs:
           if [ -f test-results/engineering-verification/audit/summary.md ]; then
             cat test-results/engineering-verification/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "No authenticated current-head PR and approved contract audit was produced. Unrelated workflow events are ignored." >> "$GITHUB_STEP_SUMMARY"
+            echo "No audit ran: this PR declares no engineering contract, or the event is unrelated. Nothing is blocked." >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "Read-only audit: no check or repository setting was written. Enforcement still requires separate owner authorization." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
