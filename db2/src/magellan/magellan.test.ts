@@ -176,7 +176,7 @@ function storedState(fetchedAt: Date, body: Buffer): MagellanState {
 test('what a run does: fresh is left, over 90 days is re-fetched, blocked is never retried', () => {
   const fresh = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
   assert.equal(visitFor(fresh, 11, T0, MAGELLAN_FIND_METHOD), 'fresh');
-  assert.equal(visitFor(storedState(new Date(T0.getTime() - 91 * DAY), SCHEDULE), 11, T0), 'refresh');
+  assert.equal(visitFor(storedState(new Date(T0.getTime() - 91 * DAY), SCHEDULE), 11, T0, MAGELLAN_FIND_METHOD), 'refresh');
   assert.equal(visitFor(fresh, 99, T0, MAGELLAN_FIND_METHOD), 'find');
   fresh.institutions['11'].sourceStatus = 'blocked_for_automation';
   assert.equal(visitFor(fresh, 11, T0, MAGELLAN_FIND_METHOD), 'blocked');
@@ -218,12 +218,63 @@ test('a run searches a blocked institution again when the method changed, with t
     store({ n: 3, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: 'found' },
   ], state);
   const report = await runMagellan(ctx, [INST]);
-  const r = report.institutions[0] as { visit: string; status: string };
-  assert.match(r.visit, /^find again: the find method changed \(magellan-prompt-1 magellan-find-1 -> /);
+  const r = report.institutions[0] as { visit: string; visitReason?: string; status: string };
+  assert.equal(r.visit, 'refind');
+  assert.match(r.visitReason!, /^the find method changed \(magellan-prompt-1 magellan-find-1 -> /);
   assert.equal(r.status, 'found');
   assert.equal(model.requests.length, 2);
   assert.equal(ctx.state.documents.length, 1, 'the unchanged schedule is the same row, not a copy');
   assert.equal(ctx.state.documents[0].role, 'primary');
+});
+
+test('a search again that keeps less than before leaves the earlier sources current and the status assembled', async () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  delete state.institutions['11'].findMethod; // last searched before methods were stamped
+  state.institutions['11'].sourceStatus = 'assembled';
+  state.institutions['11'].findTier = 4;
+  state.documents[0].role = 'supporting';
+  const { ctx } = setup({ [`${SITE}/`]: HOME }, [{ action: 'done', note: 'nothing new' }], state);
+  const report = await runMagellan(ctx, [INST]);
+  const r = report.institutions[0] as { visit: string; status: string };
+  assert.equal(r.visit, 'refind');
+  assert.equal(r.status, 'assembled');
+  const inst = ctx.state.institutions['11'];
+  assert.equal(inst.sourceStatus, 'assembled');
+  assert.equal(inst.findTier, 4);
+  assert.match(inst.sourceNotes!, /earlier sources kept/);
+  assert.deepEqual(reviewList(ctx.state), []);
+  assert.equal(visitFor(ctx.state, 11, T0, MAGELLAN_FIND_METHOD), 'fresh');
+  assert.equal(visitFor(ctx.state, 11, new Date(T0.getTime() + 81 * DAY), MAGELLAN_FIND_METHOD), 'refresh');
+});
+
+test('a search again cut short by a busy home page keeps the old method stamp, so the next run tries again', async () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  delete state.institutions['11'].findMethod; // last searched before methods were stamped
+  state.institutions['11'].sourceStatus = 'assembled';
+  state.documents[0].role = 'supporting';
+  const { ctx } = setup({ [`${SITE}/`]: { status: 503 } }, [], state);
+  await runMagellan(ctx, [INST]);
+  const inst = ctx.state.institutions['11'];
+  assert.equal(inst.sourceStatus, 'assembled', 'the earlier sources are still current');
+  assert.equal(inst.findMethod, undefined);
+  assert.equal(visitFor(ctx.state, 11, T0, MAGELLAN_FIND_METHOD), 'refind');
+});
+
+test('an institution its own home host refused is not asked again by a new method: blocked, no fetch, no model call', async () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  delete state.institutions['11'].findMethod; // last searched before methods were stamped
+  state.documents = [];
+  state.institutions['11'].sourceStatus = 'blocked_for_automation';
+  state.refusedHosts = { 'bank.test': { reason: 'the site answered 403', at: T0.toISOString(), institutionId: 11 } };
+  const { ctx, model, web } = setup({ [`${SITE}/`]: HOME }, [], state);
+  const report = await runMagellan(ctx, [INST]);
+  const r = report.institutions[0] as { visit: string; status: string; fetches: number };
+  assert.equal(r.visit, 'refind');
+  assert.equal(r.status, 'blocked_for_automation');
+  assert.equal(r.fetches, 0);
+  assert.equal(model.requests.length, 0);
+  assert.equal(web.requests.length, 0);
+  assert.equal(visitFor(ctx.state, 11, T0, MAGELLAN_FIND_METHOD), 'blocked');
 });
 
 test('refresh, same bytes: the fetch date moves on, no new row, no model call', async () => {
@@ -250,7 +301,8 @@ test('refresh, new bytes: a new primary row with the labels carried, the old one
 test('refresh, source gone: the old row is superseded and the institution is searched again', async () => {
   const { ctx } = setup({ [`${SITE}/`]: '<p>new site</p>' }, [{ action: 'done', note: 'nothing now' }], storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE));
   const r = await refreshSources(ctx, INST);
-  assert.match(r.visit, /refresh, then find/);
+  assert.equal(r.visit, 'refresh_then_find');
+  assert.match(r.visitReason!, /: /);
   assert.equal(ctx.state.documents[0].role, 'superseded');
   assert.equal(ctx.state.institutions['11'].sourceStatus, 'not_published');
 });
@@ -441,7 +493,8 @@ test('refresh: a page that now says noindex is not stored again; it is supersede
   const { ctx } = setup({ [`${SITE}/docs/fee-schedule.pdf`]: { body: SCHEDULE, headers: { 'x-robots-tag': 'noindex' } }, [`${SITE}/`]: '<p>hi</p>' },
     [{ action: 'done', note: 'none' }], state);
   const r = await refreshSources(ctx, INST);
-  assert.match(r.visit, /refresh, then find/);
+  assert.equal(r.visit, 'refresh_then_find');
+  assert.match(r.visitReason!, /: /);
   assert.equal(ctx.state.documents.length, 1);
   assert.equal(ctx.state.documents[0].role, 'superseded');
   assert.match(ctx.state.documents[0].notes!, /not to be indexed/);

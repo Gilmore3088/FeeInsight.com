@@ -79,11 +79,7 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
       sourceDocumentId: fileIdOf(d.institutionId, d.contentSha256), institutionId: d.institutionId,
       filePath: join(input.outDir, d.storagePath), format: d.format, fetchedAt: d.fetchedAt, url: d.url,
     }));
-    const visits: Record<string, number> = {};
-    for (const r of report.institutions) {
-      const name = `visit_${r.visit}`;
-      visits[name] = (visits[name] ?? 0) + 1;
-    }
+    const visits = visitCounts(report.institutions);
     return {
       files, failures, stoppedBy: report.stoppedBy,
       counts: {
@@ -96,4 +92,15 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
       },
     };
   };
+}
+
+/** Counts Magellan's visits by kind (find, refind, refresh, refresh_then_find, fresh, blocked,
+ * none), as visit_<kind>. The kind is a short fixed word; why is in each report's visitReason. */
+export function visitCounts(institutions: { visit: string }[]): Record<string, number> {
+  const visits: Record<string, number> = {};
+  for (const r of institutions) {
+    const kind = /^[a-z_]+$/.test(r.visit) ? r.visit : 'other';
+    visits[`visit_${kind}`] = (visits[`visit_${kind}`] ?? 0) + 1;
+  }
+  return visits;
 }

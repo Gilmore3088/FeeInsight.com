@@ -40,7 +40,8 @@ export interface MagellanContext {
 
 export interface InstitutionReport {
   id: number;
-  visit: string;
+  visit: string;           // a stable kind: find, refind, refresh, refresh_then_find
+  visitReason?: string;    // why, when the kind needs one
   status: InstitutionState['sourceStatus'];
   stored: { url: string; contentKind: string; role: string; format: string }[];
   problems: string[];      // every fetch that failed or was disallowed, with the reason
@@ -88,7 +89,7 @@ class Session {
   sitemapsRead = 0;
   sitemapsSeen = new Set<string>();  // site map addresses asked for or landed on
 
-  constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string) {
+  constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string, visitReason?: string) {
     this.ctx = ctx;
     this.inst = inst;
     const prev = ctx.state.institutions[String(inst.id)];
@@ -104,7 +105,7 @@ class Session {
     for (const [host, h] of Object.entries(ctx.state.refusedHosts ?? {})) {
       if (!ctx.fetcher.refusedHosts.has(host)) ctx.fetcher.refusedHosts.set(host, `${h.reason}, at ${h.at} (institution ${h.institutionId})`);
     }
-    this.report = { id: inst.id, visit, status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
+    this.report = { id: inst.id, visit, ...(visitReason ? { visitReason } : {}), status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
   }
 
   /** Keeps the own hosts and the run of down-or-busy runs in the institution's state. */
@@ -319,8 +320,9 @@ class Session {
 }
 
 /** Find, fetch and store one institution's fee sources. Updates `ctx.state` and returns a report. */
-export async function findSources(ctx: MagellanContext, inst: InstitutionInput, visit = 'find'): Promise<InstitutionReport> {
-  const s = new Session(ctx, inst, visit);
+export async function findSources(ctx: MagellanContext, inst: InstitutionInput, visit = 'find',
+  visitReason?: string): Promise<InstitutionReport> {
+  const s = new Session(ctx, inst, visit, visitReason);
   const home = await s.get(inst.homeUrl, true);
   if (home.kind === 'ok') {
     const html = /html/.test(home.contentType) ? home.body.toString('utf8') : '';
@@ -401,13 +403,27 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
     report.status = 'not_published'; tier = 5;
     why = 'no fee source found; checked again after 90 days';
   }
+  // A search again that keeps nothing usable, short of the site saying no, does not undo what an
+  // earlier search stored: those sources stay current, so the status says so and they stay on
+  // the 90-day refresh.
+  const prev = ctx.state.institutions[String(inst.id)];
+  const siteSaidNo = Boolean(s.refusal) || home.kind === 'disallowed';
+  const earlier = currentDocuments(ctx.state, inst.id);
+  if (!kept.length && !siteSaidNo && earlier.length) {
+    const hadPrimary = earlier.some((d) => d.role === 'primary');
+    why = `${why}; the ${earlier.length} earlier sources kept`;
+    report.status = hadPrimary ? 'found' : 'assembled';
+    tier = prev?.findTier ?? (hadPrimary ? 2 : 4);
+  }
+  // A search cut short (the home page or the site down or busy) did not run the method: no stamp,
+  // so the next run tries it again.
+  const ranMethod = siteSaidNo || (home.kind === 'ok' && !s.ownBusy);
   const checked = `checked ${checkedAt}: home page ${home.kind}, ${s.cands.size} candidate links, ${report.fetches} fetches, ` +
     `${kept.length} sources stored, ${report.problems.length} problems`;
-  const prev = ctx.state.institutions[String(inst.id)];
   ctx.state.institutions[String(inst.id)] = {
     id: inst.id, name: inst.name, websiteUrl: inst.homeUrl, findTier: tier, sourceStatus: report.status,
     sourceCheckedAt: checkedAt, sourceNotes: [why, checked, report.note].filter(Boolean).join('. '),
-    findMethod: MAGELLAN_FIND_METHOD,
+    findMethod: ranMethod ? MAGELLAN_FIND_METHOD : prev?.findMethod,
     seenHosts: prev?.seenHosts, busyRuns: prev?.busyRuns,
     // Nothing kept, and another site refused a source: a person should look, not "not published".
     refusedElsewhere: !kept.length && s.otherRefusals.size ? [...s.otherRefusals].sort() : undefined,
@@ -443,7 +459,7 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       if (noindex) s.report.problems.push(`noindex: ${r.url}: ${noindex}; not stored`);
       d.role = 'superseded';
       d.notes = [d.notes, `${noindex ? 'now asks not to be indexed' : 'gone'} at ${now}: ${why}`].filter(Boolean).join('; ');
-      return findSources(ctx, inst, `refresh, then find (${d.url}: ${why})`);
+      return findSources(ctx, inst, 'refresh_then_find', `${d.url}: ${why}`);
     }
     // Counted for a host other than the home host (an outage of the home host is busyRuns).
     if (r.kind === 'disallowed' || (r.kind === 'busy' && !s.isHome(r.host))) {

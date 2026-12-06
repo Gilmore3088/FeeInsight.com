@@ -741,4 +741,7 @@ Each search now stamps the institution with its find method (prompt and search c
 `magellan-prompt-2 magellan-find-2`). A run searches again, whatever the date, an institution
 whose last search came up short (blocked, nothing found, or only partial sources) under a
 different method. Found fee schedules stay on the 90-day rule. On the 62 practice institutions
-that is 14 searched again (6 blocked, 8 partial); the other 48 are left as they are.
+that is 14 visited again: 10 real new searches (the 8 with partial sources, plus 69, blocked by
+another host, and 1552, blocked by robots.txt) and 4 refused by their own home host (80, 1175,
+7229, 7815), which stay blocked at once with no fetch, since a refusal is respected. The other 48
+are left as they are. A search again that keeps less than before leaves the earlier sources current.

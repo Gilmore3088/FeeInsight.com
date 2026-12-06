@@ -41,8 +41,8 @@ export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[]
     try {
       const before = ctx.state.institutions[String(inst.id)]?.findMethod ?? 'none stamped';
       const r = visit === 'refresh' ? await refreshSources(ctx, inst)
-        : await findSources(ctx, inst, visit === 'refind'
-          ? `find again: the find method changed (${before} -> ${MAGELLAN_FIND_METHOD})` : 'find');
+        : await findSources(ctx, inst, visit, visit === 'refind'
+          ? `the find method changed (${before} -> ${MAGELLAN_FIND_METHOD})` : undefined);
       report.institutions.push(r);
       log(`${inst.id}: ${r.visit} -> ${r.status}, ${r.stored.length} stored, ${r.fetches} fetches, ${r.turns} turns, $${r.costUsd.toFixed(4)}`);
     } catch (err) {

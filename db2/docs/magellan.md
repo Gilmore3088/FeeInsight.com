@@ -152,6 +152,20 @@ searched again for a new method; it stays on the 90-day rule, since the method o
 search that found none. A search that finds the same file again keeps the same row (same content
 hash), so nothing is copied. A state saved before methods were stamped counts as a different method.
 
+What a search again can and cannot reach:
+- An institution blocked because its **own home host** refused (in `refusedHosts`) is not asked
+  again: the search stops at once, with no fetch and no model call, and it stays blocked. A
+  refusal is respected under every method; a person supplies the source.
+- An institution blocked by **another host** (a redirect or document host that refused) or by
+  **robots.txt** gets a real new attempt: the home host is asked again, and robots.txt is read again.
+- A search again that keeps nothing usable, short of the site saying no (a refusal, or robots.txt
+  disallowing the home page), leaves the earlier sources current, and the status stays `found` or
+  `assembled`, so they stay on the 90-day refresh.
+- A search cut short (the home page or the site down or busy) does not stamp the new method, so
+  the next run tries it again.
+- Each institution's report gives the visit as a short kind (`find`, `refind`, `refresh`,
+  `refresh_then_find`) and the reason in `visitReason`.
+
 `findMethod`, `seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
