@@ -120,7 +120,6 @@ export interface CycleInput {
   supplied?: SuppliedFiles;          // files a person supplied (supplied.ts), read like stored files
   now: () => Date;
   log?: (line: string) => void;
-  feePages?: boolean;                // Knox sees only a long document's fee pages (default on)
 }
 
 export async function runCycle(
@@ -244,11 +243,10 @@ export async function runCycle(
     if (input.supplied) s.outputs.suppliedFiles = writeJson(stageDir, 'supplied-files.json', supplied.files);
   });
 
-  const feePagesOn = input.feePages !== false;
-  const feePagesVersion = feePagesOn ? FEE_PAGES_VERSION : 'off';
+  const feePagesVersion = FEE_PAGES_VERSION; // Knox always sees only a long document's fee pages
   let knox: KnoxOut | null = null;
   await stage('knox', { documents: docs.length, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion }, async (s) => {
-    const k = await knoxStage(ctx, docs, stopped, feePagesOn);
+    const k = await knoxStage(ctx, docs, stopped);
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);

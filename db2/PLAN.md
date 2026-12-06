@@ -673,8 +673,8 @@ zero cost, counted as `notReadNoPrices`); one with no readable page gets its own
 counted there. Deming's audit rebuilds the first message by the run's `versions.knoxFeePages`
 (whole text when `off` or missing) and says so when that version is not today's. The quote check, searches, the second look and Darwin still read the whole
 text. Knox's report gives lines in and kept per document; prompt `knox-prompt-11` (first-message
-wording only). `--no-fee-pages` on Atlas turns it off to compare runs (see the PR: this is a
-switch, which CLAUDE.md forbids leaving behind, so it goes once the comparison is made).
+wording only). The `--no-fee-pages` switch that turned it off for one comparison is gone
+(2026-12-06): Knox always sees the fee pages.
 
 Offline proof (`node scripts/fee-pages-proof.ts`, no model): key lines with a price printed in the
 full text, still in the selected text: stored texts 1,972 of 1,973 (99.95%), Magellan files 1,645
@@ -733,3 +733,12 @@ Not changed: noindex handling (needs James), the quote check, Deming.
 - Hamilton: whether `disputed_type` and `incomplete_audience` fees may publish (`HELD_FLAGS`),
   whether a score drop (`barPassed` false) should block publishing, and the cutover itself.
 - Freeze of DB1 (auto-merge, lanes, feature work): a change to the live system, so his call.
+
+## Magellan searches again when its find method changes (2026-12-06)
+The Dec 1 end-to-end run reused every saved search, because Magellan only went back after 90 days,
+so #3066's better search (home-host blocking, the deeper search, the home site map) never ran.
+Each search now stamps the institution with its find method (prompt and search code versions,
+`magellan-prompt-2 magellan-find-2`). A run searches again, whatever the date, an institution
+whose last search came up short (blocked, nothing found, or only partial sources) under a
+different method. Found fee schedules stay on the 90-day rule. On the 62 practice institutions
+that is 14 searched again (6 blocked, 8 partial); the other 48 are left as they are.

@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { createFetcher, nodeHttpGet, userAgent } from './fetcher.ts';
+import { MAGELLAN_FIND_METHOD } from './find.ts';
 import { MAGELLAN_PROMPT_VERSION } from './prompt.ts';
 import { runMagellan } from './run.ts';
 import { loadState, reviewList, type InstitutionInput } from './store.ts';
@@ -53,5 +54,5 @@ const fetcher = createFetcher({
 });
 const state = loadState(values.out);
 const report = await runMagellan({ fetcher, client, model: values.model, runId, outDir: values.out, state, now: () => new Date() },
-  list, (line) => console.error(line), () => ({ prompt: MAGELLAN_PROMPT_VERSION, model: values.model, spentUsd: ledger.total() }));
+  list, (line) => console.error(line), () => ({ prompt: MAGELLAN_PROMPT_VERSION, findMethod: MAGELLAN_FIND_METHOD, model: values.model, spentUsd: ledger.total() }));
 console.error(`${report.institutions.length} institutions; review list ${reviewList(state).length}; ledger total $${ledger.total().toFixed(4)}`);

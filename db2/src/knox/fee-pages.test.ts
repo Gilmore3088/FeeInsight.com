@@ -6,7 +6,7 @@ import type { StandardSource } from '../rosetta/convert.ts';
 import { readDocument } from './read.ts';
 import { check, excerpt } from './tools.ts';
 import {
-  FEE_PAGES_VERSION, isHeading, isPriceLine, NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages, SHORT_DOC_CHARS, skipMarker, trimPage,
+  isHeading, isPriceLine, NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages, SHORT_DOC_CHARS, skipMarker, trimPage,
 } from './fee-pages.ts';
 import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
 import { normalizeText } from '../rosetta/normalize.ts';
@@ -27,8 +27,8 @@ function client(replies: string[]) {
   const c = createModelClient({ transport, prices: { m: { inputPerMillion: 2, outputPerMillion: 10 } }, capUsd: 400, pauseAtUsd: 200, ledger: new InMemoryLedger(), now: () => T0 });
   return { c, requests };
 }
-const input = (c: ReturnType<typeof client>['c'], source: StandardSource, feePages?: boolean) =>
-  ({ client: c, model: 'm', runId: 'r', institutionId: 100, sourceDocumentId: source.sourceDocumentId!, source, now: () => T0, feePages });
+const input = (c: ReturnType<typeof client>['c'], source: StandardSource) =>
+  ({ client: c, model: 'm', runId: 'r', institutionId: 100, sourceDocumentId: source.sourceDocumentId!, source, now: () => T0 });
 
 test('should_count_dollars_percents_free_entries_and_varies_as_prices', () => {
   for (const l of ['Stop payment $30.00', 'Foreign transaction 3% of the amount', 'Coin counting 5 percent',
@@ -198,11 +198,3 @@ test('should_pass_a_real_quote_from_a_skipped_part_since_the_check_reads_the_who
   assert.ok(!r.problems.some((p) => p.startsWith('the quote is not on')), 'the quote is found in the whole text');
 });
 
-test('should_read_the_whole_document_when_fee_pages_are_off', async () => {
-  const text = longDoc(prose(40, 'overdraft'), ['Overdraft Fee $32.00 per item'], prose(40, 'overdraft'));
-  const { c, requests } = client(['{"action":"submit","fees":[]}']);
-  const r = await readDocument(input(c, storedTextSource(10, text, null), false));
-  assert.equal(r.selection, null);
-  assert.doesNotMatch(requests[0].messages[0].content as string, /lines skipped/);
-  assert.equal(FEE_PAGES_VERSION, 'knox-fee-pages-2');
-});

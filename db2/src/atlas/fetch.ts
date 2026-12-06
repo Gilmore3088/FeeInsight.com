@@ -10,6 +10,7 @@ import {
   currentDocuments, loadState, reviewList, type InstitutionInput,
 } from '../magellan/store.ts';
 import { createFetcher, nodeHttpGet, userAgent, type HttpGet } from '../magellan/fetcher.ts';
+import { MAGELLAN_FIND_METHOD } from '../magellan/find.ts';
 import { MAGELLAN_PROMPT_VERSION } from '../magellan/prompt.ts';
 import { FILE_ID_BASE, type Failure, type FetchStage, type FileDocument } from './record.ts';
 
@@ -59,7 +60,7 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
       fetcher, client: ctx.client, model: ctx.model, runId: ctx.runId,
       outDir: input.outDir, state, now: ctx.now,
     };
-    const meta = () => ({ prompt: MAGELLAN_PROMPT_VERSION, model: ctx.model });
+    const meta = () => ({ prompt: MAGELLAN_PROMPT_VERSION, findMethod: MAGELLAN_FIND_METHOD, model: ctx.model });
     const report = await runMagellan(mctx, input.list, () => {}, meta);
 
     const failures: Failure[] = [];

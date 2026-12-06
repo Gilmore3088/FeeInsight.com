@@ -1,13 +1,14 @@
 // One Magellan run over a list of institutions, one at a time. For each: skip it when it is
 // blocked for automation (a person clears that) or fresh; re-fetch it when a source is over 90
-// days old; otherwise find. The state, the review list and the run file are written together
+// days old; search again when the find method changed and the last search came up short;
+// otherwise find. The state, the review list and the run file are written together
 // after every institution, so a stopped run loses nothing and they never disagree. Plain code
 // around the agent.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SpendCapError, SpendPausedError } from '../model/wrapper.ts';
-import { findSources, refreshSources, type InstitutionReport, type MagellanContext } from './find.ts';
+import { findSources, MAGELLAN_FIND_METHOD, refreshSources, type InstitutionReport, type MagellanContext } from './find.ts';
 import { reviewList, saveState, visitFor, type InstitutionInput } from './store.ts';
 
 export interface RunReport {
@@ -30,7 +31,7 @@ export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[]
   meta: () => object = () => ({})): Promise<RunReport> {
   const report: RunReport = { runId: ctx.runId, institutions: [], stoppedBy: null };
   for (const inst of list) {
-    const visit = visitFor(ctx.state, inst.id, ctx.now());
+    const visit = visitFor(ctx.state, inst.id, ctx.now(), MAGELLAN_FIND_METHOD);
     if (visit === 'blocked' || visit === 'fresh') {
       report.institutions.push({ id: inst.id, visit, note: visit === 'blocked'
         ? 'blocked for automation; on the review list until a person supplies the source'
@@ -38,7 +39,10 @@ export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[]
       continue;
     }
     try {
-      const r = visit === 'refresh' ? await refreshSources(ctx, inst) : await findSources(ctx, inst);
+      const before = ctx.state.institutions[String(inst.id)]?.findMethod ?? 'none stamped';
+      const r = visit === 'refresh' ? await refreshSources(ctx, inst)
+        : await findSources(ctx, inst, visit === 'refind'
+          ? `find again: the find method changed (${before} -> ${MAGELLAN_FIND_METHOD})` : 'find');
       report.institutions.push(r);
       log(`${inst.id}: ${r.visit} -> ${r.status}, ${r.stored.length} stored, ${r.fetches} fetches, ${r.turns} turns, $${r.costUsd.toFixed(4)}`);
     } catch (err) {

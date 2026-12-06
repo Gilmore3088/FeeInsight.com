@@ -141,9 +141,18 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 | `found` or `assembled`, every source fetched within 90 days | Nothing |
 | A source fetched over 90 days ago | Re-fetch each such source; fresher ones are left alone. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410), or that now says noindex, is marked `superseded`, and the institution is searched again. A refusal by a host the institution was seen on blocks it; by an unrelated host, marks the row (see above). Anything else (busy, forbidden, out of fetch budget) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
-| `blocked_for_automation` | Nothing, ever, until a person clears it |
+| `blocked_for_automation` | Nothing until a person clears it, under the same find method |
+| `blocked_for_automation`, `not_published` or `assembled`, last searched by a different find method | Find again, whatever the date: a better search may reach what the last one missed. The run report says which method it replaced |
 
-`seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
+Each search stamps the institution with its find method, `findMethod` in `state.json`: the prompt
+version and the search code version (`MAGELLAN_FIND_METHOD` in `src/magellan/find.ts`, for example
+`magellan-prompt-2 magellan-find-2`). Bump `MAGELLAN_FIND_VERSION` when a change to the search code
+could reach a source the last search missed. An institution with a fee schedule `found` is not
+searched again for a new method; it stays on the 90-day rule, since the method only changes a
+search that found none. A search that finds the same file again keeps the same row (same content
+hash), so nothing is copied. A state saved before methods were stamped counts as a different method.
+
+`findMethod`, `seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently

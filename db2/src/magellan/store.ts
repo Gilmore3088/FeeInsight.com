@@ -57,6 +57,8 @@ export interface InstitutionState {
   sourceStatus: SourceStatus;
   sourceCheckedAt: string | null;
   sourceNotes: string | null;
+  // The find method (prompt and search code versions) behind the last full search; see visitFor.
+  findMethod?: string;
   // Magellan's memory, not database columns: the hosts the institution was seen on (where its
   // home page landed and where its stored sources sit), and how many runs in a row its site was
   // down or busy.
@@ -120,7 +122,7 @@ export function upsertDocument(state: MagellanState, row: DocumentRow): Document
   return same;
 }
 
-export type Visit = 'blocked' | 'fresh' | 'refresh' | 'find';
+export type Visit = 'blocked' | 'fresh' | 'refresh' | 'find' | 'refind';
 
 /** Three runs in a row with the site down or busy puts an institution on the review list. */
 export const BUSY_RUNS_FOR_REVIEW = 3;
@@ -134,11 +136,18 @@ export function isStale(d: DocumentRow, now: Date): boolean {
   return d.fetchedVia === 'plain' && !retired(d) && now.getTime() - Date.parse(d.fetchedAt) > FRESH_DAYS * DAY_MS;
 }
 
-/** What a run should do for one institution. Blocked is never retried by Magellan: a person
- * clears it by supplying the source. Anything checked or fetched over 90 days ago is redone. */
-export function visitFor(state: MagellanState, id: number, now: Date): Visit {
+/** What a run should do for one institution. Blocked is never retried by Magellan under the same
+ * find method: a person clears it by supplying the source. Anything checked or fetched over 90 days
+ * ago is redone. When the find method (`method`, its prompt and search code versions) differs from
+ * the one behind the last search, an institution whose search came up short (blocked, nothing
+ * found, or only partial sources) is searched again ('refind'): a better search may now reach it.
+ * One with a fee schedule found stays on the 90-day rule, since the new method would not change it. */
+export function visitFor(state: MagellanState, id: number, now: Date, method: string): Visit {
   const inst = state.institutions[String(id)];
   if (!inst || inst.sourceStatus === 'not_searched') return 'find';
+  const short = inst.sourceStatus === 'blocked_for_automation' || inst.sourceStatus === 'not_published' ||
+    inst.sourceStatus === 'assembled';
+  if (short && inst.findMethod !== method) return 'refind';
   if (inst.sourceStatus === 'blocked_for_automation') return 'blocked';
   const old = (iso: string | null) => !iso || now.getTime() - Date.parse(iso) > FRESH_DAYS * DAY_MS;
   if (inst.sourceStatus === 'not_published') return old(inst.sourceCheckedAt) ? 'find' : 'fresh';

@@ -9,11 +9,17 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import { MAX_BYTES, PRODUCT_TOKEN, type Fetcher, type FetchResult } from './fetcher.ts';
 import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, robotsDirective,
   sitemapUrls } from './links.ts';
-import { candidateLines, deeperMessage, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
+import { candidateLines, deeperMessage, firstMessage, MAGELLAN_PROMPT_VERSION, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
 import { searchDeeper } from './deeper.ts';
 import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
+
+/** The search code's version. Bump it when a change could reach a source the last search missed
+ * (#3066: refusals block only the home host, the deeper search, the home site map always read). */
+export const MAGELLAN_FIND_VERSION = 'magellan-find-2';
+/** Stamped on each institution's search; a different one searches short results again (visitFor). */
+export const MAGELLAN_FIND_METHOD = `${MAGELLAN_PROMPT_VERSION} ${MAGELLAN_FIND_VERSION}`;
 
 export const MAX_TURNS = 6;           // model calls per institution
 export const MAX_FETCHES = 25;        // page and file requests per institution (robots.txt not counted)
@@ -401,6 +407,7 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
   ctx.state.institutions[String(inst.id)] = {
     id: inst.id, name: inst.name, websiteUrl: inst.homeUrl, findTier: tier, sourceStatus: report.status,
     sourceCheckedAt: checkedAt, sourceNotes: [why, checked, report.note].filter(Boolean).join('. '),
+    findMethod: MAGELLAN_FIND_METHOD,
     seenHosts: prev?.seenHosts, busyRuns: prev?.busyRuns,
     // Nothing kept, and another site refused a source: a person should look, not "not published".
     refusedElsewhere: !kept.length && s.otherRefusals.size ? [...s.otherRefusals].sort() : undefined,
