@@ -118,10 +118,10 @@ export interface ModelClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** The cap and pause James approved on 2026-11-29 (docs/model-wrapper.md). Every CLI that builds
+/** The cap James approved on 2026-11-29 and the pause he raised to it on 2026-12-06 (docs/model-wrapper.md). Every CLI that builds
  * a client uses these; raising either needs his yes. */
 export const APPROVED_CAP_USD = 400;
-export const APPROVED_PAUSE_AT_USD = 200;
+export const APPROVED_PAUSE_AT_USD = 400;
 
 export const MAX_RETRIES = 2;
 const FIRST_WAIT_MS = 1000;

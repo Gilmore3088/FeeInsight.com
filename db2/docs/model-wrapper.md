@@ -29,7 +29,7 @@ never text from the provider.
 - **Pause point**: a lower line. When spending reaches it, work stops. A person restarts it with
   `resume(newPauseAtUsd, by, why)`. It needs an explicit number above what is spent and no higher than
   the cap, plus who and why, which go in the ledger. Agents cannot call this on their own.
-- **The numbers**: a **$400 cap with a pause at $200**, approved by James on 2026-11-29. They are
+- **The numbers**: a **$400 cap**, approved by James on 2026-11-29, with the pause raised from $200 to **$400** by James on 2026-12-06. They are
   one pair of exported constants, `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
   `src/model/wrapper.ts`, used by the Knox, Darwin and Atlas command lines. The wrapper itself still
   has **no default cap**: the caller must pass `capUsd` and `pauseAtUsd`. Raising either needs
