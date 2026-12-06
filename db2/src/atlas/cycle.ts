@@ -23,6 +23,7 @@ import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
 import { chooseMainSources, MAIN_SOURCE_VERSION, type MainSourceResult } from '../hamilton/main-source.ts';
+import { ocrConfirmationsFor } from '../hamilton/approvals.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
 import type { KnoxDocReport } from '../deming-audit/text.ts';
@@ -291,20 +292,20 @@ export async function runCycle(
   const darwinOut = darwin as DarwinOut | null;
 
   // Hamilton's one-source rule (src/hamilton/main-source.ts), plain code: each institution's main
-  // source is chosen from Darwin's kept fees; fees from its other documents are set aside, listed
-  // in not-main-source.json, never published and not in the final score.
-  let mainOut: MainSourceResult | null = null;
+  // source is the one that would publish the most fees; fees from its other documents are set
+  // aside, listed in not-main-source.json, never published and not in the final score.
+  let mainOnly: MainSourceResult | null = null;
   let mainSource: RunRecord['mainSource'] = null;
   if (darwinOut) {
-    const m = chooseMainSources(darwinOut.verdicts, documents);
-    mainOut = m;
+    const ocrConfirmed = ocrConfirmationsFor(input.publishDir).confirmed;
+    const m = chooseMainSources(darwinOut.unpaired, documents, { now: now(), ocrConfirmed });
+    mainOnly = m;
     mainSource = {
       version: MAIN_SOURCE_VERSION, institutions: m.main.length, setAside: m.setAside.length,
       chosen: writeJson(stageDir, 'main-sources.json', m.main),
       setAsideFile: writeJson(stageDir, 'not-main-source.json', m.setAside),
     };
   }
-  const mainOnly = mainOut as MainSourceResult | null;
   const score: RunRecord['score'] = { knox: null, final: null, allSources: null };
   let bySource: BySource | undefined;
   await stage('deming', { key: input.keyPath, keyName: input.key.name }, (s) => {
@@ -331,8 +332,8 @@ export async function runCycle(
       ownDocumentFees: bySource.url.own.fees, otherDocumentFees: bySource.url.other.fees,
       allSourcesFees: score.allSources.readerFees, notMainSourceFees: mainOnly?.setAside.length ?? 0,
     };
-    s.note = 'Gates are judged on the final fees: Darwin\'s kept fees from each institution\'s main '
-      + 'source. Knox\'s own score and the all-sources score are kept beside it.';
+    s.note = 'Gates are judged on the final fees: every fee Darwin kept from each institution\'s main '
+      + 'source, Hamilton\'s holds not applied. Knox\'s own score and the all-sources score are kept beside it.';
   });
 
   // Deming's step audit: every key line and every extra traced to the step that lost or made it.

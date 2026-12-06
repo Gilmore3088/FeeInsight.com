@@ -29,20 +29,34 @@ source. That may be a PDF fee schedule, a fee web page (some institutions publis
 a file a person supplied. The format never decides. Plain code, no model, run by Atlas right
 after Darwin and before Deming's score:
 
-1. For each institution, every document with at least one fee Darwin kept is a candidate.
-2. The main source is the one with the most kept fees; on a tie, the one with more fee families;
-   then the one Magellan labelled the institution's primary source; then the lower document id.
-   The practice key is never read: it is only for scoring.
+1. For each institution, every document with at least one fee Darwin kept is a candidate. Each is
+   ranked as it would publish if it were the main source: Darwin's twin and reprint rule applied
+   to its own fees, then this file's publish rule (`decide` in `rule.ts`) to each kept fee.
+2. The main source is the one with the most fees Hamilton would publish today: a fee held (a
+   flag waiting on James, an unconfirmed scanned page, an old or unknown fetch date) does not
+   count. On a tie: most fees kept, then more fee families, then the one Magellan labelled the
+   institution's primary source, then the lower document id. The practice key is never read: it
+   is only for scoring. So an institution whose largest document is all held still publishes from
+   another one.
 3. Fees Darwin kept from the institution's other documents are set aside with the reason
    `not_main_source`. They are listed in the run folder (`not-main-source.json`, with the main
    source each lost to), never published and not in the final score. Each choice and why is in
    `main-sources.json`; the run record's `mainSource` points to both files.
-4. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
+4. The choice is made on Darwin's verdicts before its twin and reprint rule, and the rule then runs
+   on what is kept. Run first, it can keep a reprinted fee's copy on a document that is then set
+   aside, and the fee would be published nowhere.
+5. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
 
-Deming's `score.final` (and so the gates) is the score of what would be published. Every fee Darwin
-kept, from every document, is still scored as `score.allSources`, with the split by source document
-on it, so the cost of the rule in recall stays visible. The version is `main-source-1` in the run
-record's `versions`.
+Deming's `score.final` (and so the gates) scores every fee Darwin kept from each institution's
+main source. Hamilton's holds are not applied to it: a held fee on the main source is scored, as
+before this rule. Every fee Darwin kept, from every document, is still scored as
+`score.allSources`, with the split by source document on it, so the cost of the rule in recall
+stays visible. The version is `main-source-2` in the run record's `versions`.
+
+The first publish after this rule will usually be refused by the removal limit
+(`MAX_REMOVED_SHARE`, 10% of an institution's published fees in one version, `carry.ts`), since
+fees from other documents leave the catalog. Approving those removals in `approvals.json` is
+James's decision; nothing approves them automatically.
 
 ## Which fees publish (`rule.ts`)
 Every fee Darwin gave a verdict to is counted once, in exactly one place:

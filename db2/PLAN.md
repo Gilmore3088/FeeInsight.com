@@ -728,15 +728,18 @@ Not changed: noindex handling (needs James), the quote check, Deming.
 ## One source per institution (2026-12-06, branch db2/one-source-per-institution)
 James's decision of 2026-12-06: publish fees from one source per institution, "but not all
 institutions have a fee schedule. some just have a fee web page". Hamilton's `main-source.ts`,
-plain code after Darwin: the document with the most kept fees, then more fee families, then
-Magellan's primary label, then the lower id; never the practice key, never the format. Other
-documents' kept fees are set aside as `not_main_source` and listed; `score.final` and the gates
-score what would be published, `score.allSources` keeps the old score beside it. Magellan's label
-now rides on each file and in `documents.json`. Free re-score of `atlas-2026-12-01T08-04-24-666Z`
-(`scripts/main-source-rescore.ts`, labels from Magellan's state today): all sources P 66.4% R 67.2%
-C 90.3%; main source only P 79.2% R 64.1% C 90.3%; 56 institutions, 46 with more than one source,
-all 46 decided by most fees kept; 436 fees set aside. Most of them are real fees on product pages
-(end-to-end study): this trades about 3 points of recall for about 13 of precision.
+plain code after Darwin: the document that would publish the most fees today (held fees do not
+count), then most kept fees, then more fee families, then Magellan's primary label, then the lower
+id; never the practice key, never the format. The choice is made before Darwin's twin and reprint
+rule, which then runs on what is kept, so a reprinted fee stays on the main source. Other
+documents' kept fees are set aside as `not_main_source` and listed. `score.final` and the gates
+score the main source's kept fees (holds not applied); `score.allSources` keeps the old score
+beside it. Magellan's label now rides on each file and in `documents.json`. Free re-score of
+`atlas-2026-12-01T08-04-24-666Z` (`scripts/main-source-rescore.ts`; saved `twin` verdicts read back
+as kept, labels from Magellan's state today, holds at the run's start): all sources P 66.4% R 67.2%
+C 90.3%; main source only P 78.4% R 61.6% C 90.3%; 56 institutions, 46 with more than one source;
+508 fees set aside; institutions with a published fee 56 either way. The first publish will need
+James's approval of removals over the 10% limit (`approvals.json`).
 
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate

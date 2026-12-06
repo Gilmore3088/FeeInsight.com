@@ -88,7 +88,8 @@ export interface RunRecord {
     ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number;
   };
   stages: StageRecord[];
-  /** `final` scores what Hamilton would publish: one source per institution (src/hamilton/main-source.ts).
+  /** `final` scores every fee Darwin kept from each institution's main source
+   * (src/hamilton/main-source.ts); Hamilton's holds (flags, OCR, freshness) are not applied to it.
    * `allSources` scores every fee Darwin kept, from every document, for comparison. */
   score: { knox: ScoreSummary | null; final: ScoreSummary | null; allSources?: ScoreSummary | null };
   /** Each institution's main source and the fees set aside from its other documents. */
