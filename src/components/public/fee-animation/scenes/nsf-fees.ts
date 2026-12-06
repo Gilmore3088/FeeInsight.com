@@ -14,6 +14,7 @@ export const NSF_FEES_SCENE: FeeScene = {
   title: "Not paid, and you can still be charged.",
   left: { icon: "bank", label: "Your bank" },
   right: { icon: "store", label: "The biller" },
+  inputs: [40],
   charges: [
     { id: "nsf", label: "NSF fee", amount: 35, under: "left" },
     { id: "biller", label: "Biller's own fee", amount: 20, under: "right" },
