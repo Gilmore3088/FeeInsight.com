@@ -76,6 +76,7 @@ class Session {
   refusal: string | null = null;   // the institution's own site refused: blocked for automation
   ownBusy: string | null = null;   // the institution's own site is down or busy: try next run
   disallowed = 0;                  // addresses the model chose that robots.txt forbids
+  disallowedUrls = new Set<string>(); // and which ones
   otherRefusals = new Set<string>(); // other hosts that refused a source the model chose
   ownHosts: Set<string>;             // every host the institution was seen on (memory only)
   homeHosts: Set<string>;            // its configured home host, and landing hosts on its domain (kept)
@@ -241,7 +242,7 @@ class Session {
       const c = this.cands.get(n);
       if (!c) { out.push(`[${n}] no such link`); continue; }
       const r = await this.get(c.url);
-      if (r.kind === 'disallowed') this.disallowed++;
+      if (r.kind === 'disallowed') { this.disallowed++; this.disallowedUrls.add(c.url); }
       if (r.kind !== 'ok') { out.push(`[${n}] not opened: ${r.reason}`); continue; }
       if (EXTENSION[formatOf(r.body, r.contentType)] !== 'html') {
         out.push(`[${n}] is a file (${r.contentType || 'unknown type'}), not a page; store it if it is a fee source`);
@@ -268,7 +269,7 @@ class Session {
       const c = this.cands.get(Number(d?.n));
       if (!c) { out.push(`[${d?.n}] no such link`); continue; }
       const r = await this.get(c.url);
-      if (r.kind === 'disallowed') this.disallowed++;
+      if (r.kind === 'disallowed') { this.disallowed++; this.disallowedUrls.add(c.url); }
       if (r.kind !== 'ok') { out.push(`[${c.n}] not stored: ${r.reason}`); continue; }
       const noindex = noindexReason(r.headers, r.body, PRODUCT_TOKEN, /html/.test(r.contentType));
       if (noindex) {
@@ -405,15 +406,20 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
   }
   // A search again that keeps nothing usable, short of the site saying no, does not undo what an
   // earlier search stored: those sources stay current, so the status says so and they stay on
-  // the 90-day refresh.
+  // the 90-day refresh. An earlier source whose host has refused (in any run), or that robots.txt
+  // now forbids, does not count: it is marked, and the outcome above stands.
   const prev = ctx.state.institutions[String(inst.id)];
   const siteSaidNo = Boolean(s.refusal) || home.kind === 'disallowed';
-  const earlier = currentDocuments(ctx.state, inst.id);
-  if (!kept.length && !siteSaidNo && earlier.length) {
+  const refusedEarlier = new Set<string>();
+  const earlier = !kept.length && !siteSaidNo ? usableEarlier(s, refusedEarlier, checkedAt) : [];
+  if (earlier.length) {
     const hadPrimary = earlier.some((d) => d.role === 'primary');
-    why = `${why}; the ${earlier.length} earlier sources kept`;
+    const cause = report.status === 'not_published' ? 'no new fee source found' : why;
+    why = `this search stored nothing new (${cause}); the ${earlier.length} earlier sources stay current ` +
+      'and are re-fetched after 90 days';
     report.status = hadPrimary ? 'found' : 'assembled';
-    tier = prev?.findTier ?? (hadPrimary ? 2 : 4);
+    const oldTier = prev?.sourceStatus === 'found' ? prev.findTier : null;
+    tier = !hadPrimary ? 4 : oldTier === 1 || oldTier === 2 ? oldTier : 2;
   }
   // A search cut short (the home page or the site down or busy) did not run the method: no stamp,
   // so the next run tries it again.
@@ -426,10 +432,37 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
     findMethod: ranMethod ? MAGELLAN_FIND_METHOD : prev?.findMethod,
     seenHosts: prev?.seenHosts, busyRuns: prev?.busyRuns,
     // Nothing kept, and another site refused a source: a person should look, not "not published".
-    refusedElsewhere: !kept.length && s.otherRefusals.size ? [...s.otherRefusals].sort() : undefined,
+    refusedElsewhere: !kept.length && !earlier.length && (s.otherRefusals.size || refusedEarlier.size)
+      ? [...new Set([...s.otherRefusals, ...refusedEarlier])].sort() : undefined,
   };
   s.remember();
   return report;
+}
+
+/** The current sources an earlier search stored that may still be used: not refused by their
+ * host (marked now when the host refused in any run) and not now forbidden by robots.txt
+ * (superseded, noted). The hosts that refused go into `refused`. */
+function usableEarlier(s: Session, refused: Set<string>, at: string): DocumentRow[] {
+  const known = s.ctx.state.refusedHosts ?? {};
+  return currentDocuments(s.ctx.state, s.inst.id).filter((d) => {
+    const host = hostOf(d.url);
+    if (d.refusedAt || known[host] || s.otherRefusals.has(host)) {
+      if (!d.refusedAt) {
+        d.refusedAt = at;
+        d.refusedHost = host;
+        d.notes = [d.notes, `the host ${host} has refused automated visitors; not asked again; on the review list`]
+          .filter(Boolean).join('; ');
+      }
+      refused.add(d.refusedHost ?? host);
+      return false;
+    }
+    if (s.disallowedUrls.has(d.url)) {
+      d.role = 'superseded';
+      d.notes = [d.notes, `robots.txt now disallows it (${at}); not used`].filter(Boolean).join('; ');
+      return false;
+    }
+    return true;
+  });
 }
 
 /** Re-fetch each stored source older than 90 days; fresher ones are left alone. Same bytes: the

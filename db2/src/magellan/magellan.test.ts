@@ -241,7 +241,7 @@ test('a search again that keeps less than before leaves the earlier sources curr
   const inst = ctx.state.institutions['11'];
   assert.equal(inst.sourceStatus, 'assembled');
   assert.equal(inst.findTier, 4);
-  assert.match(inst.sourceNotes!, /earlier sources kept/);
+  assert.match(inst.sourceNotes!, /earlier sources stay current/);
   assert.deepEqual(reviewList(ctx.state), []);
   assert.equal(visitFor(ctx.state, 11, T0, MAGELLAN_FIND_METHOD), 'fresh');
   assert.equal(visitFor(ctx.state, 11, new Date(T0.getTime() + 81 * DAY), MAGELLAN_FIND_METHOD), 'refresh');
@@ -275,6 +275,41 @@ test('an institution its own home host refused is not asked again by a new metho
   assert.equal(model.requests.length, 0);
   assert.equal(web.requests.length, 0);
   assert.equal(visitFor(ctx.state, 11, T0, MAGELLAN_FIND_METHOD), 'blocked');
+});
+
+test('blocked by another host, earlier primary on that host: a search again keeps it blocked and on the review list', async () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  delete state.institutions['11'].findMethod; // last searched before methods were stamped
+  state.institutions['11'].sourceStatus = 'blocked_for_automation';
+  state.documents[0].url = 'https://docs.other.test/fee-schedule.pdf';
+  state.refusedHosts = { 'docs.other.test': { reason: 'the site answered 403', at: T0.toISOString(), institutionId: 11 } };
+  const { ctx } = setup({ [`${SITE}/`]: HOME }, [{ action: 'done', note: 'nothing' }], state);
+  const report = await runMagellan(ctx, [INST]);
+  const r = report.institutions[0] as { visit: string; status: string };
+  assert.equal(r.visit, 'refind');
+  assert.notEqual(r.status, 'found');
+  assert.notEqual(r.status, 'assembled');
+  const inst = ctx.state.institutions['11'];
+  assert.doesNotMatch(inst.sourceNotes!, /earlier sources/);
+  assert.deepEqual(inst.refusedElsewhere, ['docs.other.test']);
+  assert.ok(ctx.state.documents[0].refusedAt, 'the refused row is marked');
+  assert.deepEqual(reviewList(ctx.state).map((x) => x.reason), ['source_host_refused']);
+});
+
+test('a refresh that supersedes the primary and keeps a supporting source is assembled at tier 4, with honest notes', async () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  delete state.institutions['11'].findMethod; // last searched before methods were stamped
+  state.institutions['11'].sourceStatus = 'assembled';
+  state.institutions['11'].findTier = 1;
+  state.documents.push({ ...state.documents[0], url: `${SITE}/faq`, contentSha256: 'other', role: 'supporting', contentKind: 'fee_faq' });
+  state.documents[0].role = 'superseded';
+  const { ctx } = setup({ [`${SITE}/`]: HOME }, [{ action: 'done', note: 'nothing' }], state);
+  await runMagellan(ctx, [INST]);
+  const inst = ctx.state.institutions['11'];
+  assert.equal(inst.sourceStatus, 'assembled');
+  assert.equal(inst.findTier, 4);
+  assert.match(inst.sourceNotes!, /^this search stored nothing new \(no new fee source found\); the 1 earlier sources stay current/);
+  assert.doesNotMatch(inst.sourceNotes!, /checked again after 90 days/);
 });
 
 test('refresh, same bytes: the fetch date moves on, no new row, no model call', async () => {

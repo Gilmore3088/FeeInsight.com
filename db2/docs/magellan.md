@@ -160,7 +160,10 @@ What a search again can and cannot reach:
   **robots.txt** gets a real new attempt: the home host is asked again, and robots.txt is read again.
 - A search again that keeps nothing usable, short of the site saying no (a refusal, or robots.txt
   disallowing the home page), leaves the earlier sources current, and the status stays `found` or
-  `assembled`, so they stay on the 90-day refresh.
+  `assembled` (tier 4 when no main schedule is left), so they stay on the 90-day refresh. An earlier
+  source does not count when its host has refused in any run (the row is marked refused) or
+  robots.txt now forbids it (the row is superseded); with none left, the search's own outcome
+  stands (blocked, not published, or on the review list for a refusing host).
 - A search cut short (the home page or the site down or busy) does not stamp the new method, so
   the next run tries it again.
 - Each institution's report gives the visit as a short kind (`find`, `refind`, `refresh`,
