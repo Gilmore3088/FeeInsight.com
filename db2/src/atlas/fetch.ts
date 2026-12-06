@@ -10,6 +10,7 @@ import {
   currentDocuments, loadState, reviewList, type InstitutionInput,
 } from '../magellan/store.ts';
 import { createFetcher, nodeHttpGet, userAgent, type HttpGet } from '../magellan/fetcher.ts';
+import { MAGELLAN_FIND_METHOD } from '../magellan/find.ts';
 import { MAGELLAN_PROMPT_VERSION } from '../magellan/prompt.ts';
 import { FILE_ID_BASE, type Failure, type FetchStage, type FileDocument } from './record.ts';
 
@@ -59,7 +60,7 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
       fetcher, client: ctx.client, model: ctx.model, runId: ctx.runId,
       outDir: input.outDir, state, now: ctx.now,
     };
-    const meta = () => ({ prompt: MAGELLAN_PROMPT_VERSION, model: ctx.model });
+    const meta = () => ({ prompt: MAGELLAN_PROMPT_VERSION, findMethod: MAGELLAN_FIND_METHOD, model: ctx.model });
     const report = await runMagellan(mctx, input.list, () => {}, meta);
 
     const failures: Failure[] = [];
@@ -79,11 +80,7 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
       filePath: join(input.outDir, d.storagePath), format: d.format, fetchedAt: d.fetchedAt, url: d.url,
       role: d.role,
     }));
-    const visits: Record<string, number> = {};
-    for (const r of report.institutions) {
-      const name = `visit_${r.visit}`;
-      visits[name] = (visits[name] ?? 0) + 1;
-    }
+    const visits = visitCounts(report.institutions);
     return {
       files, failures, stoppedBy: report.stoppedBy,
       counts: {
@@ -96,4 +93,15 @@ export function magellanStage(input: MagellanStageInput): FetchStage {
       },
     };
   };
+}
+
+/** Counts Magellan's visits by kind (find, refind, refresh, refresh_then_find, fresh, blocked,
+ * none), as visit_<kind>. The kind is a short fixed word; why is in each report's visitReason. */
+export function visitCounts(institutions: { visit: string }[]): Record<string, number> {
+  const visits: Record<string, number> = {};
+  for (const r of institutions) {
+    const kind = /^[a-z_]+$/.test(r.visit) ? r.visit : 'other';
+    visits[`visit_${kind}`] = (visits[`visit_${kind}`] ?? 0) + 1;
+  }
+  return visits;
 }

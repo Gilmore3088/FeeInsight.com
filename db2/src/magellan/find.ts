@@ -9,11 +9,17 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import { MAX_BYTES, PRODUCT_TOKEN, type Fetcher, type FetchResult } from './fetcher.ts';
 import { EXTENSION, extractLinks, feeScore, formatOf, isSitemapIndex, noindexReason, pageGlimpse, robotsDirective,
   sitemapUrls } from './links.ts';
-import { candidateLines, deeperMessage, firstMessage, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
+import { candidateLines, deeperMessage, firstMessage, MAGELLAN_PROMPT_VERSION, SYSTEM_PROMPT, type Candidate } from './prompt.ts';
 import { searchDeeper } from './deeper.ts';
 import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
   type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
+
+/** The search code's version. Bump it when a change could reach a source the last search missed
+ * (#3066: refusals block only the home host, the deeper search, the home site map always read). */
+export const MAGELLAN_FIND_VERSION = 'magellan-find-2';
+/** Stamped on each institution's search; a different one searches short results again (visitFor). */
+export const MAGELLAN_FIND_METHOD = `${MAGELLAN_PROMPT_VERSION} ${MAGELLAN_FIND_VERSION}`;
 
 export const MAX_TURNS = 6;           // model calls per institution
 export const MAX_FETCHES = 25;        // page and file requests per institution (robots.txt not counted)
@@ -34,7 +40,8 @@ export interface MagellanContext {
 
 export interface InstitutionReport {
   id: number;
-  visit: string;
+  visit: string;           // a stable kind: find, refind, refresh, refresh_then_find
+  visitReason?: string;    // why, when the kind needs one
   status: InstitutionState['sourceStatus'];
   stored: { url: string; contentKind: string; role: string; format: string }[];
   problems: string[];      // every fetch that failed or was disallowed, with the reason
@@ -69,6 +76,7 @@ class Session {
   refusal: string | null = null;   // the institution's own site refused: blocked for automation
   ownBusy: string | null = null;   // the institution's own site is down or busy: try next run
   disallowed = 0;                  // addresses the model chose that robots.txt forbids
+  disallowedUrls = new Set<string>(); // and which ones
   otherRefusals = new Set<string>(); // other hosts that refused a source the model chose
   ownHosts: Set<string>;             // every host the institution was seen on (memory only)
   homeHosts: Set<string>;            // its configured home host, and landing hosts on its domain (kept)
@@ -82,7 +90,7 @@ class Session {
   sitemapsRead = 0;
   sitemapsSeen = new Set<string>();  // site map addresses asked for or landed on
 
-  constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string) {
+  constructor(ctx: MagellanContext, inst: InstitutionInput, visit: string, visitReason?: string) {
     this.ctx = ctx;
     this.inst = inst;
     const prev = ctx.state.institutions[String(inst.id)];
@@ -98,7 +106,7 @@ class Session {
     for (const [host, h] of Object.entries(ctx.state.refusedHosts ?? {})) {
       if (!ctx.fetcher.refusedHosts.has(host)) ctx.fetcher.refusedHosts.set(host, `${h.reason}, at ${h.at} (institution ${h.institutionId})`);
     }
-    this.report = { id: inst.id, visit, status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
+    this.report = { id: inst.id, visit, ...(visitReason ? { visitReason } : {}), status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
   }
 
   /** Keeps the own hosts and the run of down-or-busy runs in the institution's state. */
@@ -234,7 +242,7 @@ class Session {
       const c = this.cands.get(n);
       if (!c) { out.push(`[${n}] no such link`); continue; }
       const r = await this.get(c.url);
-      if (r.kind === 'disallowed') this.disallowed++;
+      if (r.kind === 'disallowed') { this.disallowed++; this.disallowedUrls.add(c.url); }
       if (r.kind !== 'ok') { out.push(`[${n}] not opened: ${r.reason}`); continue; }
       if (EXTENSION[formatOf(r.body, r.contentType)] !== 'html') {
         out.push(`[${n}] is a file (${r.contentType || 'unknown type'}), not a page; store it if it is a fee source`);
@@ -261,7 +269,7 @@ class Session {
       const c = this.cands.get(Number(d?.n));
       if (!c) { out.push(`[${d?.n}] no such link`); continue; }
       const r = await this.get(c.url);
-      if (r.kind === 'disallowed') this.disallowed++;
+      if (r.kind === 'disallowed') { this.disallowed++; this.disallowedUrls.add(c.url); }
       if (r.kind !== 'ok') { out.push(`[${c.n}] not stored: ${r.reason}`); continue; }
       const noindex = noindexReason(r.headers, r.body, PRODUCT_TOKEN, /html/.test(r.contentType));
       if (noindex) {
@@ -313,8 +321,9 @@ class Session {
 }
 
 /** Find, fetch and store one institution's fee sources. Updates `ctx.state` and returns a report. */
-export async function findSources(ctx: MagellanContext, inst: InstitutionInput, visit = 'find'): Promise<InstitutionReport> {
-  const s = new Session(ctx, inst, visit);
+export async function findSources(ctx: MagellanContext, inst: InstitutionInput, visit = 'find',
+  visitReason?: string): Promise<InstitutionReport> {
+  const s = new Session(ctx, inst, visit, visitReason);
   const home = await s.get(inst.homeUrl, true);
   if (home.kind === 'ok') {
     const html = /html/.test(home.contentType) ? home.body.toString('utf8') : '';
@@ -395,18 +404,65 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
     report.status = 'not_published'; tier = 5;
     why = 'no fee source found; checked again after 90 days';
   }
+  // A search again that keeps nothing usable, short of the site saying no, does not undo what an
+  // earlier search stored: those sources stay current, so the status says so and they stay on
+  // the 90-day refresh. An earlier source whose host has refused (in any run), or that robots.txt
+  // now forbids, does not count: it is marked, and the outcome above stands.
+  const prev = ctx.state.institutions[String(inst.id)];
+  const siteSaidNo = Boolean(s.refusal) || home.kind === 'disallowed';
+  const refusedEarlier = new Set<string>();
+  const earlier = !kept.length && !siteSaidNo ? usableEarlier(s, refusedEarlier, checkedAt) : [];
+  if (earlier.length) {
+    const hadPrimary = earlier.some((d) => d.role === 'primary');
+    const cause = report.status === 'not_published' ? 'no new fee source found' : why;
+    why = `this search stored nothing new (${cause}); the ${earlier.length} earlier sources stay current ` +
+      'and are re-fetched after 90 days';
+    report.status = hadPrimary ? 'found' : 'assembled';
+    const oldTier = prev?.sourceStatus === 'found' ? prev.findTier : null;
+    tier = !hadPrimary ? 4 : oldTier === 1 || oldTier === 2 ? oldTier : 2;
+  }
+  // A search cut short (the home page or the site down or busy) did not run the method: no stamp,
+  // so the next run tries it again.
+  const ranMethod = siteSaidNo || (home.kind === 'ok' && !s.ownBusy);
   const checked = `checked ${checkedAt}: home page ${home.kind}, ${s.cands.size} candidate links, ${report.fetches} fetches, ` +
     `${kept.length} sources stored, ${report.problems.length} problems`;
-  const prev = ctx.state.institutions[String(inst.id)];
   ctx.state.institutions[String(inst.id)] = {
     id: inst.id, name: inst.name, websiteUrl: inst.homeUrl, findTier: tier, sourceStatus: report.status,
     sourceCheckedAt: checkedAt, sourceNotes: [why, checked, report.note].filter(Boolean).join('. '),
+    findMethod: ranMethod ? MAGELLAN_FIND_METHOD : prev?.findMethod,
     seenHosts: prev?.seenHosts, busyRuns: prev?.busyRuns,
     // Nothing kept, and another site refused a source: a person should look, not "not published".
-    refusedElsewhere: !kept.length && s.otherRefusals.size ? [...s.otherRefusals].sort() : undefined,
+    refusedElsewhere: !kept.length && !earlier.length && (s.otherRefusals.size || refusedEarlier.size)
+      ? [...new Set([...s.otherRefusals, ...refusedEarlier])].sort() : undefined,
   };
   s.remember();
   return report;
+}
+
+/** The current sources an earlier search stored that may still be used: not refused by their
+ * host (marked now when the host refused in any run) and not now forbidden by robots.txt
+ * (superseded, noted). The hosts that refused go into `refused`. */
+function usableEarlier(s: Session, refused: Set<string>, at: string): DocumentRow[] {
+  const known = s.ctx.state.refusedHosts ?? {};
+  return currentDocuments(s.ctx.state, s.inst.id).filter((d) => {
+    const host = hostOf(d.url);
+    if (d.refusedAt || known[host] || s.otherRefusals.has(host)) {
+      if (!d.refusedAt) {
+        d.refusedAt = at;
+        d.refusedHost = host;
+        d.notes = [d.notes, `the host ${host} has refused automated visitors; not asked again; on the review list`]
+          .filter(Boolean).join('; ');
+      }
+      refused.add(d.refusedHost ?? host);
+      return false;
+    }
+    if (s.disallowedUrls.has(d.url)) {
+      d.role = 'superseded';
+      d.notes = [d.notes, `robots.txt now disallows it (${at}); not used`].filter(Boolean).join('; ');
+      return false;
+    }
+    return true;
+  });
 }
 
 /** Re-fetch each stored source older than 90 days; fresher ones are left alone. Same bytes: the
@@ -436,7 +492,7 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       if (noindex) s.report.problems.push(`noindex: ${r.url}: ${noindex}; not stored`);
       d.role = 'superseded';
       d.notes = [d.notes, `${noindex ? 'now asks not to be indexed' : 'gone'} at ${now}: ${why}`].filter(Boolean).join('; ');
-      return findSources(ctx, inst, `refresh, then find (${d.url}: ${why})`);
+      return findSources(ctx, inst, 'refresh_then_find', `${d.url}: ${why}`);
     }
     // Counted for a host other than the home host (an outage of the home host is busyRuns).
     if (r.kind === 'disallowed' || (r.kind === 'busy' && !s.isHome(r.host))) {
