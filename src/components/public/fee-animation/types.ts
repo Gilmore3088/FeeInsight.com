@@ -90,6 +90,12 @@ export type FeeScene = {
   left: FeeSceneActor;
   right: FeeSceneActor;
   charges: FeeSceneCharge[];
+  /**
+   * Illustrative dollar amounts the words use but the diagram does not draw (the balance in
+   * checking). Every dollar figure a reader sees must come from the scene's own amounts, so
+   * `scene-figures.test.ts` can re-derive it.
+   */
+  inputs?: number[];
   steps: FeeSceneStep[];
   /** The one thing to remember, shown on the poster and the end frame. */
   takeaway: string;

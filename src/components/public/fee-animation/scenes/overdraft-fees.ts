@@ -15,6 +15,7 @@ export const OVERDRAFT_FEES_SCENE: FeeScene = {
   title: "Paid, and a fee may apply.",
   left: { icon: "bank", label: "Your bank" },
   right: { icon: "store", label: "The biller" },
+  inputs: [40],
   charges: [{ id: "overdraft", label: "Overdraft fee", amount: 35, under: "left" }],
   steps: [
     {
