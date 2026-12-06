@@ -141,9 +141,35 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 | `found` or `assembled`, every source fetched within 90 days | Nothing |
 | A source fetched over 90 days ago | Re-fetch each such source; fresher ones are left alone. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410), or that now says noindex, is marked `superseded`, and the institution is searched again. A refusal by a host the institution was seen on blocks it; by an unrelated host, marks the row (see above). Anything else (busy, forbidden, out of fetch budget) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
-| `blocked_for_automation` | Nothing, ever, until a person clears it |
+| `blocked_for_automation` | Nothing until a person clears it, under the same find method |
+| `blocked_for_automation`, `not_published` or `assembled`, last searched by a different find method | Find again, whatever the date: a better search may reach what the last one missed. The run report says which method it replaced |
 
-`seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
+Each search stamps the institution with its find method, `findMethod` in `state.json`: the prompt
+version and the search code version (`MAGELLAN_FIND_METHOD` in `src/magellan/find.ts`, for example
+`magellan-prompt-2 magellan-find-2`). Bump `MAGELLAN_FIND_VERSION` when a change to the search code
+could reach a source the last search missed. An institution with a fee schedule `found` is not
+searched again for a new method; it stays on the 90-day rule, since the method only changes a
+search that found none. A search that finds the same file again keeps the same row (same content
+hash), so nothing is copied. A state saved before methods were stamped counts as a different method.
+
+What a search again can and cannot reach:
+- An institution blocked because its **own home host** refused (in `refusedHosts`) is not asked
+  again: the search stops at once, with no fetch and no model call, and it stays blocked. A
+  refusal is respected under every method; a person supplies the source.
+- An institution blocked by **another host** (a redirect or document host that refused) or by
+  **robots.txt** gets a real new attempt: the home host is asked again, and robots.txt is read again.
+- A search again that keeps nothing usable, short of the site saying no (a refusal, or robots.txt
+  disallowing the home page), leaves the earlier sources current, and the status stays `found` or
+  `assembled` (tier 4 when no main schedule is left), so they stay on the 90-day refresh. An earlier
+  source does not count when its host has refused in any run (the row is marked refused) or
+  robots.txt now forbids it (the row is superseded); with none left, the search's own outcome
+  stands (blocked, not published, or on the review list for a refusing host).
+- A search cut short (the home page or the site down or busy) does not stamp the new method, so
+  the next run tries it again.
+- Each institution's report gives the visit as a short kind (`find`, `refind`, `refresh`,
+  `refresh_then_find`) and the reason in `visitReason`.
+
+`findMethod`, `seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently

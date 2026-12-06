@@ -27,9 +27,6 @@ export interface ReadInput {
   sourceDocumentId: number;
   source: StandardSource;
   now: () => Date;
-  // Show Knox only the fee pages of a long document (fee-pages.ts). On unless turned off to
-  // compare runs; the quote check reads the whole text either way.
-  feePages?: boolean;
 }
 
 export interface Dropped { feeName: string; quote: string; price: string; problems: string[] }
@@ -154,14 +151,12 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
   };
   // Only the first message is built from the selection. Every check below (the quote check,
   // searches, the second look) reads input.source, the whole text.
-  let shown = input.source;
-  if (input.feePages !== false) {
-    const sel = selectFeePages(input.source);
-    out.selection = { linesIn: sel.linesIn, linesKept: sel.linesKept, pricedLines: sel.pricedLines, trimmed: sel.trimmed };
-    if (sel.readablePages === 0) { out.note = NO_READABLE_PAGE_NOTE; return out; }
-    if (sel.pricedLines === 0) { out.note = NO_PRICES_NOTE; out.notReadNoPrices = true; return out; }
-    shown = sel.source;
-  }
+  // Knox is shown only a long document's fee pages (fee-pages.ts); the quote check reads the whole text.
+  const sel = selectFeePages(input.source);
+  out.selection = { linesIn: sel.linesIn, linesKept: sel.linesKept, pricedLines: sel.pricedLines, trimmed: sel.trimmed };
+  if (sel.readablePages === 0) { out.note = NO_READABLE_PAGE_NOTE; return out; }
+  if (sel.pricedLines === 0) { out.note = NO_PRICES_NOTE; out.notReadNoPrices = true; return out; }
+  const shown = sel.source;
   const ex = excerpt(shown);
   if (!ex.text.trim()) { out.note = 'no line mentions a fee family; no model call made'; return out; }
 
