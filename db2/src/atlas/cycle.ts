@@ -22,7 +22,7 @@ import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
-import { chooseMainSources, MAIN_SOURCE_VERSION, type MainSourceResult } from '../hamilton/main-source.ts';
+import { choiceBasis, chooseMainSources, MAIN_SOURCE_VERSION, type MainSourceResult } from '../hamilton/main-source.ts';
 import { ocrConfirmationsFor } from '../hamilton/approvals.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
@@ -298,10 +298,12 @@ export async function runCycle(
   let mainSource: RunRecord['mainSource'] = null;
   if (darwinOut) {
     const ocrConfirmed = ocrConfirmationsFor(input.publishDir).confirmed;
-    const m = chooseMainSources(darwinOut.unpaired, documents, { now: now(), ocrConfirmed });
+    const basis = { now: now(), ocrConfirmed };
+    const m = chooseMainSources(darwinOut.unpaired, documents, basis);
     mainOnly = m;
     mainSource = {
       version: MAIN_SOURCE_VERSION, institutions: m.main.length, setAside: m.setAside.length,
+      waiting: m.waiting.length, basis: choiceBasis(basis),
       chosen: writeJson(stageDir, 'main-sources.json', m.main),
       setAsideFile: writeJson(stageDir, 'not-main-source.json', m.setAside),
     };
@@ -408,7 +410,8 @@ export async function runCycle(
     }
     const r = publishRun({
       run: { ...gate, key: { name: input.key.name } },
-      verdicts: mainOnly?.published ?? darwinOut.verdicts, documents, outDir: input.publishDir, now: now(),
+      verdicts: mainOnly?.published ?? darwinOut.verdicts, waiting: mainOnly?.waiting,
+      documents, outDir: input.publishDir, now: now(),
     });
     if (!r.published) {
       s.status = 'skipped';

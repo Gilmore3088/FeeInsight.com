@@ -93,7 +93,12 @@ export interface RunRecord {
    * `allSources` scores every fee Darwin kept, from every document, for comparison. */
   score: { knox: ScoreSummary | null; final: ScoreSummary | null; allSources?: ScoreSummary | null };
   /** Each institution's main source and the fees set aside from its other documents. */
-  mainSource?: { version: string; institutions: number; setAside: number; chosen: string; setAsideFile: string } | null;
+  mainSource?: {
+    version: string; institutions: number; setAside: number;
+    waiting: number;                 // set-aside fees held in Hamilton's list as WAITING (main-source.ts)
+    basis: { at: string; ocrConfirmations: number; ocrConfirmationsHash: string }; // what the choice used
+    chosen: string; setAsideFile: string;
+  } | null;
   gates: GateResult[];
   gatesPassed: boolean;              // precision, recall and coverage each at or above its gate
   barPassed: boolean;                // the gates, and no drop of over 1 point since the last run

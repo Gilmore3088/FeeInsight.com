@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { markTwins, type Verdict } from '../darwin/check.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { canGoLive } from '../fees/publish.ts';
-import { chooseMainSources, MAIN_SOURCE_VERSION } from './main-source.ts';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { choiceBasis, chooseMainSources, MAIN_SOURCE_VERSION, WAITING } from './main-source.ts';
+import { ocrKey } from './rule.ts';
+import { publishRun } from './publish.ts';
 import type { DocumentInfo } from './rule.ts';
 
 const NOW = new Date('2026-12-06T12:00:00Z');
@@ -53,7 +58,7 @@ test('should_publish_only_the_document_that_would_publish_the_most_fees_and_set_
   const one = mainOf(r, 1);
   assert.deepEqual([one.sourceDocumentId, one.publishable, one.kept, one.candidates], [10, 2, 2, 2]);
   assert.match(one.why, /most fees publishable/);
-  assert.equal(MAIN_SOURCE_VERSION, 'main-source-2');
+  assert.equal(MAIN_SOURCE_VERSION, 'main-source-3');
 });
 
 test('should_rank_by_fees_hamilton_would_publish_so_an_all_held_source_never_wins', () => {
@@ -132,4 +137,58 @@ test('should_give_the_same_choice_whatever_order_the_verdicts_come_in', () => {
   const verdicts = [v(1, 30, 'atm'), v(1, 10, 'nsf'), v(1, 20, 'overdraft')];
   assert.equal(choose(verdicts).main[0].sourceDocumentId, 10);
   assert.equal(choose([...verdicts].reverse()).main[0].sourceDocumentId, 10);
+});
+
+test('should_record_every_candidate_with_its_counts_and_the_runner_ups_publishable_fees', () => {
+  const verdicts = [
+    v(1, 10, 'nsf'), v(1, 10, 'atm'), v(1, 20, 'nsf', { reason: 'incomplete_audience' }), v(1, 20, 'atm'),
+  ];
+  const one = mainOf(choose(verdicts), 1);
+  assert.equal(one.runnerUpPublishable, 1);
+  assert.deepEqual(one.ranked.map((c) => [c.sourceDocumentId, c.kept, c.publishable, c.heldByReason]),
+    [[10, 2, 2, {}], [20, 2, 1, { incomplete_audience: 1 }]]);
+  assert.equal(mainOf(choose([v(2, 30, 'nsf')]), 2).runnerUpPublishable, null);
+});
+
+test('should_list_held_fees_of_a_document_that_kept_more_as_waiting_and_never_publish_them', () => {
+  // Document 10 kept 3 fees, all held; document 20 kept 1 that publishes, so it is chosen. The 3
+  // must reach Hamilton's held list, or nobody is asked about them and 10 never wins.
+  const held = ['nsf', 'atm', 'overdraft'].map((f) => v(1, 10, f, { reason: 'incomplete_audience' }));
+  const verdicts = [...held, v(1, 20, 'nsf'), v(1, 30, 'atm', { reason: 'incomplete_audience' })];
+  const docs = docsFor(verdicts);
+  const r = chooseMainSources(verdicts, docs, { now: NOW });
+  assert.equal(mainOf(r, 1).sourceDocumentId, 20);
+  // Document 30 kept no more than the main source: its held fee does not wait.
+  assert.deepEqual(r.waiting.map((h) => h.sourceDocumentId), [10, 10, 10]);
+  assert.ok(r.waiting.every((h) => h.reasons.includes('incomplete_audience') && h.reasons.includes(WAITING)));
+  const outDir = mkdtempSync(join(tmpdir(), 'main-source-'));
+  const run = { runId: 'atlas-main-1', status: 'complete', gatesPassed: true, startedAt: NOW.toISOString() };
+  const p = publishRun({ run, verdicts: r.published, waiting: r.waiting, documents: docs, outDir, now: NOW });
+  assert.ok(p.published, JSON.stringify(p));
+  const version = join(outDir, readdirSync(outDir).find((f) => f.startsWith('atlas-main-1'))!);
+  const catalog = JSON.parse(readFileSync(join(version, 'catalog.json'), 'utf8'));
+  const heldFile = JSON.parse(readFileSync(join(version, 'held.json'), 'utf8'));
+  assert.deepEqual(catalog.fees.map((f: { sourceDocumentId: number }) => f.sourceDocumentId), [20]);
+  assert.equal(heldFile.held.filter((h: { reasons: string[] }) => h.reasons.includes(WAITING)).length, 3);
+  assert.equal(p.published && p.summary.counts.heldOnOtherSource, 3);
+});
+
+test('should_flip_the_choice_once_a_person_confirms_the_scanned_pages', () => {
+  const scanned = [v(2, 30, 'nsf', { page: 1 }), v(2, 30, 'atm', { page: 1 })];
+  const verdicts = [...scanned, v(2, 40, 'nsf')];
+  const docs = { 30: { ocrPages: [1] } };
+  const before = chooseMainSources(verdicts, docsFor(verdicts, docs), { now: NOW });
+  assert.equal(mainOf(before, 2).sourceDocumentId, 40);
+  assert.equal(before.waiting.length, 2);
+  assert.ok(before.waiting.every((h) => h.reasons.includes('ocr_unconfirmed')));
+  const ocrConfirmed = new Set(scanned.map((x) => ocrKey(x.record)));
+  const after = chooseMainSources(verdicts, docsFor(verdicts, docs), { now: NOW, ocrConfirmed });
+  assert.equal(mainOf(after, 2).sourceDocumentId, 30);
+  assert.deepEqual(after.waiting, []);
+  assert.deepEqual(after.setAside.map((x) => x.verdict.record.sourceDocumentId), [40]);
+  // The choice records what it used, so it can be made again.
+  const basis = choiceBasis({ now: NOW, ocrConfirmed });
+  assert.equal(basis.at, NOW.toISOString());
+  assert.equal(basis.ocrConfirmations, 2);
+  assert.notEqual(basis.ocrConfirmationsHash, choiceBasis({ now: NOW }).ocrConfirmationsHash);
 });

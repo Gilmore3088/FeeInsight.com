@@ -26,7 +26,7 @@ const { values } = parseArgs({ options: {
   run: { type: 'string' }, key: { type: 'string' }, magellan: { type: 'string' }, publish: { type: 'string' },
 } });
 if (!values.run || !values.key) {
-  console.error('usage: --run <atlas run folder> --key <practice key.json> [--magellan <folder>]');
+  console.error('usage: --run <atlas run folder> --key <practice key.json> [--magellan <folder>] [--publish <Hamilton folder>]');
   process.exit(2);
 }
 const read = (name: string) => JSON.parse(readFileSync(join(values.run!, name), 'utf8'));
@@ -35,6 +35,8 @@ const runFolder = values.run.replace(/\/+$/, '');
 const record = JSON.parse(readFileSync(`${runFolder}.json`, 'utf8')) as { startedAt: string };
 const now = new Date(record.startedAt);
 const twinned = read('darwin-verdicts.json') as Verdict[];
+// Darwin's twin rule overwrote each twin's verdict; its original reason (a flag such as
+// incomplete_audience) is not saved, so a twin is read back as kept with `confirmed`.
 const verdicts = twinned.map((v): Verdict => (v.reason === 'twin' ? { ...v, verdict: 'kept', reason: 'confirmed' } : v));
 const docs = read('documents.json') as Record<string, DocumentInfo>;
 if (values.magellan) {
@@ -62,6 +64,12 @@ const publishing = (vs: Verdict[]) => {
   return new Set([...s.fees, ...s.rates].map((f) => f.institutionId)).size;
 };
 console.log(`institutions Hamilton would publish: all sources ${publishing(twinned)}, main source ${publishing(m.published)}`);
+const outKept = m.main.filter((x) => x.ranked.slice(1).some((c) => c.kept > x.kept));
+const waitingBy: Record<string, number> = {};
+for (const r of m.waiting.flatMap((h) => h.reasons)) waitingBy[r] = (waitingBy[r] ?? 0) + 1;
+console.log(`institutions whose main source kept fewer fees than another document: ${outKept.length} `
+  + `(${outKept.map((x) => `${x.institutionId} ${x.kept}/${Math.max(...x.ranked.map((c) => c.kept))}`).join(', ')})`);
+console.log(`set-aside fees waiting in held.json: ${m.waiting.length} ${JSON.stringify(waitingBy)}`);
 const byWhy = new Map<string, number>();
 for (const x of many) {
   const k = x.why.replace(/\s*\(.*\)/, '');

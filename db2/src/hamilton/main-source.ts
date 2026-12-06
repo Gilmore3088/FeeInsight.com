@@ -4,21 +4,33 @@
 // `not_main_source`: listed in the run, never published and not scored. James decided this on
 // 2026-12-06. Rules are in docs/hamilton.md, "One source per institution".
 
+import { createHash } from 'node:crypto';
 import { markTwins, type Verdict } from '../darwin/check.ts';
-import { decide, type DocumentInfo } from './rule.ts';
+import { decide, type DocumentInfo, type HeldFee } from './rule.ts';
 
-export const MAIN_SOURCE_VERSION = 'main-source-2';
+export const MAIN_SOURCE_VERSION = 'main-source-3';
 
-/** The source chosen for one institution, and why. */
-export interface MainSource {
-  institutionId: number;
+/** The hold added to a held fee on a document that would outrank the chosen main source once its own
+ * holds are lifted (a confirmed page, a decided flag): it waits in held.json, so a person is asked. */
+export const WAITING = 'main_source_once_confirmed';
+
+/** One candidate document, as it would publish were it the main source. */
+export interface CandidateCounts {
   sourceDocumentId: number;
-  publishable: number; // fees Hamilton would publish from it today, were it the main source
-  kept: number;        // fees Darwin kept from it, after the twin rule within the institution
-  families: number;    // distinct fee families among the kept fees
-  primary: boolean;    // Magellan labelled it the institution's primary source
-  candidates: number;  // documents of the institution with at least one kept fee
+  publishable: number;                 // fees Hamilton would publish from it today
+  kept: number;                        // fees Darwin kept from it, after the twin rule within it
+  families: number;                    // distinct fee families among the kept fees
+  primary: boolean;                    // Magellan labelled it the institution's primary source
+  heldByReason: Record<string, number>; // kept fees Hamilton would hold, by each hold reason
+}
+
+/** The source chosen for one institution, why, and every candidate in rank order (first is chosen). */
+export interface MainSource extends CandidateCounts {
+  institutionId: number;
+  candidates: number;                  // documents of the institution with at least one kept fee
+  runnerUpPublishable: number | null;  // the next candidate's publishable fees, null when none
   why: string;
+  ranked: CandidateCounts[];
 }
 
 /** A kept fee that is not published because it is not from its institution's main source. */
@@ -30,23 +42,33 @@ export interface MainSourceResult {
    * alone, so a fee printed on both the main source and another document stays on the main one. */
   published: Verdict[];
   setAside: SetAsideFee[];
+  /** Set-aside fees Hamilton holds on a document that would outrank the main source were its holds
+   * lifted: they go to held.json with WAITING added, so a person is asked. Never published. */
+  waiting: HeldFee[];
 }
 
 export interface MainSourceOptions { now: Date; ocrConfirmed?: ReadonlySet<string> }
 
-type Candidate = Omit<MainSource, 'candidates' | 'why'>;
+/** What a choice was made with, so a past choice can be made again: the time holds were judged at
+ * and the OCR confirmations used (their count and a hash of their keys). */
+export function choiceBasis(o: MainSourceOptions): { at: string; ocrConfirmations: number; ocrConfirmationsHash: string } {
+  const keys = [...(o.ocrConfirmed ?? [])].sort();
+  const hash = createHash('sha256').update(keys.join('\n')).digest('hex').slice(0, 16);
+  return { at: o.now.toISOString(), ocrConfirmations: keys.length, ocrConfirmationsHash: hash };
+}
+
 const ORDER = ['publishable', 'kept', 'families'] as const;
 const WORDS = { publishable: 'fees publishable', kept: 'fees kept', families: 'fee families' };
 
 /** Most fees Hamilton would publish (a held fee does not count), then most kept, then more fee
  * families, then Magellan's primary, then the lower id: a fixed order, so the same verdicts always
  * choose the same source. The practice key is never read. */
-function better(a: Candidate, b: Candidate): number {
+function better(a: CandidateCounts, b: CandidateCounts): number {
   for (const k of ORDER) if (a[k] !== b[k]) return b[k] - a[k];
   return Number(b.primary) - Number(a.primary) || a.sourceDocumentId - b.sourceDocumentId;
 }
 
-function why(best: Candidate, next: Candidate | undefined): string {
+function why(best: CandidateCounts, next: CandidateCounts | undefined): string {
   if (!next) return 'the only document with kept fees';
   const tied: string[] = [];
   for (const k of ORDER) {
@@ -79,20 +101,39 @@ export function chooseMainSources(
     perDoc.set(sourceDocumentId, [...(perDoc.get(sourceDocumentId) ?? []), v]);
   }
   const main: MainSource[] = [];
+  const waiting: HeldFee[] = [];
   const chosen = new Map<number, number>();
   for (const [institutionId, perDoc] of [...byInst.entries()].sort((a, b) => a[0] - b[0])) {
-    const ranked: Candidate[] = [...perDoc.entries()].map(([sourceDocumentId, own]) => {
+    const held = new Map<number, HeldFee[]>();
+    const ranked: CandidateCounts[] = [...perDoc.entries()].map(([sourceDocumentId, own]) => {
       const kept = markTwins(own).filter((v) => v.verdict === 'kept');
-      const kinds = kept.map((v) => decide(v, docOf(sourceDocumentId), o.now, o.ocrConfirmed).kind);
+      const decisions = kept.map((v) => decide(v, docOf(sourceDocumentId), o.now, o.ocrConfirmed));
+      const rows = decisions.flatMap((d) => (d.kind === 'held' ? [d.row] : []));
+      held.set(sourceDocumentId, rows);
+      const heldByReason: Record<string, number> = {};
+      for (const r of rows.flatMap((h) => h.reasons)) heldByReason[r] = (heldByReason[r] ?? 0) + 1;
       return {
-        institutionId, sourceDocumentId, kept: kept.length,
-        publishable: kinds.filter((k) => k === 'fee' || k === 'rate').length,
-        families: new Set(kept.map((v) => v.family)).size,
-        primary: docOf(sourceDocumentId)?.role === 'primary',
+        sourceDocumentId, kept: kept.length, families: new Set(kept.map((v) => v.family)).size,
+        publishable: decisions.filter((d) => d.kind === 'fee' || d.kind === 'rate').length,
+        primary: docOf(sourceDocumentId)?.role === 'primary', heldByReason,
       };
     }).sort(better);
-    chosen.set(institutionId, ranked[0].sourceDocumentId);
-    main.push({ ...ranked[0], candidates: ranked.length, why: why(ranked[0], ranked[1]) });
+    const [best, next] = ranked;
+    chosen.set(institutionId, best.sourceDocumentId);
+    main.push({
+      institutionId, ...best, candidates: ranked.length, runnerUpPublishable: next?.publishable ?? null,
+      why: why(best, next), ranked,
+    });
+    // A candidate that would rank first if every fee it kept could publish (the main source as it is).
+    for (const c of ranked.slice(1).filter((x) => better({ ...x, publishable: x.kept }, best) < 0)) {
+      for (const h of held.get(c.sourceDocumentId)!) {
+        waiting.push({
+          ...h, reasons: [...h.reasons, WAITING],
+          note: `${h.note}; document ${c.sourceDocumentId} kept ${c.kept} fees, the main source `
+            + `${best.sourceDocumentId} publishes ${best.publishable}: once its holds are lifted it would be the main source`,
+        });
+      }
+    }
   }
   const stay: Verdict[] = [];
   const setAside: SetAsideFee[] = [];
@@ -103,5 +144,5 @@ export function chooseMainSources(
     if (aside) setAside.push({ reason: 'not_main_source', mainSourceDocumentId: mainId, verdict: v });
     else stay.push(v);
   }
-  return { main, published: markTwins(stay), setAside };
+  return { main, published: markTwins(stay), setAside, waiting };
 }
