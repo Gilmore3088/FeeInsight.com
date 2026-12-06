@@ -8,7 +8,7 @@ import { FileLedger } from '../model/file-ledger.ts';
 import type { KeyFile, KeyLine } from '../deming/key-file.ts';
 import type { Case } from '../deming/casebook.ts';
 import {
-  CAP_USD, cycleClient, readCasebook, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
+  CAP_USD, PAUSE_AT_USD, cycleClient, readCasebook, refuseSealedKey, refuseSealedPath, runCycle, type CycleInput,
 } from './cycle.ts';
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
 import { loadSuppliedFiles } from './supplied.ts';
@@ -211,8 +211,8 @@ test('should_flag_a_drop_of_more_than_one_point_against_the_previous_run', async
 });
 
 test('should_stop_cleanly_and_say_where_when_the_pause_point_is_reached', async () => {
-  // Spent before the cycle: $200, the pause point. The first call is refused.
-  const { input, ledger, requests } = setup({ spentBefore: 200 });
+  // Spent before the cycle: the pause point. The first call is refused.
+  const { input, ledger, requests } = setup({ spentBefore: PAUSE_AT_USD });
   const { record } = await runCycle(input);
   ledger.release();
   assert.equal(requests.length, 0);
@@ -290,7 +290,7 @@ test('should_refuse_a_cycle_budget_above_the_pause_point', () => {
   const dir = mkdtempSync(join(tmpdir(), 'atlas-'));
   const ledger = new FileLedger(join(dir, 'ledger.jsonl'));
   const transport = fakeTransport().transport;
-  assert.throws(() => cycleClient({ transport, prices: PRICES, ledger, budgetUsd: 250, now }), /at most \$200/);
+  assert.throws(() => cycleClient({ transport, prices: PRICES, ledger, budgetUsd: PAUSE_AT_USD + 50, now }), new RegExp(`at most \\$${PAUSE_AT_USD}`));
   ledger.release();
 });
 
@@ -533,7 +533,7 @@ test('should_give_file_ids_by_institution_and_keep_text_ids_below_the_file_range
 
 test('should_stop_in_magellan_at_the_pause_and_send_nothing_after_the_refusal', async () => {
   const web = siteWeb();
-  const { input, ledger, outDir, requests } = setup({ spentBefore: 200 });
+  const { input, ledger, outDir, requests } = setup({ spentBefore: PAUSE_AT_USD });
   let webAtRefusal: number | null = null;
   const record0 = ledger.record.bind(ledger);
   ledger.record = (e) => {

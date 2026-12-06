@@ -1,7 +1,7 @@
 // Run one Atlas cycle on the practice key. Run from db2/.
 //   node src/atlas/cli.ts --texts <texts.json> --key <practice key.json> --ledger out/ledger.jsonl
 //     --model <id> --input-price <usd per million> --output-price <usd per million>
-//     --budget-usd <n, at most 200> [--out out/atlas] [--casebook casebook] [--root ..]
+//     --budget-usd <n, at most 400> [--out out/atlas] [--casebook casebook] [--root ..]
 //     [--institutions <list.json> --contact <email or web address> [--magellan-out out/magellan]]
 //     [--publish-out out/hamilton] [--key-texts <texts the key was recorded from>]
 //     [--supplied-files <dir>]

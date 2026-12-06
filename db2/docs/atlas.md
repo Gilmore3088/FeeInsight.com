@@ -111,8 +111,8 @@ document.
 
 ## Money
 One cycle uses one model wrapper over one ledger file, so Magellan, Knox and Darwin share the
-$400 cap and $200 pause James approved. The cycle also has its own budget (`--budget-usd`, at
-most $200): it becomes a lower pause point on the same wrapper, counted from what the ledger
+$400 cap James approved and the $400 pause point (raised from $200 on 2026-12-06). The cycle also has its own budget (`--budget-usd`, at
+most the pause point): it becomes a lower pause point on the same wrapper, counted from what the ledger
 already holds. When the wrapper refuses a call at the cap or the pause, Atlas stops the cycle:
 
 - no more calls go out from any stage;
