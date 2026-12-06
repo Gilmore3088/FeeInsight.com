@@ -725,6 +725,25 @@ CRA page surfaced; 61's "Schedule of Fees" link was still not found (its forms p
 fee-document link; why is not yet known, possibly a script-built list, tier 3). The real model's choice and the score change wait on a paid run.
 Not changed: noindex handling (needs James), the quote check, Deming.
 
+## One source per institution (2026-12-06, branch db2/one-source-per-institution)
+James's decision of 2026-12-06: publish fees from one source per institution, "but not all
+institutions have a fee schedule. some just have a fee web page". Hamilton's `main-source.ts`,
+plain code after Darwin: the document that would publish the most fees today (held fees do not
+count), then most kept fees, then more fee families, then Magellan's primary label, then the lower
+id; never the practice key, never the format. The choice is made before Darwin's twin and reprint
+rule, which then runs on what is kept, so a reprinted fee stays on the main source. Other
+documents' kept fees are set aside as `not_main_source` and listed; held fees on a document that
+would win once confirmed stay in `held.json` as `main_source_once_confirmed`, so a person is still
+asked. `main-sources.json` ranks every candidate with its counts. `score.final` and the gates
+score the main source's kept fees (holds not applied); `score.allSources` keeps the old score
+beside it. Magellan's label now rides on each file and in `documents.json`. Free re-score of
+`atlas-2026-12-01T08-04-24-666Z` (`scripts/main-source-rescore.ts`; saved `twin` verdicts read back
+as kept, labels from Magellan's state today, holds at the run's start): all sources P 66.4% R 67.2%
+C 90.3%; main source only P 78.4% R 61.6% C 90.3%; 56 institutions, 46 with more than one source;
+508 fees set aside, 78 of them waiting in `held.json` (58 OCR, 20 incomplete audience; 408, 7346
+and 8565 chose a smaller document whose fees publish); institutions with a published fee 56 either way. The first publish will need
+James's approval of removals over the 10% limit (`approvals.json`).
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.

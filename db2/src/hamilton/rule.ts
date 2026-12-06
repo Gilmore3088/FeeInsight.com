@@ -55,6 +55,8 @@ export type Origin = 'stored_text' | 'stored_file' | 'person_supplied' | 'casebo
 export interface DocumentInfo {
   institutionId: number; fetchedAt: string | null; origin: Origin;
   ocrPages?: number[];           // pages whose text was read from the image (Rosetta's OCR)
+  role?: string | null;          // Magellan's label for a fetched file (primary, supporting, ...)
+  format?: string | null;        // a stored file's format (text_pdf, html, ...)
 }
 
 /** One published dollar fee (flat, range, free or varies). */

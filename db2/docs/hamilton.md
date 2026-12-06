@@ -23,6 +23,54 @@ sealed-key score is not wired yet.
 `barPassed` (no drop of more than 1 point since the last run) is written into the summary but does
 not block publishing, as Atlas does not yet fail a run on a drop. James decides when it should.
 
+## One source per institution (`main-source.ts`)
+James decided on 2026-12-06 that fees are published from one source per institution: its main fee
+source. That may be a PDF fee schedule, a fee web page (some institutions publish no schedule) or
+a file a person supplied. The format never decides. Plain code, no model, run by Atlas right
+after Darwin and before Deming's score:
+
+1. For each institution, every document with at least one fee Darwin kept is a candidate. Each is
+   ranked as it would publish if it were the main source: Darwin's twin and reprint rule applied
+   to its own fees, then this file's publish rule (`decide` in `rule.ts`) to each kept fee.
+2. The main source is the one with the most fees Hamilton would publish today: a fee held (a
+   flag waiting on James, an unconfirmed scanned page, an old or unknown fetch date) does not
+   count. On a tie: most fees kept, then more fee families, then the one Magellan labelled the
+   institution's primary source, then the lower document id. The practice key is never read: it
+   is only for scoring. So an institution whose largest document is all held still publishes from
+   another one.
+3. Fees Darwin kept from the institution's other documents are set aside with the reason
+   `not_main_source`. They are listed in the run folder (`not-main-source.json`, with the main
+   source each lost to), never published and not in the final score. Each choice and why is in
+   `main-sources.json`, with every candidate in rank order and its fees kept, publishable and held
+   by reason, and the runner-up's publishable count; the run record's `mainSource` points to both
+   files and records what the choice used (`basis`: the time holds were judged at, and the count
+   and a hash of the OCR confirmations).
+4. A held fee on a set-aside document is not lost when that document would rank first once its
+   holds were lifted (all its kept fees publishable, the main source as it is). Such fees go to
+   `held.json` with the extra reason `main_source_once_confirmed`, so a person is still asked to
+   confirm the page or decide the flag; they are never published from this run. Once confirmed,
+   the next run chooses that document. Held fees on a document that could not win even then stay
+   only in `not-main-source.json`.
+5. The choice is made on Darwin's verdicts before its twin and reprint rule, and the rule then runs
+   on what is kept. Run first, it can keep a reprinted fee's copy on a document that is then set
+   aside, and the fee would be published nowhere.
+6. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
+
+Darwin's own files (`darwin-verdicts.json`, `darwin-report.json`), `score.allSources` and Deming's
+step audit still show Darwin's twin rule run across all documents, so a fee Hamilton publishes
+from the main source can show there as rejected `twin` of its copy on another document.
+
+Deming's `score.final` (and so the gates) scores every fee Darwin kept from each institution's
+main source. Hamilton's holds are not applied to it: a held fee on the main source is scored, as
+before this rule. Every fee Darwin kept, from every document, is still scored as
+`score.allSources`, with the split by source document on it, so the cost of the rule in recall
+stays visible. The version is `main-source-3` in the run record's `versions`.
+
+The first publish after this rule will usually be refused by the removal limit
+(`MAX_REMOVED_SHARE`, 10% of an institution's published fees in one version, `carry.ts`), since
+fees from other documents leave the catalog. Approving those removals in `approvals.json` is
+James's decision; nothing approves them automatically.
+
 ## Which fees publish (`rule.ts`)
 Every fee Darwin gave a verdict to is counted once, in exactly one place:
 
@@ -32,6 +80,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 | From a casebook excerpt | counted as `caseTextFees`; never published (an excerpt is a test) |
 | From a person-supplied file (origin `person_supplied`) | no special trust: every row below applies as to a fetched file, with the date the person got it as the fetch date |
 | Kept, flag `disputed_type` or `incomplete_audience` | `held.json`, until James decides |
+| Kept and held on a set-aside document that would be the main source once confirmed | `held.json`, its holds plus `main_source_once_confirmed`; counted as `heldOnOtherSource` |
 | Kept, quoted from a page read from a scan (OCR) | `held.json`, `ocr_unconfirmed`, until a person confirms it |
 | Kept, but not passed today's quote check (`canGoLive` in `src/fees/publish.ts`) | `held.json`, `quote_check_not_current` |
 | Kept, document fetched more than 90 days ago | `held.json`, `fetched_over_90_days` |

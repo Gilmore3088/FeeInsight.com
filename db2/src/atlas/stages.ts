@@ -199,6 +199,9 @@ export async function knoxStage(
 
 export interface DarwinOut {
   verdicts: Verdict[];
+  /** The same verdicts before the twin and reprint rule (markTwins): Hamilton's one-source rule
+   * chooses from these and applies the rule only to what it keeps (src/hamilton/main-source.ts). */
+  unpaired: Verdict[];
   fees: FeeLine[];
   documents: Record<string, unknown>[];
   counts: Record<string, number>;
@@ -248,6 +251,7 @@ export async function darwinStage(
       }
     }
   });
+  const unpaired = [...verdicts];
   verdicts.splice(0, verdicts.length, ...markTwins(verdicts));
   const keptNow = keptByDocument(verdicts);
   for (const d of documents) if (typeof d.kept === 'number') d.kept = keptNow.get(d.textId as number) ?? 0;
@@ -261,7 +265,7 @@ export async function darwinStage(
     const detail = `${records.length} fees in but ${verdicts.length} verdicts out`;
     failures.push({ item: 'all fees', detail });
   }
-  return { verdicts, fees, documents, counts, failures };
+  return { verdicts, unpaired, fees, documents, counts, failures };
 }
 
 // ---- Deming: the score and the casebook, from Deming's own code --------------------------------

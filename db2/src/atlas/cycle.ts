@@ -22,6 +22,8 @@ import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
+import { choiceBasis, chooseMainSources, MAIN_SOURCE_VERSION, type MainSourceResult } from '../hamilton/main-source.ts';
+import { ocrConfirmationsFor } from '../hamilton/approvals.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
 import type { KnoxDocReport } from '../deming-audit/text.ts';
@@ -230,13 +232,16 @@ export async function runCycle(
       s.note = `person-supplied sources off the institution's site: ${supplied.mismatches.map((m) => `${m.item}: ${m.detail}`).join('; ')}`;
     }
     const suppliedIds = new Set(supplied.files.map((f) => f.sourceDocumentId));
+    const fileInfo = new Map([...files, ...supplied.files].map((f) => [f.sourceDocumentId, f]));
     // Whose each document is, when it was fetched and where it came from: Hamilton's input.
     for (const d of docs) {
       const origin = caseIds.has(d.textId) ? 'casebook' : suppliedIds.has(d.textId) ? 'person_supplied'
         : d.textId >= FILE_ID_BASE ? 'stored_file' : 'stored_text';
       const ocrPages = d.source.pages.filter((p) => p.method === 'ocr_tesseract' && p.page != null).map((p) => p.page!);
+      const f = fileInfo.get(d.textId);
       documents[d.textId] = {
         institutionId: d.institutionId, fetchedAt: d.fetchedAt, origin, ...(ocrPages.length ? { ocrPages } : {}),
+        ...(f ? { format: f.format, ...(f.role ? { role: f.role } : {}) } : {}),
       };
     }
     s.outputs = { documents: writeJson(stageDir, 'documents.json', documents) };
@@ -284,7 +289,24 @@ export async function runCycle(
   });
   const darwinOut = darwin as DarwinOut | null;
 
-  const score: RunRecord['score'] = { knox: null, final: null };
+  // Hamilton's one-source rule (src/hamilton/main-source.ts), plain code: each institution's main
+  // source is the one that would publish the most fees; fees from its other documents are set
+  // aside, listed in not-main-source.json, never published and not in the final score.
+  let mainOnly: MainSourceResult | null = null;
+  let mainSource: RunRecord['mainSource'] = null;
+  if (darwinOut) {
+    const ocrConfirmed = ocrConfirmationsFor(input.publishDir).confirmed;
+    const basis = { now: now(), ocrConfirmed };
+    const m = chooseMainSources(darwinOut.unpaired, documents, basis);
+    mainOnly = m;
+    mainSource = {
+      version: MAIN_SOURCE_VERSION, institutions: m.main.length, setAside: m.setAside.length,
+      waiting: m.waiting.length, basis: choiceBasis(basis),
+      chosen: writeJson(stageDir, 'main-sources.json', m.main),
+      setAsideFile: writeJson(stageDir, 'not-main-source.json', m.setAside),
+    };
+  }
+  const score: RunRecord['score'] = { knox: null, final: null, allSources: null };
   let bySource: BySource | undefined;
   await stage('deming', { key: input.keyPath, keyName: input.key.name }, (s) => {
     if (!knoxOut || !darwinOut) {
@@ -294,11 +316,13 @@ export async function runCycle(
     }
     // Only fees read from practice texts are scored; case texts are left out.
     score.knox = summarize(input.key, toLines(knoxOut.records.filter(isPractice)));
-    score.final = summarize(input.key, toLines(darwinOut.verdicts.filter(isPractice)));
-    // Measurement only: the same final fees split by the document they came from. Not gated.
+    const published = (mainOnly?.published ?? darwinOut.verdicts).filter(isPractice);
+    score.final = summarize(input.key, toLines(published));
+    score.allSources = summarize(input.key, toLines(darwinOut.verdicts.filter(isPractice)));
+    // Measurement only: every kept fee split by the document it came from. Not gated.
     bySource = scoreBySource(input.key, darwinOut.verdicts.filter(isPractice),
       matchDocuments(input.key, docs.filter((d) => !caseIds.has(d.textId))));
-    score.final.bySource = bySource;
+    score.allSources.bySource = bySource;
     s.counts = {
       keyLines: score.final.keyLines, knoxFees: score.knox.readerFees,
       finalFees: score.final.readerFees, matched: score.final.matched,
@@ -306,9 +330,10 @@ export async function runCycle(
       // Precision (percent) with every fee left out on an unscored key line counted as an error.
       worstCasePrecisionPct: Math.round(1000 * (score.final.precisionWorstCase ?? 0)) / 10,
       ownDocumentFees: bySource.url.own.fees, otherDocumentFees: bySource.url.other.fees,
+      allSourcesFees: score.allSources.readerFees, notMainSourceFees: mainOnly?.setAside.length ?? 0,
     };
-    s.note = 'Gates are judged on the final fees (after Darwin); '
-      + 'Knox\'s own score is kept beside it.';
+    s.note = 'Gates are judged on the final fees: every fee Darwin kept from each institution\'s main '
+      + 'source, Hamilton\'s holds not applied. Knox\'s own score and the all-sources score are kept beside it.';
   });
 
   // Deming's step audit: every key line and every extra traced to the step that lost or made it.
@@ -383,7 +408,8 @@ export async function runCycle(
     }
     const r = publishRun({
       run: { ...gate, key: { name: input.key.name } },
-      verdicts: darwinOut.verdicts, documents, outDir: input.publishDir, now: now(),
+      verdicts: mainOnly?.published ?? darwinOut.verdicts, waiting: mainOnly?.waiting,
+      documents, outDir: input.publishDir, now: now(),
     });
     if (!r.published) {
       s.status = 'skipped';
@@ -413,8 +439,9 @@ export async function runCycle(
     model: input.model,
     versions: {
       knoxPrompt: KNOX_PROMPT_VERSION, knoxFeePages: feePagesVersion, darwinPrompt: DARWIN_PROMPT_VERSION,
-      converter: CONVERTER_VERSION, quoteCheck: QUOTE_CHECK_VERSION,
+      converter: CONVERTER_VERSION, quoteCheck: QUOTE_CHECK_VERSION, mainSource: MAIN_SOURCE_VERSION,
     },
+    mainSource,
     key: {
       path: input.keyPath, name: input.key.name, kind: input.key.kind,
       institutions: input.key.institutions.length, lines: input.key.lines.length,
