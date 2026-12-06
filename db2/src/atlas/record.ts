@@ -88,7 +88,11 @@ export interface RunRecord {
     ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number;
   };
   stages: StageRecord[];
-  score: { knox: ScoreSummary | null; final: ScoreSummary | null };
+  /** `final` scores what Hamilton would publish: one source per institution (src/hamilton/main-source.ts).
+   * `allSources` scores every fee Darwin kept, from every document, for comparison. */
+  score: { knox: ScoreSummary | null; final: ScoreSummary | null; allSources?: ScoreSummary | null };
+  /** Each institution's main source and the fees set aside from its other documents. */
+  mainSource?: { version: string; institutions: number; setAside: number; chosen: string; setAsideFile: string } | null;
   gates: GateResult[];
   gatesPassed: boolean;              // precision, recall and coverage each at or above its gate
   barPassed: boolean;                // the gates, and no drop of over 1 point since the last run
@@ -115,6 +119,7 @@ export interface FileDocument {
   url?: string | null;             // the address Magellan fetched it from, or a person got it from
   origin?: 'person_supplied';      // set only for a file a person supplied (supplied.ts)
   sourceUrl?: string;              // where a person-supplied file came from (the same as url)
+  role?: string | null;            // Magellan's label for it (primary, supporting, ...), when known
 }
 
 /** A text already taken from a document elsewhere (the read-only copy): the shape Knox's and

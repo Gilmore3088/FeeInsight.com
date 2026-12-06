@@ -23,6 +23,27 @@ sealed-key score is not wired yet.
 `barPassed` (no drop of more than 1 point since the last run) is written into the summary but does
 not block publishing, as Atlas does not yet fail a run on a drop. James decides when it should.
 
+## One source per institution (`main-source.ts`)
+James decided on 2026-12-06 that fees are published from one source per institution: its main fee
+source. That may be a PDF fee schedule, a fee web page (some institutions publish no schedule) or
+a file a person supplied. The format never decides. Plain code, no model, run by Atlas right
+after Darwin and before Deming's score:
+
+1. For each institution, every document with at least one fee Darwin kept is a candidate.
+2. The main source is the one with the most kept fees; on a tie, the one with more fee families;
+   then the one Magellan labelled the institution's primary source; then the lower document id.
+   The practice key is never read: it is only for scoring.
+3. Fees Darwin kept from the institution's other documents are set aside with the reason
+   `not_main_source`. They are listed in the run folder (`not-main-source.json`, with the main
+   source each lost to), never published and not in the final score. Each choice and why is in
+   `main-sources.json`; the run record's `mainSource` points to both files.
+4. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
+
+Deming's `score.final` (and so the gates) is the score of what would be published. Every fee Darwin
+kept, from every document, is still scored as `score.allSources`, with the split by source document
+on it, so the cost of the rule in recall stays visible. The version is `main-source-1` in the run
+record's `versions`.
+
 ## Which fees publish (`rule.ts`)
 Every fee Darwin gave a verdict to is counted once, in exactly one place:
 

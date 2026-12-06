@@ -146,8 +146,16 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   assert.equal(record.score.final!.recall, 1);
   assert.equal(record.score.final!.coverage, 1);
   // The split by source document is measured beside the score; the gates read only the headline.
-  const split = record.score.final!.bySource!;
-  assert.equal(split.url.own.fees + split.url.other.fees, record.score.final!.readerFees);
+  const split = record.score.allSources!.bySource!;
+  assert.equal(split.url.own.fees + split.url.other.fees, record.score.allSources!.readerFees);
+  // One source per institution: each has one document here, so nothing is set aside.
+  assert.equal(record.versions.mainSource, 'main-source-1');
+  assert.equal(record.mainSource!.institutions, 2);
+  assert.equal(record.mainSource!.setAside, 0);
+  assert.equal(record.score.allSources!.readerFees, record.score.final!.readerFees);
+  const chosen = JSON.parse(readFileSync(record.mainSource!.chosen, 'utf8'));
+  assert.deepEqual(chosen.map((m: { sourceDocumentId: number }) => m.sourceDocumentId), [7, 8]);
+  assert.deepEqual(JSON.parse(readFileSync(record.mainSource!.setAsideFile, 'utf8')), []);
   assert.deepEqual(record.gates.map((g) => g.metric), ['precision', 'recall', 'coverage']);
   assert.ok(Object.keys(record.steps!).every((k) => !/source|own/i.test(k)), 'the split is not a step number');
   assert.ok(record.gatesPassed);
@@ -486,6 +494,10 @@ test('should_run_magellan_on_an_institution_list_and_hand_its_stored_files_to_ro
   assert.ok(existsSync(m.outputs.state) && existsSync(m.outputs.run));
   const [file] = JSON.parse(readFileSync(m.outputs.files, 'utf8'));
   assert.equal(file.sourceDocumentId, fileIdOf(100, sha256(Buffer.from(FEES_PAGE))));
+  // Magellan's label rides along, so Hamilton's one-source rule can break a tie with it.
+  assert.equal(file.role, 'primary');
+  const documents = JSON.parse(readFileSync(stage(record, 'rosetta').outputs.documents, 'utf8'));
+  assert.equal(documents[file.sourceDocumentId].role, 'primary');
   assert.equal(stage(record, 'rosetta').counts.converted, 3);
   assert.ok(m.spendUsd > 0, 'Magellan spends through the same wrapper and ledger');
   assert.ok(web.requests.every((q) => /contact ops@example\.test/.test(q.headers['user-agent'])));
@@ -629,7 +641,7 @@ test('should_read_person_supplied_files_like_fetched_files_and_label_them_in_the
   assert.equal(r.inputs.suppliedFiles, 1);
   const id = fileIdOf(200, sha256(Buffer.from(page)));
   const documents = JSON.parse(readFileSync(r.outputs.documents, 'utf8'));
-  assert.deepEqual(documents[id], { institutionId: 200, fetchedAt: '2026-11-25T00:00:00.000Z', origin: 'person_supplied' });
+  assert.deepEqual(documents[id], { institutionId: 200, fetchedAt: '2026-11-25T00:00:00.000Z', origin: 'person_supplied', format: 'web_page' });
   const [listed] = JSON.parse(readFileSync(r.outputs.suppliedFiles, 'utf8'));
   assert.equal(listed.sourceUrl, 'https://bank200.test/fees');
   // Read, checked, scored and published like any fetched document: no special trust, no extra step.
