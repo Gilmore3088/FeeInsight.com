@@ -327,8 +327,8 @@ Built in `src/hamilton/` (plain code, no model, no database, no network; rules i
 `docs/hamilton.md`). Atlas's last stage, skipped with a reason unless the run is complete and its
 gates passed; also `npm run hamilton -- --run <run record>`. A fee publishes only when Darwin kept
 it, it passed today's quote check, and its document was fetched within 90 days (unknown fetch
-date: held and listed). `disputed_type` and `incomplete_audience` are held until James decides
-(`HELD_FLAGS`, one line); `incomplete_product` publishes with the product unknown. Dollar fees go
+date: held and listed). `disputed_type` is held until James decides (`HELD_FLAGS`, one line;
+`incomplete_audience` came off on 2026-12-07); `incomplete_product` publishes with the product unknown. Dollar fees go
 to `catalog.json`, rate fees to `rate-catalog.json`, with `held.json`, `diff.json` (added,
 removed, price changed against the last version) and `summary.json`, in
 `out/hamilton/<run id>/`; `latest.json` points at the newest. A version is never edited; an
@@ -749,7 +749,8 @@ James's approval of removals over the 10% limit (`approvals.json`).
   session with James supervising and confirming each line; never in a session that builds agents.
 - Decide the scoring rule and practice-key fixes (#3041) before any sealed-key score.
 - Access to the DB2 Supabase project: the connector here sees only DB1's project.
-- Hamilton: whether `disputed_type` and `incomplete_audience` fees may publish (`HELD_FLAGS`),
+- Hamilton: whether `disputed_type` fees may publish (`HELD_FLAGS`; `incomplete_audience` publishes
+  since 2026-12-07),
   whether a score drop (`barPassed` false) should block publishing, and the cutover itself.
 - Freeze of DB1 (auto-merge, lanes, feature work): a change to the live system, so his call.
 

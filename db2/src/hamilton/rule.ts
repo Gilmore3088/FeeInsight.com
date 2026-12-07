@@ -9,8 +9,9 @@ import { priceKey, type Audience, type FeeRecord, type Unit } from '../fees/reco
 import type { Verdict } from '../darwin/check.ts';
 
 /** The holds that wait for a person. Darwin's `disputed_type` flag holds a fee until James
- * decides; `incomplete_audience` is not held (James, 2026-12-07): a fee schedule that does not say
- * consumer or business applies to every customer, so the fee is published with its audience unknown; `ocr_unconfirmed` holds a fee quoted from a page read from a scan
+ * decides. `incomplete_audience` is not held (James, 2026-12-07): a fee schedule that does not
+ * say consumer or business applies to every customer, so the fee publishes with its audience
+ * unknown; `ocr_unconfirmed` holds a fee quoted from a page read from a scan
  * until a person confirms it against the page image (ocr-confirmations.json). Lifting a hold is a
  * one-line change here (and in docs/hamilton.md). `incomplete_product` is not on it: such a fee is
  * published with its product unknown. */

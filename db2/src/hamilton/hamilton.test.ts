@@ -69,8 +69,14 @@ test('should_hold_disputed_type_until_james_decides_and_publish_incomplete_audie
     assert.match(disputed.row.note, /held until James decides/);
   }
   // James, 2026-12-07: a schedule that does not say consumer or business applies to everyone.
-  const audience = decide({ ...named('Paid NSF Fee'), reason: 'incomplete_audience' }, DOCUMENTS['8'], NOW);
-  assert.notEqual(audience.kind, 'held');
+  const unknown = named('Returned Item Fee');
+  assert.equal(unknown.record.audience, 'unknown');
+  const audience = decide({ ...unknown, reason: 'incomplete_audience' }, DOCUMENTS['8'], NOW);
+  assert.equal(audience.kind, 'fee');
+  if (audience.kind === 'fee') {
+    assert.equal(audience.row.audience, 'unknown');
+    assert.equal(audience.row.flag, 'incomplete_audience');
+  }
 });
 
 test('should_hold_a_fee_from_a_scanned_page_until_a_person_confirms_it', () => {
