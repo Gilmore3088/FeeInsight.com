@@ -4215,9 +4215,9 @@
    },
    "evidence": "Inbound Wire | $0 | $0",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Inbound Wire $0 is printed on the same services page; key omits it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0167",
@@ -4245,9 +4245,9 @@
    },
    "evidence": "Admin Fee — Garnishments and Tax Levies | $0 | $0",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Source says $0; key line has wrong price ($125/hr), so reader was right.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0168",
@@ -4275,9 +4275,9 @@
    },
    "evidence": "Current account activity printout........................................$5.00 per request",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Distinct line 'Current account activity printout $5'; key has only the reproduction line.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0169",
@@ -4305,9 +4305,9 @@
    },
    "evidence": "Return Mail Processing fee...............................................................$5.00 ea.",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Return Mail Processing $5 is a distinct printed line the key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0170",
@@ -4335,9 +4335,9 @@
    },
    "evidence": "Outgoing Wire Transfer within IBC (Book Transfer) .......................$10.00 ea.",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Book-transfer wire $10 printed in wire section; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0171",
@@ -4365,9 +4365,9 @@
    },
    "evidence": "Wire Transfer Return Fee................................................................$25.00 ea.",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Wire Transfer Return Fee $25 printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0172",
@@ -4395,9 +4395,9 @@
    },
    "evidence": "Order for Checks or Supplies\n\nAn order of business checks, deposit slips or other banking supplies.\n\nVaries, based on items ordered",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Check/supply orders 'varies' is in key text but missing from key; family should be check printing, not counter_check.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0173",
@@ -4425,9 +4425,9 @@
    },
    "evidence": "MoneyPass© ATM Activity\n\nNo charge.",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: MoneyPass ATM no-charge line is in key text; key has only the non-MoneyPass fee.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0175",
@@ -4455,9 +4455,9 @@
    },
    "evidence": "Returned Mail Fee:  $5",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Returned Mail Fee $5 is printed in the account fees page; key has no returned-mail line.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0176",
@@ -4485,9 +4485,9 @@
    },
    "evidence": "Returned Mail Processing | $5.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Returned Mail Processing $5.00 is in the fee table; key skips it (inKeyText false looks like a format artifact).",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0177",
@@ -4515,9 +4515,9 @@
    },
    "evidence": "Domestic Wire Investigations/Recall | $25.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Domestic Wire Investigations/Recall $25.00 is a separate printed line the key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0180",
@@ -4545,9 +4545,9 @@
    },
    "evidence": "Non-Customer ATM Transactions | $3.50",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Non-Customer ATM Transactions $3.50 is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0181",
@@ -4575,9 +4575,9 @@
    },
    "evidence": "Instant issue Debit Card | $10.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Instant issue Debit Card $10.00 is a distinct printed line from Debit Card Replacement; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0183",
@@ -4605,9 +4605,9 @@
    },
    "evidence": "Return Wire Fee – Incoming or Outgoing | $15.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Return Wire Fee $15.00 is the line right after the key's wire lines; key skips it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0184",
@@ -4635,9 +4635,9 @@
    },
    "evidence": "Closure Fee | $7",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Closure Fee $7 is printed in the key source table; key omits it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0185",
@@ -4665,9 +4665,9 @@
    },
    "evidence": "ATM Surcharge Non-Customers | $3",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: ATM surcharge to non-customers $3 printed; key lacks (key does include other non-customer fees).",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0186",
@@ -4695,9 +4695,9 @@
    },
    "evidence": "Rolled Coin Handling Fee (Business Customers Only) | $.10 per roll (Min Charge $1",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Business rolled-coin handling $.10/roll printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0187",
@@ -4725,9 +4725,9 @@
    },
    "evidence": "Visa Debit Card International Service Assessment Fee\n\nFee Amount\n\n1% of Amount",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Source prints ISA fee as 1% of amount; key recorded the line as 'varies' so it could not score it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0188",
@@ -4755,9 +4755,9 @@
    },
    "evidence": "Coin Machine\n\nFee Amount\n\n4% of Amount",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Source prints Coin Machine 4% of amount; key recorded it as 'varies' and could not score it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0191",
@@ -4785,9 +4785,9 @@
    },
    "evidence": "Safe deposit box drilling and/or lost keys vendor charges – call for quote",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Safe deposit drilling/lost-key vendor charges is a real line but has no price (call for quote); key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0193",
@@ -4815,9 +4815,9 @@
    },
    "evidence": "Return Wire Transfer Fee | $25.00 per transfer",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Return Wire Transfer Fee $25.00 is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0197",
@@ -4845,9 +4845,9 @@
    },
    "evidence": "Certified check | $ 5.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Certified check $5.00 is printed separately from cashier's check; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0198",
@@ -4875,9 +4875,9 @@
    },
    "evidence": "Returned statement (bad address) | $ 2.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Returned statement (bad address) $2.00 is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0200",
@@ -4905,9 +4905,9 @@
    },
    "evidence": "Summit Owned ATM machine.....................................................................................................FREE",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Summit-owned ATM FREE printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0201",
@@ -4935,9 +4935,9 @@
    },
    "evidence": "Share Draft Printing Fee | Price may vary depending upon style",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Share Draft Printing Fee (price varies) is printed and key lacks it; reader family should be check printing, not counter check.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0203",
@@ -4965,9 +4965,9 @@
    },
    "evidence": "Tandem Machines ATM Fee > 5 Monthly | $3.00 (Members 5 Free Transactions a month",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Own-ATM fee $3.00 after 5 free transactions is a distinct printed line; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0205",
@@ -4995,9 +4995,9 @@
    },
    "evidence": "Lobby ATM | $2",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Lobby ATM $2 sits in the last rows of the current page that the key's document does not have.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0206",
@@ -5025,9 +5025,9 @@
    },
    "evidence": "Surcharge | At Co-op Network machines, no charge",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Co-op network surcharge no charge, stated on page; not in key version.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0207",
@@ -5055,9 +5055,9 @@
    },
    "evidence": "ATM Transaction Fee | 5 Free Transactions per month, then $1.00\neach",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: ATM transaction fee $1 after 5 free per month; not in key version.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0208",
@@ -5085,9 +5085,9 @@
    },
    "evidence": "Rolled Coin (2 rolls free) | $.15 per roll",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Rolled coin $.15 per roll is in the same schedule the key used; key omits it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0209",
@@ -5115,9 +5115,9 @@
    },
    "evidence": "each item is charged a NSF fee of $20.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: $20 Reg D excess-transfer charge (worded 'NSF fee'); distinct from key's NSF draft line, family should be excess withdrawal.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0216",
@@ -5145,9 +5145,9 @@
    },
    "evidence": "Returned Statement/Bad Address | $5 per statement/bad address",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Returned Statement/Bad Address $5 is a separate printed line from Statement Copy; key omits it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0218",
@@ -5175,9 +5175,9 @@
    },
    "evidence": "ATM Savings Withdrawal ........................................ $3.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: ATM Savings Withdrawal $3 (after two per month) is printed; key mapped the row to OD transfer and lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0219",
@@ -5205,9 +5205,9 @@
    },
    "evidence": "VISA Prepaid Cards .................................................. $5.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: VISA Prepaid Cards $5 is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0222",
@@ -5235,9 +5235,9 @@
    },
    "evidence": "Certified Check | $7.00/check",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Certified Check $7.00/check is printed in the same HPCU schedule; key omits it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0224",
@@ -5265,9 +5265,9 @@
    },
    "evidence": "Reverse Wire Transfer Fee | $20.00 per occurrence",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Business Reverse Wire Transfer Fee $20 is on the page (business table); key lacks business lines.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0225",
@@ -5295,9 +5295,9 @@
    },
    "evidence": "Coins | $0.25 per roll",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Business Coins $0.25 per roll is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0227",
@@ -5325,9 +5325,9 @@
    },
    "evidence": "Commercial Money Market Maintenance Fee (assessed if account balance falls below minimum requirement at any time during the month) | $10.00 per month",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Commercial Money Market Maintenance $10 is printed (inKeyText true); key lacks business lines (family arguably minimum balance).",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0228",
@@ -5355,9 +5355,9 @@
    },
    "evidence": "Small Business Checking Maintenance Fee | $10.00 per month, plus 25¢ per item over 150 items",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Small Business Checking Maintenance $10/month is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0229",
@@ -5385,9 +5385,9 @@
    },
    "evidence": "CO-OP Network Transactions | Free",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: CO-OP network ATM free printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0231",
@@ -5415,9 +5415,9 @@
    },
    "evidence": "Bad Address/Returned Statement | $5/mo",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Bad Address/Returned Statement $5/mo is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0234",
@@ -5445,9 +5445,9 @@
    },
    "evidence": "ATM Transactions (Advia CU & CO-OP Network) | Free",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Advia/CO-OP ATM free printed (batch file pointer wrong); key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0235",
@@ -5475,9 +5475,9 @@
    },
    "evidence": "Business Monthly ACH Origination | $25/month",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Business ACH origination $25/month printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0236",
@@ -5505,9 +5505,9 @@
    },
    "evidence": "Business Monthly Remote Deposit Capture | $25/month per machine",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Business remote deposit capture $25/month per machine printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0237",
@@ -5535,9 +5535,9 @@
    },
    "evidence": "Initial Card Cost (One time) | $6.95",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Flash Card initial cost $6.95 printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0238",
@@ -5565,9 +5565,9 @@
    },
    "evidence": "Members may have up to three additional Flashcards per account | $5.00 each",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Additional Flashcards $5 each is a distinct line from gift-card purchase $5.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0239",
@@ -5595,9 +5595,9 @@
    },
    "evidence": "ATM Withdrawal (We offer VISA ATM access) | $1.50",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Gift card ATM withdrawal $1.50 printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0240",
@@ -5625,9 +5625,9 @@
    },
    "evidence": "ATM Balance Inquiry (Fee through automated phone line) | $0.75",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Gift card ATM balance inquiry $0.75 printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0241",
@@ -5655,9 +5655,9 @@
    },
    "evidence": "Replacement Card (Lost/stolen or after-expiration replacement, includes transfer of funds to the new card) | $10.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Gift card replacement $10 printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0243",
@@ -5685,9 +5685,9 @@
    },
    "evidence": "INSTANT ISSUE DEBIT CARD | g$7.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Instant Issue Debit Card $7 is a separate printed row from replacement $7; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0244",
@@ -5715,9 +5715,9 @@
    },
    "evidence": "Member with Deposits equal to Check | No Charge",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Check cashing \"Member with Deposits equal to Check\" No Charge is its own row; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0245",
@@ -5745,9 +5745,9 @@
    },
    "evidence": "Returned Mail | $5.00/item",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Returned Mail $5/item printed in NCC table; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0246",
@@ -5775,9 +5775,9 @@
    },
    "evidence": "Official Check Stop Payment | $30.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Official Check Stop Payment $30 is its own printed line; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0250",
@@ -5805,9 +5805,9 @@
    },
    "evidence": "Companion Card | $2.95",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Companion Card $2.95 printed; key lacks.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0251",
@@ -5835,9 +5835,9 @@
    },
    "evidence": "Reload Card In-branch | $4.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Reload of Visa reloadable card $4 is a separate line from travel-card reload; product not captured.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0252",
@@ -5865,9 +5865,9 @@
    },
    "evidence": "Returned Mail Fee | $5.00/month",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Returned Mail Fee $5.00/month is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0253",
@@ -5895,9 +5895,9 @@
    },
    "evidence": "Non-Velocity Credit Union card at Velocity owned ATM | $3.25 each",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Non-member card at Velocity ATM $3.25 is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0254",
@@ -5925,9 +5925,9 @@
    },
    "evidence": "$15.00 - Fed Global ACH",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Fed Global ACH $15.00 is in the key's document text (inKeyText true) but the key lacks it; the named file does not hold the quote.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   },
   {
    "id": "K0256",
@@ -5955,9 +5955,9 @@
    },
    "evidence": "Travel Money Card | $5.00",
    "why": "The stored text prints this fee with its price and the key has no line for it. Found as an unmatched reader fee in run atlas-2026-12-06T19-51-56-606Z; an independent reviewer checked it against the source: Travel Money Card $5.00 is printed; key lacks it.",
-   "decision": null,
-   "decidedBy": null,
-   "decisionReason": null
+   "decision": "accept",
+   "decidedBy": "James Gilmore",
+   "decisionReason": "Accepted by James in chat on 2026-12-07 (\"approve #1\": accept all of batch 3)."
   }
  ]
 }

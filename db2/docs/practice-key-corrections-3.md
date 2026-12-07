@@ -1,9 +1,9 @@
-# Practice-key corrections, batch 3 (undecided)
+# Practice-key corrections, batch 3
 
 These are fees the stored text prints, with their price, that the practice key has no line for.
 They were found as unmatched reader fees ("extras") in run atlas-2026-12-06T19-51-56-606Z, and an
-independent reviewer checked each one against its source document. **They need James's decision.**
-Nothing here is accepted, and no one may accept them in his name.
+independent reviewer checked each one against its source document. **Decided 2026-12-07: James
+accepted all 59 in chat ("approve #1").**
 
 **Why to be careful:** the reader found these, so accepting them raises the reader's own score.
 Each entry is a fee printed in the key's own stored text (`db1-practice-texts.json`), with its
