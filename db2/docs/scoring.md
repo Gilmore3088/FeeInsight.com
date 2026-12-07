@@ -167,7 +167,9 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
   that records products and units, as the sealed key is meant to.
 - Runs from Knox prompt 5 and earlier could file a fee with a missing or misspelled family as
   overdraft without saying so. Knox now sends such a fee back (#3052), so new runs do not have this.
-- Twin business and consumer rows are not decided here (#3041).
+- Twin business and consumer rows (#3041), decided by James on 2026-12-07: the same fee at the
+  same price and unit printed for both is one line with audience "both", in the key and from Knox.
+  A number of free uses of a priced fee ("first 3 free") is that fee's condition, not a line.
 
 ## What counts as what
 | Case | Precision | Recall |

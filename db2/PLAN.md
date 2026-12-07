@@ -780,3 +780,16 @@ the key. Batch 3 (`docs/practice-key-corrections-3.md`) proposes 59 of the missi
 the tool can check against the key's stored texts; undecided, for James. Accepting all moves P to
 86.8% and R to 64.5%. Recall is the larger gap: 605 fees set aside as not the main source, 135
 waiting in `held.json`, the four blocked home hosts, and the key's own older documents.
+
+## The practice key rebuilt from current documents (2026-12-07)
+James: "yes rebuild" the practice key, then "agree" to the spot-check, and "resolve the issues the
+way an intelligent web site builder and expert data guru would". Six key builders (Claude, never
+the reader's output or the old key) transcribed each institution's main current fee document from
+`current-texts.json` (Rosetta's text of Magellan's files). A seventh redid Brazos. 33 gaps an
+independent extras review confirmed in the key's own documents were added. An independent second
+check of the 6 random spot-check banks found 1 error in 195 lines (fixed); James agreed. Key lines
+may now carry `family` with the printed name (#3076). Two rules decided for #3041 and applied to
+key and Knox (knox-prompt-12): a fee at one price and unit for both personal and business is one
+line, audience "both"; a number of free uses of a priced fee is that fee's condition. Today's run
+(atlas-2026-12-07T14-32-58-455Z) against the rebuilt key, before the two rules: P 91.2% R 84.5%
+C 98.3%. Ameris (80) and Liberty (1175) still need their PDFs saved by hand.
