@@ -114,7 +114,8 @@ Three rules in plain code, applied to every verdict whatever the model said:
   recorded product joins rows, never a suggested one. The kept row is the first in document
   order, so the result does not depend on which document finished first. Other types are left
   alone: one account can carry two different overdraft or NSF fees at one price. Knox does not
-  apply this rule (it drops only exact reprints), so every twin is listed in Darwin's report. The
+  apply this rule (it drops exact reprints, and since knox-prompt-12 hands in a fee printed at one
+  price for both personal and business customers as one row with audience "both"), so every twin is listed in Darwin's report. The
   twin keeps its verdict, so fees in still equal fees out, and each document's kept count is
   recounted after this step.
 - **A fee printed again in another document is one fee.** After the twins, a kept fee whose
