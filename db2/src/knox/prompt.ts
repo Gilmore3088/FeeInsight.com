@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-11';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-12';
 
 export { FAMILIES, type Family };
 
@@ -29,7 +29,9 @@ Rules:
    rows, one per fee, with the same quote. A line with two prices for two cases ("$25 first hour,
    $40 each hour after", "incoming $15, outgoing $25") is one row per price, with the same quote.
    The same fee at the same price printed again elsewhere in the document is one row: hand it in
-   once, quoting the fee table's row that names it rather than a sentence that mentions it.
+   once, quoting the fee table's row that names it rather than a sentence that mentions it. That
+   holds for a section that reprints the same price for another group (a rewards section, a
+   business section): one row, audience "both" when the text names both.
 4. A percentage fee is a rate: priceKind "rate", ratePct set, no amountUsd. A dollar minimum or
    maximum printed with the percent is part of the price: the minimum goes in "rateMinUsd"
    ("1.5%, $3 minimum", "$5 or 1%, whichever is greater", "greater of 2% or $15"), the maximum in
@@ -40,7 +42,9 @@ Rules:
    maximum: "5% over $100", "greater than $100", "up to $500", "minimum $100 balance", "maximum of
    $2,500 per day".
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
-   A fee printed as free, none, waived or $0 is priceKind "free". Two prices in one cell split by
+   A fee printed as free, none, waived or $0 is priceKind "free". A line that only says when a
+   priced fee on your list is waived or how many are free ("waived with a $500 balance", "first 2
+   per month free", "no charge for members 65 and over") is that fee's "conditions", never a row. Two prices in one cell split by
    a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range: one row per price,
    with the same quote. A fee printed as "varies" or "at cost" with no figure is priceKind "varies".
 6. In a list or table of accounts with their monthly fee (or a "no monthly fee" / "free" entry),
