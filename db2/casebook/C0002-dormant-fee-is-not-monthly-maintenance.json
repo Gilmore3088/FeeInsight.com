@@ -1,0 +1,26 @@
+{
+ "id": "C0002-dormant-fee-is-not-monthly-maintenance",
+ "causedBy": "knox",
+ "cause": "A dormant or inactive account fee charged per month was filed as a monthly maintenance fee. It is a different fee; only the account's own monthly service fee is monthly maintenance.",
+ "text": {
+  "institutionId": 900000002,
+  "textId": 900000002,
+  "page": null,
+  "excerpt": "Monthly service fee $10.00\nExcess withdrawal fee $5.00 per item\nDormant account fee $3.00 per month",
+  "from": "fixture: db2/src/rosetta/fixtures/tabs.html"
+ },
+ "expect": [
+  { "outcome": "present", "feeName": "Monthly service fee", "quote": "Monthly service fee $10.00",
+    "priceKind": "flat", "amountUsd": 10, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": "monthly_maintenance" },
+  { "outcome": "absent", "feeName": "Dormant account fee", "quote": "Dormant account fee $3.00 per month",
+    "priceKind": null, "amountUsd": null, "amountMaxUsd": null, "ratePct": null,
+    "product": null, "audience": null, "unit": null, "family": "monthly_maintenance" }
+ ],
+ "confirmed": {
+  "how": "practice-key review",
+  "by": "review of Knox prompt 3 fees that matched no practice-key line",
+  "on": "2026-11-29",
+  "record": "db2/PLAN.md, Milestone 2, prompt 4 changes: \"paper statement, dormant account and service or equipment fees are not monthly maintenance\". The text here is the repo fixture line for a dormant fee, not the practice document, whose text is not in the repo."
+ }
+}

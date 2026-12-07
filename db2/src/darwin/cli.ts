@@ -10,15 +10,15 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
+import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
-import { checkStored, keptFeeLines, reasonCounts, type FeeToCheck, type StoredText, type Verdict } from './check.ts';
+import { checkStored, keptByDocument, keptFeeLines, markTwins, reportLists, type FeeToCheck, type StoredText, type Verdict } from './check.ts';
 import { DARWIN_PROMPT_VERSION } from './prompt.ts';
 
 // The same cap and pause James approved on 2026-11-29 for the wrapper (docs/model-wrapper.md).
 // Darwin and Knox share one ledger file, so together they stay under it.
-const CAP_USD = 400;
-const PAUSE_AT_USD = 200;
+const CAP_USD = APPROVED_CAP_USD;
+const PAUSE_AT_USD = APPROVED_PAUSE_AT_USD;
 const PARALLEL = 4;
 
 const { values } = parseArgs({ options: {
@@ -62,14 +62,14 @@ async function one([docId, docFees]: [number, FeeToCheck[]]) {
 const queue = [...byDocument.entries()];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
-const rejections = verdicts.filter((v) => v.verdict === 'rejected').map((v) => ({
-  institutionId: v.record.institutionId, sourceDocumentId: v.record.sourceDocumentId, page: v.record.page, family: v.family,
-  feeName: v.record.feeName, quote: v.record.quote, product: v.record.product, reason: v.reason, note: v.note, correction: v.correction,
-}));
+verdicts.splice(0, verdicts.length, ...markTwins(verdicts));
+const keptNow = keptByDocument(verdicts);
+for (const d of documents as Record<string, unknown>[]) if (typeof d.kept === 'number') d.kept = keptNow.get(d.textId as number) ?? 0;
+const lists = reportLists(verdicts);
 writeFileSync(values.out, JSON.stringify(keptFeeLines(verdicts), null, 1));
 writeFileSync(`${values.out}.verdicts.json`, JSON.stringify(verdicts, null, 1));
 writeFileSync(`${values.out}.report.json`, JSON.stringify({
   runId, prompt: DARWIN_PROMPT_VERSION, model: values.model, spentUsd: ledger.total(), feesIn: fees.length,
-  verdictsOut: verdicts.length, byReason: reasonCounts(verdicts), documents, rejections,
+  verdictsOut: verdicts.length, documents, ...lists,
 }, null, 1));
-console.error(`${verdicts.length - rejections.length} kept, ${rejections.length} rejected of ${fees.length}; ledger total $${ledger.total().toFixed(4)}`);
+console.error(`${verdicts.length - lists.rejections.length} kept (${lists.flagged.length} flagged), ${lists.rejections.length} rejected of ${fees.length}; ledger total $${ledger.total().toFixed(4)}`);

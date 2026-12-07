@@ -10,16 +10,17 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { anthropicTransport, createModelClient } from '../model/wrapper.ts';
+import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine } from '../fees/record.ts';
 import { institutionRecords, readDocument, type ReadResult } from './read.ts';
 import { KNOX_PROMPT_VERSION } from './prompt.ts';
+import { FEE_PAGES_VERSION } from './fee-pages.ts';
 
 // James approved these on 2026-11-29. Raising either needs his yes (docs/model-wrapper.md).
-const CAP_USD = 400;
-const PAUSE_AT_USD = 200;
+const CAP_USD = APPROVED_CAP_USD;
+const PAUSE_AT_USD = APPROVED_PAUSE_AT_USD;
 const PARALLEL = 4;
 
 interface StoredText { institutionId: number; text: string; pageStarts: number[] | null }
@@ -55,7 +56,7 @@ async function one([id, t]: [string, StoredText]) {
       source: storedTextSource(textId, t.text, t.pageStarts), now: () => new Date(),
     });
     results.set(t.institutionId, [...(results.get(t.institutionId) ?? []), r]);
-    report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped });
+    report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook, selection: r.selection });
     console.error(`text ${textId}: kept ${r.fees.length}, dropped ${r.dropped.length}, ${r.turns} turns, $${r.costUsd.toFixed(4)} (${r.note})`);
   } catch (err) {
     report.push({ textId, institutionId: t.institutionId, note: `not read: ${(err as Error).name}: ${(err as Error).message}` });
@@ -70,5 +71,5 @@ const records = [...results.values()].flatMap(institutionRecords);
 const fees = records.map(({ record }) => toFeeLine(record));
 writeFileSync(values.out, JSON.stringify(fees, null, 1));
 writeFileSync(`${values.out}.records.json`, JSON.stringify(records, null, 1));
-writeFileSync(`${values.out}.report.json`, JSON.stringify({ runId, prompt: KNOX_PROMPT_VERSION, model: values.model, spentUsd: ledger.total(), documents: report }, null, 1));
+writeFileSync(`${values.out}.report.json`, JSON.stringify({ runId, prompt: KNOX_PROMPT_VERSION, feePages: FEE_PAGES_VERSION, model: values.model, spentUsd: ledger.total(), documents: report }, null, 1));
 console.error(`${fees.length} fees from ${results.size} institutions; ledger total $${ledger.total().toFixed(4)}`);
