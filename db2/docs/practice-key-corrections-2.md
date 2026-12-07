@@ -4,8 +4,9 @@
 - The practice key (DB1's 62 confirmed institutions) still has lines the stored text contradicts or
   leaves half-written. This batch proposes **151 more corrections** (K0012 to K0162), each with the
   stored text's own words as evidence.
-- **Nothing is applied.** Every decision is empty (`null`). James accepts or rejects them, a whole
-  category at a time or line by line. The sealed key is never touched.
+- **Decided 2026-12-02** (James delegated it): all accepted but K0123, K0139 and K0162. Reasons are
+  in each entry's `decisionReason` and in "Decisions" in `docs/practice-key-corrections.md`. The
+  sealed key is never touched.
 - Five groups:
 
   | Category | What it fixes | Count |

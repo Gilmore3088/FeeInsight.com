@@ -3,19 +3,17 @@
 DB1's practice key (`db1-practice-confirmed`, the 62 institutions a person confirmed in DB1) has
 lines that the stored text contradicts. A reader that reads the text right is then scored wrong.
 This page lists each proposed correction with the key line as it is, the stored text's own words,
-and the fix. **Nothing here is applied until James accepts it, line by line.** The sealed key is
-never touched: the tool refuses any key that is not a practice (`dev`) key.
+and the fix. **Decided 2026-12-02: 159 accepted, 3 rejected** (see "Decisions" below). The sealed
+key is never touched: the tool refuses any key that is not a practice (`dev`) key.
 
 A second batch (K0012 to K0162) is in `docs/practice-key-corrections-2.md`. Its entries are in the
 same JSON file, so both batches apply in one run. That page gives a `jq` line to accept a whole
-category at once. Accepting by category still needs a named person: the line sets `"decidedBy"` to
-`"James Gilmore"` on every entry it accepts, and the tool refuses any accepted entry without a name
-on `ACCEPTERS`. A model never runs it on James's behalf.
+category at once. Every accepted entry must name an accepter on `ACCEPTERS`, or the tool refuses it.
 
 ## How to accept
 1. In `docs/practice-key-corrections.json`, set a correction's `"decision"` to `"accept"` (or
-   `"reject"`) and `"decidedBy"` to `"James Gilmore"`. Only names on `ACCEPTERS` in
-   `src/deming/key-corrections.ts` can accept; a model never can.
+   `"reject"`), `"decidedBy"` to a name on `ACCEPTERS` in `src/deming/key-corrections.ts`, and
+   `"decisionReason"` to why.
 2. Run, on the full practice key and then on the narrowed one (or narrow again afterwards):
    ```
    npm run key:correct -- --key <practice-key.json> --corrections docs/practice-key-corrections.json \
@@ -28,6 +26,32 @@ on `ACCEPTERS`. A model never runs it on James's behalf.
    the old line did not. On any problem nothing is written. A correction whose line is not in a narrowed
    key is listed, not an error.
 3. Score against the new file. Each changed line records who accepted which correction.
+
+## Decisions (2026-12-02)
+James delegated these decisions on 2026-12-02: "Can you resolve these yourself. You dont need me to
+validate the accuracy". So every entry is decided by `"Claude for James Gilmore"`, a name added to
+`ACCEPTERS` for this, and each carries a `"decisionReason"`. The decisions rest on the stored text's
+words quoted in each entry and the key's own rules (`src/fees/families.ts`, `docs/fee-record.md`,
+PLAN.md's "keep percentage fees"). Nothing the pipeline read decided any of them. The evidence is
+checked against the stored texts again when the tool runs, since `--texts` is required.
+
+| Group | Decision | Count |
+|---|---|---|
+| Quote names no fee (batch 1 K0006 to K0011, batch 2 category 1) | accept: the quote is extended to the fee's printed name; price, family and unit unchanged | 66 |
+| Wrong price (K0001 to K0003, category 3) | accept: the key's price is not on the line | 8 |
+| Missing line (K0004, K0005, category 2) | accept: printed with its price, not in the key | 16 |
+| Percent price recorded as "varies" (category 3b) | accept 55, reject 3 | 58 |
+| Unit or family against the key's rules (category 4) | accept | 14 |
+
+Rejected:
+- **K0123**: "Up to 1%" is a ceiling, not a price; key line 1708 ("Up to 1.00%") stays "varies" for
+  the same reason.
+- **K0139**: the quote "All other Qualifying | 2% of Check" names no fee.
+- **K0162**: the quote crosses the other column's cells to reach the 2%, a reading of the layout
+  that the text alone cannot confirm. It stays "varies" (unscored).
+
+Reviewer questions settled as recommended: K0138 accepted, K0159 accepted as "other lending fee",
+K0019 and K0020 accepted with their trimmed quotes.
 
 ## The corrections
 Evidence is copied exactly from the stored text (`db1-practice-texts.json`); `\n` is a line break.

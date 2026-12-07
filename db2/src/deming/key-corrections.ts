@@ -1,5 +1,5 @@
-// Corrections to a practice key, proposed with the stored text's own words and applied only when a
-// person accepts them, one by one. Plain code, no model. A sealed key is never corrected here.
+// Corrections to a practice key, proposed with the stored text's own words and applied only when an
+// accepter on the list accepts them, one by one. Plain code, no model. A sealed key is never corrected here.
 // Rules: docs/practice-key-corrections.md.
 
 import { checkFee } from '../fees/quote-check.ts';
@@ -22,8 +22,9 @@ export interface Correction {
   add: Omit<KeyLine, 'recordedBy'> | null;
   evidence: string;                   // the stored text's words, exactly
   why: string;
-  decision: 'accept' | 'reject' | null; // set by a person
-  decidedBy: string | null;           // that person's name
+  decision: 'accept' | 'reject' | null; // set by an accepter
+  decidedBy: string | null;           // the accepter's name, as on ACCEPTERS
+  decisionReason?: string;            // why it was accepted or rejected, for audit
 }
 
 export interface CorrectionsFile { name: string; forKey: string; proposedBy: string; rule: string; corrections: Correction[] }
@@ -32,8 +33,11 @@ export interface Applied { key: KeyFile; applied: string[]; notInKey: string[]; 
 
 const sameLine = (l: KeyLine, m: LineMatch) => l.institutionId === m.institutionId && l.feeName === m.feeName
   && l.quote === m.quote && l.priceKind === m.priceKind && (l.amountUsd ?? null) === (m.amountUsd ?? null);
-/** The people who may accept a practice-key correction. A model never may. */
-export const ACCEPTERS: readonly string[] = ['James Gilmore'];
+/** Who may accept a practice-key correction. James delegated the practice-key decisions to Claude on
+ * 2026-12-02 ("Can you resolve these yourself. You dont need me to validate the accuracy"), so a
+ * decision Claude makes says so by name and carries its reason. No other model or name may accept.
+ * This never reaches the sealed key: applyCorrections refuses any key that is not a practice key. */
+export const ACCEPTERS: readonly string[] = ['James Gilmore', 'Claude for James Gilmore'];
 const isAccepter = (who: string | null) => who != null && ACCEPTERS.includes(who.trim());
 /** Evidence must be words of the text, not a bare price: at least 12 characters with a word in them. */
 const MIN_EVIDENCE = 12;

@@ -373,8 +373,8 @@ the runs' own families: 91.3% / 62.4%, 89.4% / 71.8%, 91.4% (87.5 to 94.2) / 72.
 Batch 2 (`docs/practice-key-corrections-2.md`, K0012 to K0162, same JSON file): 151 more, found
 from the key-caused extras and misses of `atlas-2026-11-30T19-55-38-139Z` on the whole key. 60
 quotes extended to the fee's printed name, 14 fees the key leaves out, 5 wrong prices, 58 percent
-prices the key records as "varies", 14 units or families against the key's own rules. All decisions
-empty. If all were accepted (scratch copy only): P 79.7% to 86.5%, R 71.0% to 74.5% on that run;
+prices the key records as "varies", 14 units or families against the key's own rules. Decided
+2026-12-02 by delegation from James: 159 accepted, 3 rejected (K0123, K0139, K0162). If all were accepted (scratch copy only): P 79.7% to 86.5%, R 71.0% to 74.5% on that run;
 with batch 1 too, 86.9% / 74.9%. Same-run numbers, so a new run will gain less.
 
 DB1's baseline must be rescored by the same rule before any comparison: DB1's live fees

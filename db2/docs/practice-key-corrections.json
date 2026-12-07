@@ -23,8 +23,9 @@
    "add": null,
    "evidence": "Courtesy Pay Coverage on Overdraft2 | $25",
    "why": "The stored text prints $25 for this line; the key says $28, and \"$28\" appears nowhere on the line.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0002",
@@ -45,8 +46,9 @@
    "add": null,
    "evidence": "Returned Item3 (debit, draft, EFT) | $25",
    "why": "The stored text prints $25 for this line; the key says $28, and \"$28\" appears nowhere on the line.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0003",
@@ -68,8 +70,9 @@
    "add": null,
    "evidence": "Monthly Service Charge No fee | Paper statement monthly service $5.00 per month",
    "why": "The monthly service charge is \"No fee\". The $5.00 on the same row is a paper statement fee, a different fee, not the monthly maintenance fee.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0004",
@@ -95,8 +98,9 @@
    },
    "evidence": "Features | capital interest checking | Premier checking\n\nMonthly service charge | $0 | $0/$25",
    "why": "The second column's cell is \"$0/$25\": two prices, $0 and $25. The key records only the $0 price; the $25 price is missing.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0005",
@@ -122,8 +126,9 @@
    },
    "evidence": "Features | Money Market | Premier Money Market\n\nMonthly service charge | $0 | $0/$251",
    "why": "The second column's cell is \"$0/$25\" (the 1 is a footnote mark): two prices, $0 and $25. The key records only the $0 price; the $25 price is missing.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0006",
@@ -143,8 +148,9 @@
    "add": null,
    "evidence": "NSF/Courtesy Pay Per Item\n\n$30.00",
    "why": "The key quote is only the price, \"$30.00\", which names no fee. The fee's name is printed just above the price.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0007",
@@ -164,8 +170,9 @@
    "add": null,
    "evidence": "NSF/Courtesy Pay Per Item\n\n$30.00",
    "why": "The key quote is only the price, \"$30.00\", which names no fee. The fee's name is printed just above the price.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0008",
@@ -185,8 +192,9 @@
    "add": null,
    "evidence": "Overdraft Charge each item paid (Created by Check, ACH Debit, Internet or Online Debit, Bank Fee, In Person Withdrawal, Phone Debit) | $32.00 per item/Daily maximum $96.00. Overdraft charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
    "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0009",
@@ -206,8 +214,9 @@
    "add": null,
    "evidence": "Return Item Charge (Created by Check, ACH Debit, Internet or Online Debit, Bank Fee, In Person Withdrawal, Phone Debit) | $32.00 per item/Daily maximum $96.00. Return Item charges will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
    "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0010",
@@ -227,8 +236,9 @@
    "add": null,
    "evidence": "Daily Overdraft Fee - Fee begins on 4th business day after initial overdraft | $5.00 per day/Maximum 20 consecutive business days/$100.00. Daily Overdraft fees will not be assessed on non-business days (Saturdays, Sundays, New Year's Day, Memorial Day, July 4th, Labor Day, Thanksgiving Day, and Christmas Day).",
    "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0011",
@@ -248,8 +258,9 @@
    "add": null,
    "evidence": "Account Protection Transfer Fee | $5.00 per transfer",
    "why": "The key quote starts at the price, after the fee's name on the same row, so it names no fee (or only in a later note). The quote is extended back to the start of the row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0012",
@@ -271,8 +282,9 @@
    "add": null,
    "evidence": "Cashier's Checks:\nCustomers ................................................................................$10.00 ea.",
    "why": "The key quote \"Customers ............................................................\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0013",
@@ -294,8 +306,9 @@
    "add": null,
    "evidence": "Incoming Domestic Wire Transfer\n\n(Fee shown when charged as Incoming Wire Fee)\n\n$15 per wire",
    "why": "The key quote \"$15 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0014",
@@ -317,8 +330,9 @@
    "add": null,
    "evidence": "Incoming International Wire Transfers\n\n(Fee shown when charged as Int’l Wire In Fee)\n\n$15 per wire",
    "why": "The key quote \"$15 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0015",
@@ -340,8 +354,9 @@
    "add": null,
    "evidence": "Outgoing Domestic Wire Transfer\n\n(Fee shown when charged as Wire Fee Out)\n\n$35 per wire",
    "why": "The key quote \"$35 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0016",
@@ -363,8 +378,9 @@
    "add": null,
    "evidence": "Outgoing International Wire Transfer sent in U.S. Dollars\n\n(Fee shown when charged as Int’l Wire Fee Out)\n\n$45 per wire",
    "why": "The key quote \"$45 per wire\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0017",
@@ -386,8 +402,9 @@
    "add": null,
    "evidence": "Foreign Country ATM Cash Withdrawal Activity\n\n(Fee shown as Direct S/C – ATM Foreign WD Fee)\n\n$2.50 per withdrawal, inquiry or transfers at ATMs outside of the U.S., including foreign currency transactions performed in Puerto Rico, and the U.S. Virgin Islands.",
    "why": "The key quote \"$2.50 per withdrawal, inquiry or transfers at ATMs outside of the U.S.\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0018",
@@ -409,8 +426,9 @@
    "add": null,
    "evidence": "Expedited Bill Payment Request\n\nYou enter a Bill Payment request into your RCB Consumer Online Banking service and request the payment to be sent immediately (Fees will show as Exp Bill Pymt Fee)\n\n$6.95 for each expedited electronic payment delivered\n\n$30.00 for each paper check sent via overnight delivery",
    "why": "The key quote \"$30.00 for each paper check sent via overnight delivery\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0019",
@@ -432,8 +450,9 @@
    "add": null,
    "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00",
    "why": "The key quote \"Customer | $10.00 | Internal Transfer | $10.00\" holds no fee name and runs into the next column (\"Internal Transfer\"). The row above names the fee, \"Cashier’s Check\"; the quote now runs from that name to this price and stops there.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the quote now starts at the fee's printed name (\"Cashier's Check\") and stops at this row's price, without the next column's cells. Price, family and unit are unchanged."
   },
   {
    "id": "K0020",
@@ -455,8 +474,9 @@
    "add": null,
    "evidence": "Cashier’s Check | Stop Payment | $35.00\nCustomer | $10.00 | Internal Transfer | $10.00\nNon-Customer | $35.00",
    "why": "The key quote \"Non-Customer | $35.00 | Charge Back Check ...\" holds no fee name and runs into the next column. Two rows above, the table names the fee, \"Cashier’s Check\"; the quote now runs from that name to this price and stops there.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: as K0019. The quote passes the Customer row because the text has nothing shorter that holds both the fee's name and this price; price, family and unit are unchanged."
   },
   {
    "id": "K0021",
@@ -478,8 +498,9 @@
    "add": null,
    "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00",
    "why": "The key quote is the price alone (\"$35.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0022",
@@ -501,8 +522,9 @@
    "add": null,
    "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00",
    "why": "The key quote is the price alone (\"$50.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0023",
@@ -524,8 +546,9 @@
    "add": null,
    "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00\n\n5\" x 10\" | $75.00",
    "why": "The key quote is the price alone (\"$75.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0024",
@@ -547,8 +570,9 @@
    "add": null,
    "evidence": "Safe Deposit Boxes\n\nAnnual rental\n\nSize | Fee\n\n3\" x 5\" | $35.00\n\n3\" x 10\" | $50.00\n\n5\" x 10\" | $75.00\n\n10\" x 10\" | $125.00",
    "why": "The key quote is the price alone (\"$125.00\"). The row prints only the box size, so the quote runs from the table's heading (\"Safe Deposit Boxes, Annual rental, Size | Fee\") down to this row.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0025",
@@ -570,8 +594,9 @@
    "add": null,
    "evidence": "Replace Lost Key | $10.00 - If both keys are lost, the box must be drilled open at a cost determined at opening.",
    "why": "The key quote \"$10.00 - If both keys are lost, the box must be drilled open at a cost\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0026",
@@ -593,8 +618,9 @@
    "add": null,
    "evidence": "Wire Transfers Customer (outgoing) - Foreign | $25.00 per transfer and $30.00 additional",
    "why": "The key quote \"$25.00 per transfer and $30.00 additional\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0027",
@@ -616,8 +642,9 @@
    "add": null,
    "evidence": "Money Orders Customer* | $3.00 - *No charge to Senior Citizens age 65+, Croix Club members and First Class account holders",
    "why": "The key quote \"$3.00 - *No charge to Senior Citizens age 65+, Croix Club members and \" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0028",
@@ -639,8 +666,9 @@
    "add": null,
    "evidence": "Cashier's Check Customer* | $4.00 - *No charge to Senior Citizens 65+, Croix Club and First Class account holders",
    "why": "The key quote \"$4.00 - *No charge to Senior Citizens 65+, Croix Club and First Class \" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0029",
@@ -662,8 +690,9 @@
    "add": null,
    "evidence": "Return Deposit Item | $4.00 per item",
    "why": "The key quote \"$4.00 per item\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0030",
@@ -685,8 +714,9 @@
    "add": null,
    "evidence": "Duplicate Statement Copy | $2.00",
    "why": "The key quote \"$2.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0031",
@@ -708,8 +738,9 @@
    "add": null,
    "evidence": "Collection Item | $20.00 per check",
    "why": "The key quote \"$20.00 per check\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0032",
@@ -731,8 +762,9 @@
    "add": null,
    "evidence": "Coin Counting - Customer | No Charge",
    "why": "The key quote \"No Charge\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0033",
@@ -754,8 +786,9 @@
    "add": null,
    "evidence": "Notary Public Service - Customer | No Charge",
    "why": "The key quote \"No Charge\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0034",
@@ -777,8 +810,9 @@
    "add": null,
    "evidence": "Notary Public Service - Non-Customers | $5.00",
    "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0035",
@@ -800,8 +834,9 @@
    "add": null,
    "evidence": "FAX Machine - Local | $2.00 per page",
    "why": "The key quote \"$2.00 per page\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0036",
@@ -823,8 +858,9 @@
    "add": null,
    "evidence": "FAX Machine - Long Distance | $3.00 per page",
    "why": "The key quote \"$3.00 per page\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0037",
@@ -846,8 +882,9 @@
    "add": null,
    "evidence": "FAX Machine - International | $5.00 per page",
    "why": "The key quote \"$5.00 per page\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0038",
@@ -869,8 +906,9 @@
    "add": null,
    "evidence": "Levy/Garnishment | $100.00",
    "why": "The key quote \"$100.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0039",
@@ -892,8 +930,9 @@
    "add": null,
    "evidence": "Debit/ATM Card - Replace Card | $7.50",
    "why": "The key quote \"$7.50\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0040",
@@ -915,8 +954,9 @@
    "add": null,
    "evidence": "Dormant Account Fee: Accounts become dormant when there is no customer driven deposit or withdrawal for a period of 12 months | Checking and Money Market $5.00 per month (if your balance is $500 or less)",
    "why": "The key quote \"Checking and Money Market $5.00 per month (if your balance is $500 or \" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0041",
@@ -938,8 +978,9 @@
    "add": null,
    "evidence": "Dormant Account Fee: Accounts with statements returned for 2 consecutive months will be deemed dormant for monitoring purposes | Savings $5.00 per month (if your balance is $200 or less).",
    "why": "The key quote \"Savings $5.00 per month (if your balance is $200 or less).\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0042",
@@ -961,8 +1002,9 @@
    "add": null,
    "evidence": "BillPay: Overnight Rush Check Payment | $19.95",
    "why": "The key quote \"$19.95\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0043",
@@ -984,8 +1026,9 @@
    "add": null,
    "evidence": "BillPay: Second Day Rush Check Payment | $14.95",
    "why": "The key quote \"$14.95\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0044",
@@ -1007,8 +1050,9 @@
    "add": null,
    "evidence": "BillPay: Second Day Rush Electronic Payment | $4.95",
    "why": "The key quote \"$4.95\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0045",
@@ -1030,8 +1074,9 @@
    "add": null,
    "evidence": "BillPay: Gift payment by check | $2.99",
    "why": "The key quote \"$2.99\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0046",
@@ -1053,8 +1098,9 @@
    "add": null,
    "evidence": "BillPay: Donation payment by check | $1.99",
    "why": "The key quote \"$1.99\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0047",
@@ -1076,8 +1122,9 @@
    "add": null,
    "evidence": "Cashier’s check Customers – $3.00 Non-customers – $10.00",
    "why": "The key quote \"Non-customers – $10.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0048",
@@ -1099,8 +1146,9 @@
    "add": null,
    "evidence": "Wire transfer Outgoing – $15.00 Foreign – $35.00",
    "why": "The key quote \"Foreign – $35.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0049",
@@ -1122,8 +1170,9 @@
    "add": null,
    "evidence": "Replacement Mailed Debit or Credit Card | $10.00 per card",
    "why": "The key quote (\"Debit or Credit Card $10.00 per card | with NYS Unclaimed Property Law ...\") is not in the stored text; the text prints the line with its fee name.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0050",
@@ -1145,8 +1194,9 @@
    "add": null,
    "evidence": "Rushed Delivery Debit or Credit Card | $50.00 per card",
    "why": "The key quote (\"Debit or Credit Card $50.00 per card | Percentage Method ...\") is not in the stored text; the text prints the line with its fee name.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0051",
@@ -1168,8 +1218,9 @@
    "add": null,
    "evidence": "Check Cashing | Checks less than $100: $5.00 each",
    "why": "The key quote \"Checks less than $100: $5.00 each\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0052",
@@ -1191,8 +1242,9 @@
    "add": null,
    "evidence": "Check Cashing | Checks less than $100: $5.00 each Checks $101 to $5,000: $10.00 each",
    "why": "The key quote \"Checks $101 to $5,000: $10.00 each\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0053",
@@ -1214,8 +1266,9 @@
    "add": null,
    "evidence": "Check Cashing | Checks less than $100: $5.00 each Checks $101 to $5,000: $10.00 each Checks greater than $5,000: $7.00 each",
    "why": "The key quote \"Checks greater than $5,000: $7.00 each\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0054",
@@ -1237,8 +1290,9 @@
    "add": null,
    "evidence": "Wire transfers (outgoing)\nCheck printing…………………………………………………......…...…(varies by style) | Domestic......................................................................................................$20.00",
    "why": "The key quote starts with another fee (\"Check printing ... | Domestic ... $20.00\"); the fee's heading, \"Wire transfers (outgoing)\", is printed on the line before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0055",
@@ -1260,8 +1314,9 @@
    "add": null,
    "evidence": "Card Replacement\n\n$10.00",
    "why": "The key quote \"$10.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0056",
@@ -1283,8 +1338,9 @@
    "add": null,
    "evidence": "Card Rush Order\n\n$32.00",
    "why": "The key quote \"$32.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0057",
@@ -1306,8 +1362,9 @@
    "add": null,
    "evidence": "Check Copy (per item) (>30 Days)\n\n$3.00",
    "why": "The key quote \"$3.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0058",
@@ -1329,8 +1386,9 @@
    "add": null,
    "evidence": "Closing Membership w/in 30 days\n\n$5.00",
    "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0059",
@@ -1352,8 +1410,9 @@
    "add": null,
    "evidence": "Deposited or Cashed Item Returned Unpaid\n\n$20.00",
    "why": "The key quote \"$20.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0060",
@@ -1375,8 +1434,9 @@
    "add": null,
    "evidence": "Mail Returned Undeliverable\n\n$6.00",
    "why": "The key quote \"$6.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0061",
@@ -1398,8 +1458,9 @@
    "add": null,
    "evidence": "Money Orders\n\n$2.00",
    "why": "The key quote \"$2.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0062",
@@ -1421,8 +1482,9 @@
    "add": null,
    "evidence": "NCCYou Corporate Check (under $1000.00, not payable to member)\n\n$5.00",
    "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0063",
@@ -1444,8 +1506,9 @@
    "add": null,
    "evidence": "Record Research (per hour-1 hour minimum)\n\n$30.00",
    "why": "The key quote \"$30.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0064",
@@ -1467,8 +1530,9 @@
    "add": null,
    "evidence": "Statement Copies (per month) (>30 Days)\n\n$3.00",
    "why": "The key quote \"$3.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0065",
@@ -1490,8 +1554,9 @@
    "add": null,
    "evidence": "Stop Payment (personal checks)\n\n$30.00",
    "why": "The key quote \"$30.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0066",
@@ -1513,8 +1578,9 @@
    "add": null,
    "evidence": "Wire Fee Foreign\n\n$60.00",
    "why": "The key quote \"$60.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0067",
@@ -1536,8 +1602,9 @@
    "add": null,
    "evidence": "Wire Fee Incoming\n\n$20.00",
    "why": "The key quote \"$20.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0068",
@@ -1559,8 +1626,9 @@
    "add": null,
    "evidence": "Wire Fee Outgoing\n\n$30.00",
    "why": "The key quote \"$30.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0069",
@@ -1582,8 +1650,9 @@
    "add": null,
    "evidence": "Dormant Account Fee\n\n$15.00",
    "why": "The key quote \"$15.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0070",
@@ -1605,8 +1674,9 @@
    "add": null,
    "evidence": "Inactive Account Maintenance Fee\n\n$5.00",
    "why": "The key quote \"$5.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0071",
@@ -1628,8 +1698,9 @@
    "add": null,
    "evidence": "Paper Statement\n\n$4.00",
    "why": "The key quote \"$4.00\" holds no fee name; the stored text prints the fee's name right before it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's quote names no fee; the new quote is the stored text's own words from the fee's name to its price. Price, family and unit are unchanged."
   },
   {
    "id": "K0072",
@@ -1657,8 +1728,9 @@
    },
    "evidence": "Return Mail ..........................................................................................................................................................$15",
    "why": "The text prints \"Return Mail ... $15\". The key has no returned-mail line for this institution.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0073",
@@ -1686,8 +1758,9 @@
    },
    "evidence": "Re-clear Returned Deposit Item | $7 | $7",
    "why": "The fee table prints \"Re-clear Returned Deposit Item | $7 | $7\" ($7 in both columns). The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0074",
@@ -1715,8 +1788,9 @@
    },
    "evidence": "Replacement Debit Card | $0 | $0",
    "why": "The fee table prints \"Replacement Debit Card | $0 | $0\": free in both columns. The key has no card-replacement line for this institution.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0075",
@@ -1744,8 +1818,9 @@
    },
    "evidence": "Check Copies | $3 | $3",
    "why": "The fee table prints \"Check Copies | $3 | $3\". The key has no check-copy line for this institution.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0076",
@@ -1773,8 +1848,9 @@
    },
    "evidence": "Account History (Instant Statement) | $3 | $3",
    "why": "The fee table prints \"Account History (Instant Statement) | $3 | $3\", a printout (research_copy). The key has no line for it. (\"account research\" is the DB1 research_copy name whose word is in the quote; the quote check needs one.)",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0077",
@@ -1802,8 +1878,9 @@
    },
    "evidence": "Replacement Key\n\nYou will be issued two Safe Deposit Box entrance keys. If you lose one key, or close your box and only return one key, you will be charged a Replacement Key Fee.\n\n$20 per replacement key",
    "why": "The safe deposit box section prints the Replacement Key Fee, \"$20 per replacement key\". The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0078",
@@ -1831,8 +1908,9 @@
    },
    "evidence": "Drilling Fee\n\nIf the safe deposit box must be opened and the customer’s key is not available for use. This could occur, for example, if both customer keys have been lost, or if a box is drilled for non-payment of rent.\n\n$125 per drilled Safe Deposit Box",
    "why": "The safe deposit box section prints the Drilling Fee, \"$125 per drilled Safe Deposit Box\". The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0079",
@@ -1860,8 +1938,9 @@
    },
    "evidence": "Undeliverable Mail Fee7 (each statement cycle) | $5.00",
    "why": "The text prints \"Undeliverable Mail Fee7 (each statement cycle) | $5.00\". The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0080",
@@ -1889,8 +1968,9 @@
    },
    "evidence": "Safe Deposit Box Drilling Fee | $200.00",
    "why": "The text prints \"Safe Deposit Box Drilling Fee | $200.00\". The key has no safe deposit box line for this institution.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0081",
@@ -1918,8 +1998,9 @@
    },
    "evidence": "Safe Deposit Box Lost Key Fee | $25",
    "why": "The text prints \"Safe Deposit Box Lost Key Fee | $25\". The key has no safe deposit box line for this institution.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0082",
@@ -1947,8 +2028,9 @@
    },
    "evidence": "Returned Mail Fee | $5.00 per item",
    "why": "The text prints \"Returned Mail Fee | $5.00 per item\". The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0083",
@@ -1976,8 +2058,9 @@
    },
    "evidence": "Return Mail Fee | $2.00",
    "why": "The text prints \"Return Mail Fee | $2.00\". The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0084",
@@ -2005,8 +2088,9 @@
    },
    "evidence": "Bad Address $3.00/Returned Statement",
    "why": "The text prints \"Bad Address $3.00/Returned Statement\" (returned mail is research_copy). The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0085",
@@ -2034,8 +2118,9 @@
    },
    "evidence": "Debit PIN Replacement | $2",
    "why": "The text prints \"Debit PIN Replacement | $2\" (a PIN replacement is card_replacement). The key has no line for it.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints this fee with its price and the key has no line for it. Its family follows src/fees/families.ts."
   },
   {
    "id": "K0086",
@@ -2057,8 +2142,9 @@
    "add": null,
    "evidence": "International Outbound Wires (Online/Manual) | $35/$75 | $35/$75",
    "why": "The text prints $35/$75 (online/manual) for international outgoing wires. The key has $12 and $45, and neither is on the line. This line becomes the $35 (online) price.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0087",
@@ -2080,8 +2166,9 @@
    "add": null,
    "evidence": "International Outbound Wires (Online/Manual) | $35/$75 | $35/$75",
    "why": "The text prints $35/$75 (online/manual). The key's $45 is not on the line. This line becomes the $75 (manual) price.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0088",
@@ -2103,8 +2190,9 @@
    "add": null,
    "evidence": "Domestic Outbound Wires (Online/Manual) | $35/$60 | $35/$60",
    "why": "The text prints $35/$60 (online/manual) for domestic outgoing wires. The key has $12 and $35; $12 is not on the line. The $35 line stays; this one becomes the $60 (manual) price.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0089",
@@ -2127,8 +2215,9 @@
    "add": null,
    "evidence": "Deposited Item Chargeback | $12 | $12",
    "why": "The text prints $12 in both columns. The key records the fee as free.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0090",
@@ -2151,8 +2240,9 @@
    "add": null,
    "evidence": "Paper Statement (Mailed) | $3 (waived for those age 60+)",
    "why": "The key quote (\"$2.50 (waived for those age 60+; under age 25)\") is not in the stored text. The stored text prints $3, waived for those age 60+.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the key's price is not printed on the line; the corrected price is the one the stored text prints (see why)."
   },
   {
    "id": "K0091",
@@ -2179,8 +2269,9 @@
    "add": null,
    "evidence": "Non Customer Check Cashing .................................................. 1.5% of check amount, $3 minimum",
    "why": "The stored text prints the price as 1.5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1.5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0092",
@@ -2206,8 +2297,9 @@
    "add": null,
    "evidence": "Dormant Account Fee | $5.00 | Coin Counter Fee per use – Amount over $100 | 10%",
    "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0093",
@@ -2232,8 +2324,9 @@
    "add": null,
    "evidence": "ATM Withdrawal or Transfer5 | $3.00 | Coin Counter Fee per use – Total amount in coin | 10%",
    "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0094",
@@ -2258,8 +2351,9 @@
    "add": null,
    "evidence": "Foreign Transaction Fee2 | 1.00%",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0095",
@@ -2285,8 +2379,9 @@
    "add": null,
    "evidence": "Check Cashing (Non-Customer >= $2,500) | 3%",
    "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0096",
@@ -2311,8 +2406,9 @@
    "add": null,
    "evidence": "Foreign Debit/ATM Transaction fee...................... 3% of transaction amount",
    "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0097",
@@ -2338,8 +2434,9 @@
    "add": null,
    "evidence": "Foreign Country Purchases, cash transactions in a currency other than U.S. dollars\n\n(Fee shown EFT Service Charge – SVC CHG Intrntl Tr An)\n\n1% of transaction amount after conversion to U.S. Dollars.",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0098",
@@ -2364,8 +2461,9 @@
    "add": null,
    "evidence": "Foreign Transaction Fee: 1.0% of transaction amount",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0099",
@@ -2390,8 +2488,9 @@
    "add": null,
    "evidence": "International purchase transaction fee 3% of U.S. dollar amount",
    "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0100",
@@ -2418,8 +2517,9 @@
    "add": null,
    "evidence": "Check Cashing (non-customer).................... Greater of 2% or $15.00",
    "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0101",
@@ -2446,8 +2546,9 @@
    "add": null,
    "evidence": "Coin - loose counting ...............................................Greater of 10% or $5.00",
    "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0102",
@@ -2472,8 +2573,9 @@
    "add": null,
    "evidence": "International Point of Sale Fee | 1% of purchase",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0103",
@@ -2498,8 +2600,9 @@
    "add": null,
    "evidence": "Multi currency 1% of transaction amount",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0104",
@@ -2524,8 +2627,9 @@
    "add": null,
    "evidence": "Single currency 1% of transaction amount",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0105",
@@ -2551,8 +2655,9 @@
    "add": null,
    "evidence": "Loose coin counting (Free up to $250 per day) If over $250, 1% of total counted",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0106",
@@ -2579,8 +2684,9 @@
    "add": null,
    "evidence": "Count and roll coins - Noncustomer ...........10% of amount ($1.00 minimum)",
    "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0107",
@@ -2606,8 +2712,9 @@
    "add": null,
    "evidence": "Garnishments (Minimum charge of $50.00, maximum charge of $100.00) 10.000% of Amount Paid to Court",
    "why": "The stored text prints the price as 10%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 10% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0108",
@@ -2634,8 +2741,9 @@
    "add": null,
    "evidence": "Coin Counting - Non-Customer | 5% with $3.00 minimum* - *Exception: Minors under age 18",
    "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0109",
@@ -2660,8 +2768,9 @@
    "add": null,
    "evidence": "0.2% of transaction/Currency Conversion Assessment",
    "why": "The stored text prints the price as 0.2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0110",
@@ -2686,8 +2795,9 @@
    "add": null,
    "evidence": "0.9% of the transaction/Cross-Border Assessment",
    "why": "The stored text prints the price as 0.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.9% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0111",
@@ -2713,8 +2823,9 @@
    "add": null,
    "evidence": "Check Cashing Fee (Non-Customers) | $5 or 1% which ever is greater",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0112",
@@ -2740,8 +2851,9 @@
    "add": null,
    "evidence": "Debit & credit chip card foreign transaction fee | 1% of each transaction in U.S. dollars",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0113",
@@ -2767,8 +2879,9 @@
    "add": null,
    "evidence": "Coin counting machine-percentage of total coin\nMember | 5%",
    "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0114",
@@ -2794,8 +2907,9 @@
    "add": null,
    "evidence": "Coin counting machine-percentage of total coin\nMember | 5%\nNon-member | 12%",
    "why": "The stored text prints the price as 12%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 12% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0115",
@@ -2821,8 +2935,9 @@
    "add": null,
    "evidence": "Loose Coin (member) | 5% on amounts over $100.00",
    "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0116",
@@ -2847,8 +2962,9 @@
    "add": null,
    "evidence": "Loose Coin (non-member) | 15%",
    "why": "The stored text prints the price as 15%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 15% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0117",
@@ -2874,8 +2990,9 @@
    "add": null,
    "evidence": "Currency Conversion Assessment | .2% of the transaction amount",
    "why": "The stored text prints the price as 0.2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0118",
@@ -2901,8 +3018,9 @@
    "add": null,
    "evidence": "Cross-Border Transaction | .9% of the transaction amount",
    "why": "The stored text prints the price as 0.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.9% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0119",
@@ -2927,8 +3045,9 @@
    "add": null,
    "evidence": "A fee of 3.00% will be charged on all foreign transactions.",
    "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0120",
@@ -2953,8 +3072,9 @@
    "add": null,
    "evidence": "A fee of 3.00% will also be charged on all transactions completed in a foreign currency.",
    "why": "The stored text prints the price as 3%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 3% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0121",
@@ -2981,8 +3101,9 @@
    "add": null,
    "evidence": "Check Cashing | 1% per check, if less than $100 on deposit and more than 50% of check is cashed, for ages 19 and older",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0122",
@@ -3008,8 +3129,9 @@
    "add": null,
    "evidence": "Check Cashing Third Party | 2%",
    "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0123",
@@ -3035,8 +3157,9 @@
    "add": null,
    "evidence": "VISA Foreign Transaction .......... Up to 1% of transaction",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "reject",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Rejected: \"Up to 1%\" is a ceiling, not a price. Key line 1708 (\"Up to 1.00%\") stays \"varies\" for the same reason, so both are handled alike."
   },
   {
    "id": "K0124",
@@ -3062,8 +3185,9 @@
    "add": null,
    "evidence": "Foreign Currency Conversion Fee | 1% of Transaction Amount",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0125",
@@ -3088,8 +3212,9 @@
    "add": null,
    "evidence": "Debit Card Foreign Transaction Fee | 1% of U.S. Dollar Amount | Copy of Transactions (2 free check copies per month) | $2.00",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0126",
@@ -3114,8 +3239,9 @@
    "add": null,
    "evidence": "Debit Card U.S. Dollar Transaction Fee in Foreign Country 0.8% of U.S. Dollar Amount Escheat Notice | $2.00",
    "why": "The stored text prints the price as 0.8%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.8% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0127",
@@ -3140,8 +3266,9 @@
    "add": null,
    "evidence": "Coin Counting | 1% of coin total",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0128",
@@ -3167,8 +3294,9 @@
    "add": null,
    "evidence": "Check Cashing (combined balances under $50) | 1% of check amount",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0129",
@@ -3194,8 +3322,9 @@
    "add": null,
    "evidence": "Coin Counting (combined balances under $50) | 1% of coin total",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0130",
@@ -3221,8 +3350,9 @@
    "add": null,
    "evidence": "Coinstar Coin Machine | 4.9%",
    "why": "The stored text prints the price as 4.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 4.9% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0131",
@@ -3248,8 +3378,9 @@
    "add": null,
    "evidence": "Mastercard Currency Conversion Fee | 0.2% of purchase",
    "why": "The stored text prints the price as 0.2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0132",
@@ -3275,8 +3406,9 @@
    "add": null,
    "evidence": "Mastercard Cross Border Fee | 0.9% of purchase",
    "why": "The stored text prints the price as 0.9%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.9% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0133",
@@ -3302,8 +3434,9 @@
    "add": null,
    "evidence": "VISA Foreign Debit Transactions in US Currency | 0.8% of purchase",
    "why": "The stored text prints the price as 0.8%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 0.8% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0134",
@@ -3329,8 +3462,9 @@
    "add": null,
    "evidence": "VISA Foreign Transactions in Foreign Currency | 1.0% of purchase",
    "why": "The stored text prints the price as 1.0%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1.0% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0135",
@@ -3355,8 +3489,9 @@
    "add": null,
    "evidence": "International Currency Fee | 1% of purchase",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0136",
@@ -3382,8 +3517,9 @@
    "add": null,
    "evidence": "Coin (non-members only)\n\n5% of total",
    "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0137",
@@ -3409,8 +3545,9 @@
    "add": null,
    "evidence": "International Fee (debit/credit purchases made outside of U.S.)\n\n1% of purchase",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0138",
@@ -3436,8 +3573,9 @@
    "add": null,
    "evidence": "COIN MACHINE PROCESSING FEE (Non-Members) | 5% of Coin Amount",
    "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the quote names the fee (\"COIN MACHINE PROCESSING FEE (Non-Members)\") and prints 5%, with no \"g\" price artifact. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0139",
@@ -3463,8 +3601,9 @@
    "add": null,
    "evidence": "All other Qualifying | 2% of Check",
    "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "reject",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Rejected: the quote \"All other Qualifying | 2% of Check\" holds no fee name; \"CHECK CASHING\" is printed elsewhere in the two-column layout. A key line whose quote does not name its fee is not consultant-grade."
   },
   {
    "id": "K0140",
@@ -3490,8 +3629,9 @@
    "add": null,
    "evidence": "Check Cashing Fee (If there is no other checking account, loan or compensating balance) | 1% of check being cashed, $3 min",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0141",
@@ -3516,8 +3656,9 @@
    "add": null,
    "evidence": "Coin Processing (members under 18 exempt) | 5% of total",
    "why": "The stored text prints the price as 5%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 5% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0142",
@@ -3542,8 +3683,9 @@
    "add": null,
    "evidence": "Non-Member coin processing | 8% of total",
    "why": "The stored text prints the price as 8%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 8% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0143",
@@ -3568,8 +3710,9 @@
    "add": null,
    "evidence": "Check-Cashing Fee**** | 1.00%/item",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0144",
@@ -3594,8 +3737,9 @@
    "add": null,
    "evidence": "ATM/Debit Card International/Foreign Transaction Fee | 1% of transaction amount",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0145",
@@ -3621,8 +3765,9 @@
    "add": null,
    "evidence": "Check Cashing fee for Payroll Checks | 1% of the check or $2.00 (Whichever is greater)",
    "why": "The stored text prints the price as 1%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 1% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0146",
@@ -3647,8 +3792,9 @@
    "add": null,
    "evidence": "International Service Assessment (ISA) 2% of US dollar | CO-OP shared branch transaction $3.00 each",
    "why": "The stored text prints the price as 2%. The key records it as \"varies\" with no price, so it is never scored and a reader that reads 2% is counted as an extra.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0147",
@@ -3670,8 +3816,9 @@
    "add": null,
    "evidence": "Statement Fee | $2.00 per mailing (E-Statements are FREE)",
    "why": "A paper statement fee charged for each statement mailed is charged each statement cycle: per_statement (docs/fee-record.md, \"The unit\"). The key says per_item, which is for a service used or an event.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a paper statement fee charged for each statement is per_statement under docs/fee-record.md (\"The unit\")."
   },
   {
    "id": "K0148",
@@ -3693,8 +3840,9 @@
    "add": null,
    "evidence": "Paper Statement Fee | $1.00 per statement",
    "why": "A paper statement fee \"per statement\" is charged each statement cycle: per_statement (docs/fee-record.md). The key says per_item.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a paper statement fee charged for each statement is per_statement under docs/fee-record.md (\"The unit\")."
   },
   {
    "id": "K0149",
@@ -3717,8 +3865,9 @@
    "add": null,
    "evidence": "Mailed Monthly OR Quarterly Statement Fee\n\nFee Amount\n\n$4.00",
    "why": "Two fixes on one line. The key quote (\"Mailed Monthly OR Quarterly Statement Fee\") holds no price, so it fails the quote check; the text prints the amount two lines below. And a fee for each mailed monthly or quarterly statement is per_statement (docs/fee-record.md), not per_item.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a paper statement fee charged for each statement is per_statement under docs/fee-record.md (\"The unit\")."
   },
   {
    "id": "K0150",
@@ -3740,8 +3889,9 @@
    "add": null,
    "evidence": "Returned Statement fee | $10/each",
    "why": "A fee for a statement returned to the bank (bad address) is returned mail, research_copy in the shared family list. The key files it as \"paper statement\", which is the fee for receiving a paper statement.",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a fee for a statement returned for a bad address is returned mail (research_copy in src/fees/families.ts), not a paper statement fee."
   },
   {
    "id": "K0151",
@@ -3763,8 +3913,9 @@
    "add": null,
    "evidence": "Returned Statement Fee (avoid fee by notifying the credit union immediately of all address changes) | $5.00",
    "why": "A fee for a statement returned for a bad address is returned mail (research_copy). The key files it as \"paper statement\".",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a fee for a statement returned for a bad address is returned mail (research_copy in src/fees/families.ts), not a paper statement fee."
   },
   {
    "id": "K0152",
@@ -3786,8 +3937,9 @@
    "add": null,
    "evidence": "Subordination Agreement | $ 195.00",
    "why": "A loan or mortgage fee (\"Subordination Agreement\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0153",
@@ -3809,8 +3961,9 @@
    "add": null,
    "evidence": "Mortgage Subordination Fee",
    "why": "A loan or mortgage fee (\"Mortgage Subordination Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0154",
@@ -3832,8 +3985,9 @@
    "add": null,
    "evidence": "Subordination Fee | $50",
    "why": "A loan or mortgage fee (\"Subordination Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0155",
@@ -3855,8 +4009,9 @@
    "add": null,
    "evidence": "Subordination Fee | $150",
    "why": "A loan or mortgage fee (\"Subordination Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0156",
@@ -3878,8 +4033,9 @@
    "add": null,
    "evidence": "Subordination Re-draft Fee | $50",
    "why": "A loan or mortgage fee (\"Subordination Re-draft Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0157",
@@ -3901,8 +4057,9 @@
    "add": null,
    "evidence": "Subordination | $125 per loan",
    "why": "A loan or mortgage fee (\"Subordination\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0158",
@@ -3924,8 +4081,9 @@
    "add": null,
    "evidence": "Mortgage Subordination Agreement | $100.00",
    "why": "A loan or mortgage fee (\"Mortgage Subordination Agreement\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0159",
@@ -3947,8 +4105,9 @@
    "add": null,
    "evidence": "Lien Release Replacement Fee | $5.00",
    "why": "A loan or mortgage fee (\"Lien Release Replacement Fee\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"other lending fee\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted as \"other lending fee\": a lien release replacement is a loan fee, not legal process on a deposit account, and nothing in the quote says mortgage."
   },
   {
    "id": "K0160",
@@ -3970,8 +4129,9 @@
    "add": null,
    "evidence": "Duplicate Lien Release | $10/each",
    "why": "A loan or mortgage fee (\"Duplicate Lien Release\"), not a levy, garnishment or other legal process on a deposit account. The key files it under legal_process; DB1's own name for it is \"mortgage lien release\", which is outside the 23 families (loans are out of scope).",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: a subordination or lien release fee is a loan or mortgage fee, not legal process on a deposit account."
   },
   {
    "id": "K0161",
@@ -3997,8 +4157,9 @@
    "add": null,
    "evidence": "Acceptance of a check with a non-member payee | 5% of dollar amount",
    "why": "The stored text prints \"Acceptance of a check with a non-member payee | 5% of dollar amount\" (check cashing). The key quote is not in the text and records the price as \"varies\".",
-   "decision": null,
-   "decidedBy": null
+   "decision": "accept",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Accepted: the stored text prints a percent price under the fee's name. PLAN.md: DB2 keeps percentage fees, so the key scores it instead of calling it \"varies\"."
   },
   {
    "id": "K0162",
@@ -4024,8 +4185,9 @@
    "add": null,
    "evidence": "Foreign Transaction Fee - Visa® Debit Cards | Premium Checking Low Balance Fee ..................... $5\nRush Fee for Card | 2% of the transaction amount in US dollars",
    "why": "The text is laid out in two columns: the heading \"Foreign Transaction Fee - Visa® Debit Cards\" is followed, in the same column, by \"2% of the transaction amount in US dollars\" (the \"Rush Fee for Card\" cell between them belongs to the other column). The key records the price as \"varies\".",
-   "decision": null,
-   "decidedBy": null
+   "decision": "reject",
+   "decidedBy": "Claude for James Gilmore",
+   "decisionReason": "Rejected: the quote has to pass through the other column's cells (\"Premium Checking Low Balance Fee\", \"Rush Fee for Card\") to reach the 2%. That reading of the layout cannot be confirmed from the text alone, so the line stays \"varies\" (unscored)."
   }
  ]
 }
