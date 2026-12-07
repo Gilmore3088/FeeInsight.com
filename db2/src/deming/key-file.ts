@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import type { FeeLine, PriceKind } from './score.ts';
 import { validateFee, type Audience, type FeeRecord, type Unit } from '../fees/record.ts';
+import { isFamily } from '../fees/families.ts';
 
 export const KEY_KINDS = ['sealed', 'dev'] as const;
 export const KEY_STATUSES = ['drafting', 'confirming', 'sealed', 'retired'] as const;
@@ -33,6 +34,9 @@ export interface KeyLine {
   page: number | null;
   quote: string;             // the exact words of the document
   feeName: string;
+  // The fee's family id, when feeName is the name the document prints ("Courtesy Pay") rather than
+  // a key name ("overdraft"). Left out, the family comes from feeName as before.
+  family?: string | null;
   priceKind: PriceKind;
   amountUsd: number | null;
   amountMaxUsd: number | null;
@@ -87,6 +91,7 @@ export function validateKey(k: KeyFile): string[] {
     if (!inst) { p.push(`line ${n}: institution ${l.institutionId} is not in the key`); return; }
     if (!inst.documents.some((d) => d.textId === l.textId)) p.push(`line ${n}: document ${l.textId} is not one of the institution's documents`);
     if (!l.recordedBy?.trim()) p.push(`line ${n}: who recorded it is missing`);
+    if (l.family != null && !isFamily(l.family)) p.push(`line ${n}: "${l.family}" is not a fee family`);
     for (const q of validateFee(asRecord(l))) p.push(`line ${n}: ${q}`);
   });
   for (const c of k.confirmations) {
@@ -118,7 +123,7 @@ export function keyFeeLines(k: KeyFile): FeeLine[] {
   return k.lines.map((l) => ({
     institutionId: l.institutionId, feeName: l.feeName, quote: l.quote, priceKind: l.priceKind,
     amountUsd: l.amountUsd, amountMaxUsd: l.amountMaxUsd, ratePct: l.ratePct, unit: l.unit, product: l.product,
-    audience: l.audience,
+    audience: l.audience, ...(l.family ? { family: l.family } : {}),
   }));
 }
 

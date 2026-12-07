@@ -98,8 +98,10 @@ files carry it; Atlas writes it into `knox-fees.json` and `darwin-fees.json`; `n
 takes Knox's records or Darwin's verdicts). A key line copied from DB1 names its family by DB1's
 key name, mapped by `familyOfKeyName` (`KEY_NAMES_BY_FAMILY` in `narrow.ts`): "overdraft" and
 "continuous od" are overdraft, "od protection transfer" is od_transfer, "minimum balance" is
-minimum_balance, and so on. A name in no family has no known family, so only the likeness test
-applies to it. Runs read before the 23 families (Knox prompt 5 and earlier) filed overdraft
+minimum_balance, and so on. A key line may instead carry its own `family` field, with `feeName`
+the name the document prints ("Courtesy Pay" as overdraft): the field wins (`keyLineFamily` in
+`narrow.ts`), and narrowing and the step audit use it too. A name in no family has no known
+family, so only the likeness test applies to it. Runs read before the 23 families (Knox prompt 5 and earlier) filed overdraft
 transfers under overdraft and minimum-balance fees under monthly maintenance, so they lose those
 matches when scored against the shared list.
 A name that is only a family name ("nsf", "monthly maintenance") is not a printed fee name, so it

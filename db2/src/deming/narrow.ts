@@ -57,11 +57,17 @@ export function familyOfKeyName(name: string): Family | null {
   return FAMILIES.find((f) => KEY_NAMES_BY_FAMILY[f].includes(n)) ?? null;
 }
 
+/** A key line's family: its `family` field when set, else the family its key name belongs to. */
+export function keyLineFamily(l: { feeName: string; family?: string | null }): Family | null {
+  if (l.family) return FAMILIES.find((f) => f === l.family) ?? null;
+  return familyOfKeyName(l.feeName);
+}
+
 /** How many key lines fall in each family, and how many in none ("outside"). */
 export function linesByFamily(k: KeyFile): Record<string, number> {
   const out: Record<string, number> = {};
   for (const l of k.lines) {
-    const f = familyOfKeyName(l.feeName) ?? 'outside';
+    const f = keyLineFamily(l) ?? 'outside';
     out[f] = (out[f] ?? 0) + 1;
   }
   return out;
@@ -69,9 +75,12 @@ export function linesByFamily(k: KeyFile): Record<string, number> {
 
 export function narrowKey(k: KeyFile, names: readonly string[], label: string): KeyFile {
   const wanted = new Set(names.map((n) => n.toLowerCase()));
+  // A line named as printed keeps its family field; it is kept when a wanted name is of that family.
+  const wantedFamilies = new Set(names.map((n) => familyOfKeyName(n)).filter((f) => f != null));
   const newIndex = new Map<number, number>();
   const lines = k.lines.filter((l, i) => {
-    if (!wanted.has(l.feeName.toLowerCase())) return false;
+    const keep = l.family ? wantedFamilies.has(keyLineFamily(l)!) : wanted.has(l.feeName.toLowerCase());
+    if (!keep) return false;
     newIndex.set(i, newIndex.size);
     return true;
   });
