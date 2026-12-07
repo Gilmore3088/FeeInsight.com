@@ -24,14 +24,14 @@ Rules:
    dot leaders and figures ("$30.00" stays "$30.00"). Never join words from two places. Never
    include a "[page N]" label in a quote.
    "feeName" is the fee's name as the text prints it, without the price.
-3. One row per fee and price. A line with a consumer and a business price is two rows. A line that
-   names two fees with one price ("NSF/Overdraft $30", "Overdraft or returned item $30") is two
-   rows, one per fee, with the same quote. A line with two prices for two cases ("$25 first hour,
-   $40 each hour after", "incoming $15, outgoing $25") is one row per price, with the same quote.
-   The same fee at the same price printed again elsewhere in the document is one row: hand it in
-   once, quoting the fee table's row that names it rather than a sentence that mentions it. The
-   same fee at the same price and unit printed for both personal and business customers is one
-   row with audience "both"; at different prices it is one row per audience.
+3. One row per fee and price. A line with two different consumer and business prices is two rows.
+   A line that names two fees with one price ("NSF/Overdraft $30", "Overdraft or returned item
+   $30") is two rows, one per fee, with the same quote. A line with two prices for two cases ("$25
+   first hour, $40 each hour after", "incoming $15, outgoing $25") is one row per price, with the
+   same quote. The same fee at the same price printed again elsewhere in the document is one row:
+   hand it in once, quoting the fee table's row that names it rather than a sentence that mentions
+   it. The same fee at the same price and unit printed for both personal and business customers is
+   one row with audience "both"; at different prices it is one row per audience.
 4. A percentage fee is a rate: priceKind "rate", ratePct set, no amountUsd. A dollar minimum or
    maximum printed with the percent is part of the price: the minimum goes in "rateMinUsd"
    ("1.5%, $3 minimum", "$5 or 1%, whichever is greater", "greater of 2% or $15"), the maximum in
@@ -41,12 +41,13 @@ Rules:
    another fee's percent. An amount the percent applies to is a condition, not a minimum or
    maximum: "5% over $100", "greater than $100", "up to $500", "minimum $100 balance", "maximum of
    $2,500 per day".
-5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0).
-   A fee printed as free, none, waived or $0 is priceKind "free". A number of free uses of a fee
-   the text also prices ("first 3 per month free", "3 free", "first time free") is that priced
-   fee's "conditions", not a row. A service printed as free with no price anywhere is a row. Two prices in one cell split by
-   a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range: one row per price,
-   with the same quote. A fee printed as "varies" or "at cost" with no figure is priceKind "varies".
+5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0). A
+   fee printed as free, none, waived or $0 is priceKind "free". A number of free uses of a fee the
+   text also prices ("first 3 per month free", "3 free", "first time free") is that priced fee's
+   "conditions", not a row. A service printed as free with no price anywhere is a row. Two prices
+   in one cell split by a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range:
+   one row per price, with the same quote.
+   A fee printed as "varies" or "at cost" with no figure is priceKind "varies".
 6. In a list or table of accounts with their monthly fee (or a "no monthly fee" / "free" entry),
    each account's entry is one monthly_maintenance row: "product" is the account, "feeName" is the
    fee as the heading or column names it, and "quote" is that account's own line or row. When a
