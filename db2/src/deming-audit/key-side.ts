@@ -2,7 +2,7 @@
 // A key line lost for one of these reasons is the key's error, not a step's (docs/audit.md).
 
 import { asRecord, type KeyLine } from '../deming/key-file.ts';
-import { familyOfKeyName } from '../deming/narrow.ts';
+import { keyLineFamily } from '../deming/narrow.ts';
 import { checkFee, figuresIn } from '../fees/quote-check.ts';
 import type { FeeLine } from '../deming/score.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
@@ -53,7 +53,7 @@ export function ownCell(quote: string, price: Pick<FeeLine, 'priceKind' | 'amoun
 
 /** Why a key line is outside what DB2 reads, or null: no family, or loan material in its own name. */
 export function outOfScope(l: KeyLine): string | null {
-  if (familyOfKeyName(l.feeName) == null) return 'outside the families';
+  if (keyLineFamily(l) == null) return 'outside the families';
   if (LOAN.test(ownName(l.quote, l))) return 'loan, mortgage or credit-card material';
   return null;
 }
