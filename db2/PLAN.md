@@ -764,3 +764,18 @@ that is 14 visited again: 10 real new searches (the 8 with partial sources, plus
 another host, and 1552, blocked by robots.txt) and 4 refused by their own home host (80, 1175,
 7229, 7815), which stay blocked at once with no fetch, since a refusal is respected. The other 48
 are left as they are. A search again that keeps less than before leaves the earlier sources current.
+
+## First full run on one source, and the 273 extras (2026-12-07, branch db2/key-corrections-batch-3)
+Run `atlas-2026-12-06T19-51-56-606Z` (main f730311dc, $30.44) scored on the main source only: P 78.3%
+R 60.6% C 91.9% on the old key; with batches 1 and 2 applied (#3067, merged befe7e09f) P 83.3%
+R 63.6%. Gates still fail; Hamilton did not publish. Three independent reviewers checked each of
+the 273 extras against its source: 106 real fees the key lacks, 57 real fees from a newer or other
+document than the key used, about 30 correct fees the scorer cannot pair because the key's quote
+is only a price, about 35 with a wrong name, family or unit, 23 read twice, 10 not fees, 8 unsure.
+So most of the precision gap is the key, not the reader. A scorer pass that paired on family and
+price alone was tried and dropped: it would pair different fees ("Overdraft Paid Daily" with
+"Overdraft Item Returned"), and `docs/scoring.md` already says a price-only key quote is fixed in
+the key. Batch 3 (`docs/practice-key-corrections-3.md`) proposes 59 of the missing lines, the ones
+the tool can check against the key's stored texts; undecided, for James. Accepting all moves P to
+86.8% and R to 64.5%. Recall is the larger gap: 605 fees set aside as not the main source, 135
+waiting in `held.json`, the four blocked home hosts, and the key's own older documents.
