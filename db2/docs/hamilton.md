@@ -79,7 +79,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 | Rejected by Darwin | counted by reason in `summary.json` (Darwin's report lists each one) |
 | From a casebook excerpt | counted as `caseTextFees`; never published (an excerpt is a test) |
 | From a person-supplied file (origin `person_supplied`) | no special trust: every row below applies as to a fetched file, with the date the person got it as the fetch date |
-| Kept, flag `disputed_type` or `incomplete_audience` | `held.json`, until James decides |
+| Kept, flag `disputed_type` | `held.json`, until James decides |
 | Kept and held on a set-aside document that would be the main source once confirmed | `held.json`, its holds plus `main_source_once_confirmed`; counted as `heldOnOtherSource` |
 | Kept, quoted from a page read from a scan (OCR) | `held.json`, `ocr_unconfirmed`, until a person confirms it |
 | Kept, but not passed today's quote check (`canGoLive` in `src/fees/publish.ts`) | `held.json`, `quote_check_not_current` |
@@ -93,8 +93,11 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 A held fee lists every reason that holds it, so lifting one hold shows what still holds it.
 
 **The hold list** is one constant, `HELD_FLAGS` in `src/hamilton/rule.ts`:
-`['disputed_type', 'incomplete_audience', 'ocr_unconfirmed']`. When James decides to publish one of
-them, that flag comes off the list in one line (and in this table).
+`['disputed_type', 'ocr_unconfirmed']`. When James decides to publish one of
+them, that flag comes off the list in one line (and in this table). `incomplete_audience` came off
+on 2026-12-07 (James: "verify and fix"): the held fees checked in a browser that day were on fee
+schedules that do not split consumer and business, so they apply to every customer and publish
+with their audience unknown.
 
 **Fees from scanned pages** (`ocr_unconfirmed`). OCR can misread a digit the same way twice, and
 then no plain-code check can see it (`docs/converter.md`). So every fee whose page Rosetta read

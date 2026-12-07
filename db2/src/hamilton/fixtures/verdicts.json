@@ -205,8 +205,8 @@
    "quoteCheckVersion": "quote-check-5"
   },
   "verdict": "kept",
-  "reason": "incomplete_audience",
-  "note": "the text does not say consumer or business",
+  "reason": "disputed_type",
+  "note": "the text could name this fee returned item or NSF",
   "correction": null
  },
  {
