@@ -65,8 +65,8 @@ test('should_rank_by_fees_hamilton_would_publish_so_an_all_held_source_never_win
   // Document 10 has more kept fees, but all are held (a flag waiting on James, or a scanned page);
   // document 20 would publish.
   const held = [
-    v(1, 10, 'nsf', { reason: 'incomplete_audience' }), v(1, 10, 'atm', { reason: 'incomplete_audience' }),
-    v(1, 10, 'overdraft', { reason: 'incomplete_audience' }),
+    v(1, 10, 'nsf', { reason: 'disputed_type' }), v(1, 10, 'atm', { reason: 'disputed_type' }),
+    v(1, 10, 'overdraft', { reason: 'disputed_type' }),
   ];
   const r = choose([...held, v(1, 20, 'nsf')]);
   assert.equal(mainOf(r, 1).sourceDocumentId, 20);
@@ -141,26 +141,26 @@ test('should_give_the_same_choice_whatever_order_the_verdicts_come_in', () => {
 
 test('should_record_every_candidate_with_its_counts_and_the_runner_ups_publishable_fees', () => {
   const verdicts = [
-    v(1, 10, 'nsf'), v(1, 10, 'atm'), v(1, 20, 'nsf', { reason: 'incomplete_audience' }), v(1, 20, 'atm'),
+    v(1, 10, 'nsf'), v(1, 10, 'atm'), v(1, 20, 'nsf', { reason: 'disputed_type' }), v(1, 20, 'atm'),
   ];
   const one = mainOf(choose(verdicts), 1);
   assert.equal(one.runnerUpPublishable, 1);
   assert.deepEqual(one.ranked.map((c) => [c.sourceDocumentId, c.kept, c.publishable, c.heldByReason]),
-    [[10, 2, 2, {}], [20, 2, 1, { incomplete_audience: 1 }]]);
+    [[10, 2, 2, {}], [20, 2, 1, { disputed_type: 1 }]]);
   assert.equal(mainOf(choose([v(2, 30, 'nsf')]), 2).runnerUpPublishable, null);
 });
 
 test('should_list_held_fees_of_a_document_that_kept_more_as_waiting_and_never_publish_them', () => {
   // Document 10 kept 3 fees, all held; document 20 kept 1 that publishes, so it is chosen. The 3
   // must reach Hamilton's held list, or nobody is asked about them and 10 never wins.
-  const held = ['nsf', 'atm', 'overdraft'].map((f) => v(1, 10, f, { reason: 'incomplete_audience' }));
-  const verdicts = [...held, v(1, 20, 'nsf'), v(1, 30, 'atm', { reason: 'incomplete_audience' })];
+  const held = ['nsf', 'atm', 'overdraft'].map((f) => v(1, 10, f, { reason: 'disputed_type' }));
+  const verdicts = [...held, v(1, 20, 'nsf'), v(1, 30, 'atm', { reason: 'disputed_type' })];
   const docs = docsFor(verdicts);
   const r = chooseMainSources(verdicts, docs, { now: NOW });
   assert.equal(mainOf(r, 1).sourceDocumentId, 20);
   // Document 30 kept no more than the main source: its held fee does not wait.
   assert.deepEqual(r.waiting.map((h) => h.sourceDocumentId), [10, 10, 10]);
-  assert.ok(r.waiting.every((h) => h.reasons.includes('incomplete_audience') && h.reasons.includes(WAITING)));
+  assert.ok(r.waiting.every((h) => h.reasons.includes('disputed_type') && h.reasons.includes(WAITING)));
   const outDir = mkdtempSync(join(tmpdir(), 'main-source-'));
   const run = { runId: 'atlas-main-1', status: 'complete', gatesPassed: true, startedAt: NOW.toISOString() };
   const p = publishRun({ run, verdicts: r.published, waiting: r.waiting, documents: docs, outDir, now: NOW });

@@ -60,15 +60,22 @@ test('should_sort_every_fee_into_dollar_rate_held_rejected_or_case_and_lose_none
   assert.equal(s.caseTextFees, 1);
 });
 
-test('should_hold_disputed_type_and_incomplete_audience_until_james_decides', () => {
-  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'incomplete_audience', 'ocr_unconfirmed']);
-  for (const [name, flag] of [['Paid NSF Fee', 'disputed_type'], ['Returned Item Fee', 'incomplete_audience']]) {
-    const d = decide(named(name), DOCUMENTS['8'], NOW);
-    assert.equal(d.kind, 'held');
-    if (d.kind === 'held') {
-      assert.deepEqual(d.row.reasons, [flag]);
-      assert.match(d.row.note, /held until James decides/);
-    }
+test('should_hold_disputed_type_until_james_decides_and_publish_incomplete_audience', () => {
+  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'ocr_unconfirmed']);
+  const disputed = decide(named('Paid NSF Fee'), DOCUMENTS['8'], NOW);
+  assert.equal(disputed.kind, 'held');
+  if (disputed.kind === 'held') {
+    assert.deepEqual(disputed.row.reasons, ['disputed_type']);
+    assert.match(disputed.row.note, /held until James decides/);
+  }
+  // James, 2026-12-07: a schedule that does not say consumer or business applies to everyone.
+  const unknown = named('Returned Item Fee');
+  assert.equal(unknown.record.audience, 'unknown');
+  const audience = decide({ ...unknown, reason: 'incomplete_audience' }, DOCUMENTS['8'], NOW);
+  assert.equal(audience.kind, 'fee');
+  if (audience.kind === 'fee') {
+    assert.equal(audience.row.audience, 'unknown');
+    assert.equal(audience.row.flag, 'incomplete_audience');
   }
 });
 
@@ -177,7 +184,7 @@ test('should_write_a_whole_version_with_catalogs_held_diff_summary_and_a_latest_
     expired: 0, catalogRows: 6, catalogInstitutions: 2,
   });
   assert.deepEqual(summary.heldByReason, {
-    disputed_type: 1, incomplete_audience: 1, fetched_over_90_days: 1, fetch_date_unknown: 1,
+    disputed_type: 2, fetched_over_90_days: 1, fetch_date_unknown: 1,
     quote_check_not_current: 1,
   });
   assert.match(summary.note, /cutover\) is James's decision/);
