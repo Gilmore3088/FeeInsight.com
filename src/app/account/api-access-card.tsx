@@ -87,7 +87,7 @@ export function ApiAccessCard({ access }: { access: ApiAccess }) {
     return (
       <AccountCard id="api" title="API and Claude connector" compact>
         <p className="text-[14px] text-ink">
-          The {PRODUCT_NAME} API and the Claude connector come with the {API_PLANS_LABEL}.
+          The {PRODUCT_NAME} API and the Claude connector come with {API_PLANS_LABEL}.
         </p>
         <a
           href={`mailto:${CONTACT_EMAIL}?subject=Add%20the%20API%20to%20my%20plan`}

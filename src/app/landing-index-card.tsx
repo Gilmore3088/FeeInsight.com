@@ -228,7 +228,7 @@ function InstitutionPick({
               <ArrowUpRight aria-hidden="true" className="size-3.5" />
             </a>
             <TrackLink
-              href={plansHref(picked.id)}
+              href={plansHref()}
               event="upgrade_click"
               eventProps={{ placement: "home_index_card" }}
               className="inline-flex items-center gap-1 font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink"

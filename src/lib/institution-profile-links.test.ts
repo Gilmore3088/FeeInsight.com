@@ -48,12 +48,10 @@ describe("buildPublicInstitutionProfileLinks", () => {
       "/reports?report=institution&institution=1391&name=First+Bank+%26+Trust&src=profile#request",
     );
     expect(links.correctSourceHref).toBe("/submit-fees?institution=1391");
-    expect(links.briefHref).toBe(
-      "/subscribe?inst=1391&from=%2Fpro%2Freports%3FinstId%3D1391%26intent%3Dcompetitive-brief#pro",
-    );
-    // The plans open on this institution's tier and come back to its page (growth OS review M4).
-    expect(links.plansHref).toBe("/subscribe?inst=1391&from=%2Finstitution%2F1391#pro");
-    expect(links.peerSetsHref).toBe("/subscribe?inst=1391&from=%2Fpro%2Fsettings%3FinstId%3D1391%23peer-sets#pro");
+    // No plans or prices (James, 2026-11-30): signed-out viewers ask for access.
+    expect(links.briefHref).toBe("/for-institutions#demo");
+    expect(links.plansHref).toBe("/for-institutions#hamilton");
+    expect(links.peerSetsHref).toBe("/for-institutions#demo");
   });
 
   it("keeps direct Pro routes for signed-in viewers", () => {
@@ -64,6 +62,6 @@ describe("buildPublicInstitutionProfileLinks", () => {
     });
     expect(links.briefHref).toBe("/pro/reports?instId=1391&intent=competitive-brief");
     expect(links.peerSetsHref).toBe("/pro/settings?instId=1391#peer-sets");
-    expect(links.plansHref).toBe("/subscribe?inst=1391&from=%2Finstitution%2F1391#pro");
+    expect(links.plansHref).toBe("/for-institutions#hamilton");
   });
 });

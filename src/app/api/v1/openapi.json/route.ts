@@ -13,7 +13,7 @@ const FEE_NAME =
   "The fee's name as the bank's schedule words it, made complete where the schedule's row leaves its heading out (a safe deposit box row reading \"3 X 10\" becomes \"Safe Deposit Box 3 X 10\"). When the stored name was cut off mid-line, the fee category's name stands in.";
 const NAME_IS_CATEGORY_FALLBACK =
   "True when fee_name is the fee category's name standing in for a stored name that was cut off mid-line; false when fee_name is the schedule's own name, or that name made complete.";
-const PAID_ACCESS = `Hamilton ${API_PLANS_LABEL} or a paid partner key`;
+const PAID_ACCESS = `${API_PLANS_LABEL} or a partner key`;
 // dateTimeParam also accepts dates, minute precision, and times without a zone.
 // A date-time format would incorrectly require an RFC 3339 timestamp from generated clients.
 const UPDATED_SINCE_INPUT = {
@@ -28,7 +28,7 @@ const spec = {
     title: "Bank Fee Index API",
     version: API_VERSION,
     description:
-      `Programmatic access to bank and credit union fee benchmarking data across thousands of U.S. financial institutions. Covers a curated catalog of consumer and commercial fee categories, sourced from published fee schedules, FDIC, and NCUA registries. Every request needs an API key. Hamilton subscribers on the ${API_PLANS_LABEL} make theirs on their account page; partner keys are issued by hand.`,
+      `Programmatic access to bank and credit union fee benchmarking data across thousands of U.S. financial institutions. Covers a curated catalog of consumer and commercial fee categories, sourced from published fee schedules, FDIC, and NCUA registries. Every request needs an API key. ${API_PLANS_LABEL} make theirs on their account page; partner keys are issued by hand.`,
     contact: {
       name: SITE_NAME,
       email: CONTACT_EMAIL,
@@ -49,7 +49,7 @@ const spec = {
         type: "http",
         scheme: "bearer",
         description:
-          `Pass your API key as a Bearer token in the Authorization header. Hamilton subscribers on the ${API_PLANS_LABEL} make theirs on the account page; partner keys are issued by hand.`,
+          `Pass your API key as a Bearer token in the Authorization header. ${API_PLANS_LABEL} make theirs on the account page; partner keys are issued by hand.`,
       },
       ApiKeyQuery: {
         type: "apiKey",
@@ -1371,7 +1371,7 @@ const spec = {
       get: {
         operationId: "getHamiltonContext",
         summary: "Saved Hamilton institution and peer sets",
-        description: `Returns the subscriber key holder's saved institution, the current account institution when no saved institution is available, and authorized personal or workspace peer sets. Requires a subscriber-holder-linked key on the Hamilton ${API_PLANS_LABEL}, or a paid signed-in session. Generic partner keys return 403 account_context_required because they have no personal account mapping. No query parameters. Responses are private and never cached.`,
+        description: `Returns the subscriber key holder's saved institution, the current account institution when no saved institution is available, and authorized personal or workspace peer sets. Requires a subscriber-holder-linked key on one of the ${API_PLANS_LABEL}, or a signed-in Hamilton session. Generic partner keys return 403 account_context_required because they have no personal account mapping. No query parameters. Responses are private and never cached.`,
         tags: ["Institutions"],
         parameters: [],
         responses: {
@@ -1598,7 +1598,7 @@ const spec = {
     },
   ],
   "x-rateLimit": {
-    description: `One monthly allowance per plan, shared by every key on it and across all endpoints: Hamilton subscriber keys on the ${API_PLANS_LABEL} get ${API_MONTHLY_CALLS_LABEL} calls a month. Partner keys issued with an unlimited allowance omit X-RateLimit-Limit and X-RateLimit-Remaining. There are no self-serve free keys. Each plan can also make at most ${BURST_CALLS_PER_MINUTE} calls a minute (unlimited partner keys exempt); past that, calls return 429 burst_limited with a Retry-After header in seconds, and a refused call does not use monthly allowance.`,
+    description: `One monthly allowance per plan, shared by every key on it and across all endpoints: keys on ${API_PLANS_LABEL} get ${API_MONTHLY_CALLS_LABEL} calls a month. Partner keys issued with an unlimited allowance omit X-RateLimit-Limit and X-RateLimit-Remaining. There are no self-serve free keys. Each plan can also make at most ${BURST_CALLS_PER_MINUTE} calls a minute (unlimited partner keys exempt); past that, calls return 429 burst_limited with a Retry-After header in seconds, and a refused call does not use monthly allowance.`,
     headers: {
       "X-RateLimit-Limit": "Maximum requests allowed in the current monthly window",
       "X-RateLimit-Remaining": "Requests remaining in the current monthly window",

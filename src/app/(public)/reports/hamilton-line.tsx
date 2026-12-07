@@ -1,5 +1,5 @@
 import { TrackLink } from "@/components/track-link";
-import { DEMO_REQUEST_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { SITE_NAME } from "@/lib/constants";
 import { hamiltonFullName } from "@/lib/subscribe-reason";
 
@@ -31,17 +31,17 @@ export function HamiltonLine({
     <p className={`text-[13px] leading-relaxed ${dark ? "text-on-ink/80" : "text-ink-soft"} ${className}`}>
       The report is a snapshot. {firstMention ? hamiltonFullName(SITE_NAME) : "Hamilton"}
       {firstMention ? "," : ""} keeps your market current.{" "}
-      <TrackLink event="upgrade_click" eventProps={{ placement }} href={`${PRO_PLANS_NAV.href}#pro`} className={plansClass}>
+      <TrackLink event="upgrade_click" eventProps={{ placement }} href={PRO_PLANS_NAV.href} className={plansClass}>
         {PRO_PLANS_NAV.label}
       </TrackLink>
       <span aria-hidden="true"> · </span>
       <TrackLink
         event="contact_sales"
         eventProps={{ placement: `${placement}_demo` }}
-        href={DEMO_REQUEST_NAV.href}
+        href={SAMPLE_ANALYSIS_NAV.href}
         className={demoClass}
       >
-        {DEMO_REQUEST_NAV.label}
+        {SAMPLE_ANALYSIS_NAV.label}
       </TrackLink>
     </p>
   );

@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BreadcrumbJsonLd } from "@/components/breadcrumb-jsonld";
-import { API_ATTRIBUTION, CONTACT_EMAIL, SITE_URL } from "@/lib/constants";
+import { API_ATTRIBUTION, SITE_URL } from "@/lib/constants";
 import { getPublicStatsSummary } from "@/lib/public-stats";
 import { DEMO } from "./api-docs-example";
 import { MIN_INSTITUTIONS_FOR_MEDIAN, STRONG_INSTITUTION_COUNT } from "@/lib/data-store/maturity";
@@ -10,7 +10,6 @@ import { API_MONTHLY_CALLS_LABEL, API_PLANS_LABEL, BURST_CALLS_PER_MINUTE } from
 import { PAST_DUE_GRACE_DAYS } from "@/lib/access";
 import { WORKSPACE_SEAT_LIMIT } from "@/lib/hamilton/workspace-seats";
 import { PRO_PLANS_NAV } from "@/components/nav-items";
-import { NON_INSTITUTION_TIER, tierAmountLabel, tierPriceLabel } from "@/lib/pro-tiers";
 import { PAGE_HEADER } from "@/components/public/page-header";
 import { MAX_CHOSEN_PEERS, PEER_GROUP_PARAMS } from "@/lib/peer-set-dimensions";
 import { API_ERROR_CODES, type ApiErrorCode } from "@/lib/api-v1";
@@ -19,7 +18,7 @@ import { PRO_INSTITUTIONS_PER_MONTH, PRO_RANK_DEPTH } from "@/lib/api-v1-bulk-gu
 import { CodeBlock } from "./code-block";
 
 const PRO_LABEL = "Hamilton";
-const API_ACCESS_LABEL = `${PRO_LABEL} · ${API_PLANS_LABEL}`;
+const API_ACCESS_LABEL = API_PLANS_LABEL;
 
 const ERROR_GUIDANCE: Record<ApiErrorCode, { status: number; action: string }> = {
   account_context_required: { status: 403, action: "Use your own Hamilton subscriber key for saved account context. Generic partner keys have no personal mapping; pass explicit institution and peer parameters instead." },
@@ -30,7 +29,7 @@ const ERROR_GUIDANCE: Record<ApiErrorCode, { status: number; action: string }> =
   seat_removed: { status: 401, action: "Ask the plan owner to add you back to their workspace." },
   enterprise_required: { status: 403, action: "Fee rows across every institution need an Enterprise key. Pass institution_id to read one institution, or contact us about an Enterprise key." },
   institution_limit: { status: 429, action: `Your team has read fees for ${PRO_INSTITUTIONS_PER_MONTH} different institutions this month. Institutions already read stay available; the count resets on the 1st (UTC). Contact us about an Enterprise key.` },
-  plan_required: { status: 403, action: `Use a key covered by the ${API_PLANS_LABEL}, or an eligible partner key. The response includes upgrade_url.` },
+  plan_required: { status: 403, action: `Use a key on one of the ${API_PLANS_LABEL}, or an eligible partner key. The response includes upgrade_url.` },
   invalid_parameter: { status: 400, action: "Read the error message, correct the named query parameter and retry." },
   not_found: { status: 404, action: "Check the category or institution ID. A local market may not be on file for that institution." },
   rate_limited: { status: 429, action: "Your team used its monthly allowance. Wait until the reset time in reset or X-RateLimit-Reset (the 1st of next month, UTC)." },
@@ -43,7 +42,7 @@ const ERROR_GUIDANCE: Record<ApiErrorCode, { status: number; action: string }> =
 export const metadata: Metadata = {
   title: "API Documentation",
   description:
-    `REST API and Claude connector for bank and credit union fees, call report fee revenue, fee changes and branch markets. Included with the ${API_PLANS_LABEL} of Hamilton: make your key on your account page.`,
+    `REST API and Claude connector for bank and credit union fees, call report fee revenue, fee changes and branch markets. Included with ${API_PLANS_LABEL}: make your key on your account page.`,
 };
 
 /* ---------- small reusable pieces ---------- */
@@ -195,52 +194,6 @@ function Endpoint({
 
 /* ---------- pricing tier card ---------- */
 
-function TierCard({
-  name,
-  price,
-  features,
-  highlighted,
-  cta,
-  ctaHref,
-}: {
-  name: string;
-  price: string;
-  features: string[];
-  highlighted?: boolean;
-  cta: string;
-  ctaHref?: string;
-}) {
-  return (
-    <div
-      className={`rounded-xl border px-5 py-5 ${
-        highlighted
-          ? "border-brick bg-brick/5"
-          : "border-border/80 bg-white"
-      }`}
-    >
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-        {name}
-      </p>
-      <p className="mt-1 text-2xl font-bold text-ink">{price}</p>
-      <ul className="mt-3 space-y-1.5 text-[13px] text-ink-muted">
-        {features.map((f, i) => (
-          <li key={i} className="flex items-start gap-2">
-            <span className="mt-0.5 text-emerald-600">&#10003;</span>
-            {f}
-          </li>
-        ))}
-      </ul>
-      {ctaHref ? (
-        <a href={ctaHref} className="mt-4 inline-block text-[13px] font-medium text-brick underline underline-offset-2">
-          {cta}
-        </a>
-      ) : (
-        <p className="mt-4 text-[13px] font-medium text-brick">{cta}</p>
-      )}
-    </div>
-  );
-}
-
 /* ---------- page ---------- */
 
 const BASE = `${SITE_URL}/api/v1`;
@@ -313,9 +266,9 @@ export default async function ApiDocsPage() {
         </h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-[13px] leading-relaxed text-ink-soft">
           <li>
-            <span className="font-semibold text-ink">Subscribe to {PRO_LABEL} on the {API_PLANS_LABEL}.</span>{" "}
-            Consultants pay the {tierAmountLabel(NON_INSTITUTION_TIER)} a year price, so their plan includes it too.{" "}
-            <Link href="/subscribe" className="font-medium text-brick underline underline-offset-2">
+            <span className="font-semibold text-ink">Ask for {PRO_LABEL} access with the API.</span>{" "}
+            Keys come with {API_PLANS_LABEL}.{" "}
+            <Link href={PRO_PLANS_NAV.href} className="font-medium text-brick underline underline-offset-2">
               {PRO_PLANS_NAV.label}
             </Link>
           </li>
@@ -380,9 +333,6 @@ export default async function ApiDocsPage() {
         <a href="#rate-fees" className="rounded-md border border-border px-3 py-1.5 text-ink-soft hover:bg-paper transition-colors">
           Rate fees
         </a>
-        <a href="#pricing" className="rounded-md border border-border px-3 py-1.5 text-ink-soft hover:bg-paper transition-colors">
-          Pricing
-        </a>
         <a href="#data-notes" className="rounded-md border border-border px-3 py-1.5 text-ink-soft hover:bg-paper transition-colors">
           Data notes
         </a>
@@ -410,7 +360,7 @@ export default async function ApiDocsPage() {
       <SectionHeading id="authentication">Authentication</SectionHeading>
       <div className="rounded-xl border border-border/80 bg-white px-6 py-5">
         <p className="text-[13px] text-ink-muted">
-          Every request needs an API key. Everyone on the {API_PLANS_LABEL} makes their own on the{" "}
+          Every request needs an API key. Everyone on one of the {API_PLANS_LABEL} makes their own on the{" "}
           <Link href="/account" className="font-medium text-brick underline underline-offset-2">account page</Link>. Pass yours in the{" "}
           <code className="rounded bg-border/40 px-1 text-[12px]">Authorization</code>{" "}
           header as a Bearer token, or as an{" "}
@@ -1378,36 +1328,14 @@ curl -H "Authorization: Bearer YOUR_API_KEY" \\
         />
       </div>
 
-      {/* ---- PRICING ---- */}
-      <SectionHeading id="pricing">API Pricing</SectionHeading>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TierCard
-          name={PRO_LABEL}
-          price={`${tierPriceLabel("mid")} and up`}
-          highlighted
-          features={[
-            "Your own API key, made on your account page",
-            "Claude connector",
-            `${API_MONTHLY_CALLS_LABEL} calls a month`,
-            `All ${categoriesLabel} fee categories`,
-            "Institution-level fees, peer comparison, fee revenue and branches",
-            "CSV output for Excel",
-          ]}
-          cta={PRO_PLANS_NAV.label}
-          ctaHref={PRO_PLANS_NAV.href}
-        />
-        <TierCard
-          name="Data licensing"
-          price="Custom"
-          features={[
-            "The full dataset as files",
-            "Rights to load it into your own systems",
-          ]}
-          cta="Talk to us"
-          ctaHref={`mailto:${CONTACT_EMAIL}?subject=Data%20licensing`}
-        />
-      </div>
+      {/* ---- DATA LICENSING ---- */}
+      <SectionHeading id="data-licensing">Data licensing</SectionHeading>
+      <p className="text-[13px] leading-relaxed text-ink-soft">
+        The full dataset as files, with rights to load it into your own systems.{" "}
+        <Link href={PRO_PLANS_NAV.href} className="font-medium text-brick underline underline-offset-2">
+          {PRO_PLANS_NAV.label}
+        </Link>
+      </p>
 
       {/* ---- DATA NOTES ---- */}
       <SectionHeading id="data-notes">Data Notes</SectionHeading>

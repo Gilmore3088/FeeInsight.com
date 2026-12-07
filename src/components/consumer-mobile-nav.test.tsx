@@ -23,7 +23,7 @@ describe("ConsumerMobileNav", () => {
     expect(screen.getAllByRole("link", { name: "Consumer guides" })).toHaveLength(1);
     expect(screen.getByRole("button", { name: /Search banks, fees and guides/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hamilton" })).toHaveAttribute("href", "/for-institutions#hamilton");
-    expect(screen.getByRole("link", { name: "See plans" })).toHaveAttribute("href", "/subscribe");
+    expect(screen.getByRole("link", { name: "Request access" })).toHaveAttribute("href", "/for-institutions#demo");
     expect(screen.queryByRole("link", { name: "See Pro plans" })).toBeNull();
 
     fireEvent.keyDown(dialog, { key: "Escape" });

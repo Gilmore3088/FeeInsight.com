@@ -19,8 +19,6 @@ import { UTILITY_H1, utilityButton, utilityNotice } from "@/components/utility/f
 export type AccountPlan =
   | {
       kind: "free";
-      /** The lowest Pro monthly price, from PRO_TIERS. */
-      fromAnnualUsd: number;
     }
   | {
       kind: "pro";
@@ -99,13 +97,13 @@ function PlanCard({ plan, ended }: { plan: AccountPlan; ended: boolean }) {
         </p>
         <p className="mt-2 text-[14px] leading-relaxed text-ink">
           Hamilton adds peer benchmarks, competitor tracking, reports and data downloads for up to 5 people
-          at your organization. From ${plan.fromAnnualUsd.toLocaleString("en-US")} a year.
+          at your organization.
         </p>
         <Link
-          href="/subscribe?from=%2Faccount"
+          href="/for-institutions#demo"
           className={`mt-4 ${utilityButton("secondary")}`}
         >
-          {ended ? "Restart Hamilton" : "See Hamilton plans"}
+          {ended ? "Ask to restart Hamilton" : "Request access"}
         </Link>
       </AccountCard>
     );

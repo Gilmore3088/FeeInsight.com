@@ -3,6 +3,20 @@
 Newest first. Each entry: date, what was decided, who, why, and what it means for the work.
 Seeded 2026-10-05 from the project's working memory; earlier decisions were not recorded here.
 
+## 2026-11-30
+
+**No prices or plans on any page a visitor sees; locked features ask for access.** James, 2026-11-30:
+"I'm not worried about paid users yet. I'm trying to build a tool that works. I'll give it away for
+free if I want. We should remove all mention of pricing." Asked how far to go, he chose "Remove
+prices, keep locks" over opening everything. Every price, plan name and "See plans" link comes off
+public and signed-in pages, the homepage pricing section and the /for-institutions plans section are
+removed, and /subscribe redirects to `/for-institutions#demo`. Hamilton-only features stay locked and
+their buttons read "Request access", which goes to the demo request form. What it means for the
+work: the goal is pipeline accuracy and user experience, not selling; new pages carry no price,
+and a second action next to "Request access" points somewhere else (the sample analysis), never to
+the same form. Billing code (Stripe, the subscriber billing pages) and the Terms page stay as they
+are until James decides otherwise.
+
 ## 2026-11-21
 
 **Public pages refresh at most once a day.** James, 2026-11-21 20:25 UTC, on a decision card in the

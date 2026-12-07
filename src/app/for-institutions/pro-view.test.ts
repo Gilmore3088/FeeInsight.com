@@ -3,7 +3,6 @@ import type { ReportLine } from "@/lib/custom-report/analysis";
 import type { MarketReport } from "@/lib/custom-report/report-data";
 import { buildCompetitorBoard } from "./pro-view";
 import { chargingLess, latestReadOn, leadLineKey, lineAxisMax, lineName, rankWindow, shortInstitutionName, stackDots } from "./board-math";
-import { proPlanFacts } from "./plan-facts";
 
 const competitors = [
   { institution_id: 1, institution_name: "Wells Fargo Bank, National Association" },
@@ -140,12 +139,6 @@ describe("lead line and read dates", () => {
   it("takes the newest read date", () => {
     expect(latestReadOn(["2026-10-03", null, "2026-10-12", "bad"])).toBe("2026-10-12");
     expect(latestReadOn([null])).toBeNull();
-  });
-});
-
-describe("proPlanFacts", () => {
-  it("reads the lowest annual price from the tiers", () => {
-    expect(proPlanFacts()).toEqual({ fromAnnual: "$1,500" });
   });
 });
 

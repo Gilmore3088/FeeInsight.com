@@ -43,7 +43,7 @@ describe("AboutProducts", () => {
     expect(screen.getByRole("heading", { level: 3, name: "The Bank Fee Index" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Hamilton" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Explore the index" })).toHaveAttribute("href", "/fees");
-    expect(screen.getByRole("link", { name: "See Hamilton plans" })).toHaveAttribute("href", "/subscribe");
+    expect(screen.getByRole("link", { name: "Request access" })).toHaveAttribute("href", "/for-institutions#demo");
     expect(screen.getByText("The Bank Fee Index reports published fees without recommending a price.")).toBeInTheDocument();
   });
 });
@@ -89,13 +89,13 @@ describe("AboutCoverage", () => {
 });
 
 describe("AboutNextAction", () => {
-  it("offers the report request when the sample is not live, the demo second, and the consumer lookup", () => {
+  it("offers the report request when the sample is not live, the sample analysis second, and the consumer lookup", () => {
     const { container } = render(<AboutNextAction action={aboutNextAction(false)} />);
     expect(screen.getByRole("link", { name: "Request your institution report" })).toHaveAttribute(
       "href",
       "/reports?report=institution&src=about#request",
     );
-    expect(screen.getByRole("link", { name: "Or ask for a demo" })).toHaveAttribute("href", "/for-institutions#demo");
+    expect(screen.getByRole("link", { name: "Or view a sample analysis" })).toHaveAttribute("href", "/reports/sample-competitive-fee-position");
     expect(screen.getByRole("link", { name: "Look up your own bank" })).toHaveAttribute("href", "/institutions");
     expect(container.querySelector(".fi-on-navy")).not.toBeNull();
   });

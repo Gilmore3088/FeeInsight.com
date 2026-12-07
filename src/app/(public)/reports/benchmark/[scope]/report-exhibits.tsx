@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { TrackLink } from "@/components/track-link";
-import { DEMO_REQUEST_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { getDisplayName } from "@/lib/fee-taxonomy";
 import { formatAmount } from "@/lib/format";
 import { hasUnstatedAudience, UnstatedAudienceFootnote, UnstatedAudienceMark } from "@/components/unstated-audience";
-import { PRODUCT_NAME, REPORT_OFFER, REPORT_PRICE_INLINE } from "@/lib/constants";
+import { PRODUCT_NAME, REPORT_OFFER } from "@/lib/constants";
 import { PAGE_HEADER } from "@/components/public/page-header";
 import { PrintButton } from "../../../research/print-button";
 import { SectionHeading } from "../../../research/research-hero";
@@ -342,8 +342,8 @@ export function ClosingBand() {
         >
           {PRO_PLANS_NAV.label}
         </TrackLink>
-        <Link href={DEMO_REQUEST_NAV.href} className="text-[14px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
-          {DEMO_REQUEST_NAV.label}
+        <Link href={SAMPLE_ANALYSIS_NAV.href} className="text-[14px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
+          {SAMPLE_ANALYSIS_NAV.label}
         </Link>
       </div>
       <p className="mt-4 text-[13px] text-ink-muted">
@@ -354,7 +354,7 @@ export function ClosingBand() {
           href={INSTITUTION_REPORT_HREF}
           className="font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
         >
-          the {REPORT_OFFER.name}, {REPORT_PRICE_INLINE}
+          the {REPORT_OFFER.name}
         </TrackLink>
         .
       </p>

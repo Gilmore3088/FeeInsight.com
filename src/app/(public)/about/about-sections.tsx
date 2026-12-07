@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TrackLink } from "@/components/track-link";
-import { DEMO_REQUEST_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV } from "@/components/nav-items";
 import { PageHero } from "@/components/public/page-hero";
 import { SITE_NAME } from "@/lib/constants";
 import {
@@ -197,10 +197,10 @@ export function AboutNextAction({ action }: { action: AboutAction }) {
           <TrackLink
             event="contact_sales"
             eventProps={{ placement: "about_demo" }}
-            href={DEMO_REQUEST_NAV.href}
+            href={SAMPLE_ANALYSIS_NAV.href}
             className="inline-flex min-h-11 items-center justify-center text-[14px] font-semibold text-white underline decoration-white/30 underline-offset-4 hover:decoration-white"
           >
-            {DEMO_REQUEST_NAV.label}
+            {SAMPLE_ANALYSIS_NAV.label}
           </TrackLink>
         </div>
       </section>

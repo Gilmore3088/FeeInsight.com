@@ -17,8 +17,6 @@ import { benchmarkBasis, getPublicSnapshot, UNAVAILABLE_PUBLIC_STATS } from "@/l
 import type { FeeCategorySummary } from "@/lib/data-store/fees";
 import { getDisplayName } from "@/lib/fee-taxonomy";
 import { PRODUCT_NAME } from "@/lib/constants";
-import { PRO_TIERS, annualPerMonthLabel, tierPriceLabel } from "@/lib/pro-tiers";
-import { WORKSPACE_SEAT_LIMIT } from "@/lib/hamilton/workspace-seats";
 import { loadSampleReport } from "@/lib/custom-report/sample-report";
 import { shortenPageLife } from "@/lib/data-store/public-read-cache";
 import { readOnRequest, startBuildBudget } from "@/lib/build-phase";
@@ -29,7 +27,7 @@ import { CustomerFooter } from "@/components/customer-footer";
 import { SearchModal } from "@/components/public/search-modal";
 import { TrackLink } from "@/components/track-link";
 import { hasUnstatedAudience, UnstatedAudienceFootnote } from "@/components/unstated-audience";
-import { DEMO_REQUEST_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { PRO_PLANS_NAV } from "@/components/nav-items";
 import { TryAPricePanel } from "@/app/subscribe/try-a-price-panel";
 import { buildScenario } from "@/app/subscribe/scenario";
 import { SAMPLE_REPORT_HREF, SANS } from "@/app/landing-shared";
@@ -39,8 +37,7 @@ import { buildCompetitorBoard } from "./pro-view";
 import { CompetitorBoardExhibit, PriceTesterExhibit } from "./workspace-exhibits";
 import { DemoVideoSection } from "./demo-video";
 import { DemoRequestForm } from "./demo-request-form";
-import { proPlanFacts } from "./plan-facts";
-import { EYEBROW, SECTION_H2 as H2, SECTION_INNER } from "./section-styles";
+import { EYEBROW, SECTION_H2 as H2 } from "./section-styles";
 
 /** The hero's fallback figure when there is no live sample: the national overdraft benchmark. */
 const HERO_CATEGORY = "overdraft";
@@ -60,8 +57,8 @@ export const metadata: Metadata = {
 
 
 /**
- * The Pro product page (site v3 brief 05 §4). Pro is the goal, the demo request the second
- * action, and the paid report a lead (James, 2026-10-15). Every exhibit is drawn from the live
+ * The Hamilton page (site v3 brief 05 §4). No plans or prices on the public site (James,
+ * 2026-11-30): Hamilton is reached by asking for access through the form at #demo. Every exhibit is drawn from the live
  * sample report (Capital City Bank when its market passes) and the cached index reads.
  */
 export default async function ForInstitutionsPage() {
@@ -134,7 +131,6 @@ export default async function ForInstitutionsPage() {
             flip
           />
         ) : null}
-        <PlansSection />
         <ReportOfferSection sampleLive={sampleLive} />
         <DemoClose />
       </main>
@@ -149,7 +145,6 @@ export default async function ForInstitutionsPage() {
  * (03 §4), and Hamilton's My fees view beside them. `#hamilton` is the nav's "Pro workspace".
  */
 function Hero({ exhibit }: { exhibit: ReactNode }) {
-  const { fromAnnual } = proPlanFacts();
   return (
     <section id="hamilton" aria-labelledby="hero-heading" className="scroll-mt-16 border-b border-border">
       <div className="mx-auto grid max-w-page gap-10 px-4 pb-14 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-10 lg:pb-14 lg:pt-14 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:gap-14">
@@ -188,17 +183,6 @@ function Hero({ exhibit }: { exhibit: ReactNode }) {
               {PRO_PLANS_NAV.label}
             </TrackLink>
           </div>
-          <p className="mt-4 text-[13px] text-ink-muted">
-            Hamilton from {fromAnnual} a year.{" "}
-            <TrackLink
-              event="contact_sales"
-              eventProps={{ placement: "for_institutions_hero_demo" }}
-              href="#demo"
-              className="font-semibold text-ink underline underline-offset-2"
-            >
-              {DEMO_REQUEST_NAV.label}
-            </TrackLink>
-          </p>
         </div>
         <div className="min-w-0">{exhibit}</div>
       </div>
@@ -277,65 +261,6 @@ function Feature({
           <p className="mt-4 max-w-md text-[16px] leading-relaxed text-ink-soft">{line}</p>
         </div>
         <div className={`min-w-0 ${flip ? "lg:order-1" : ""}`}>{exhibit}</div>
-      </div>
-    </section>
-  );
-}
-
-/**
- * Hamilton Pro's three plans, from PRO_TIERS, with the subscription as the section's main action.
- * Its button is navy (primary), the page's second after the hero's institution search, on
- * purpose: a Pro subscription is the site's goal, and this band is where a buyer has just read
- * the prices, so the step to them is the strongest button in view. In the hero the Pro button
- * stays secondary, beside the search.
- */
-function PlansSection() {
-  return (
-    <section id="plans" aria-labelledby="plans-heading" className="scroll-mt-16 border-b border-border bg-surface-0">
-      <div className={SECTION_INNER}>
-        <div className="max-w-2xl">
-          <p className={EYEBROW}>Hamilton</p>
-          <h2 id="plans-heading" className={`mt-3 ${H2}`} style={SANS}>
-            One plan for your whole team
-          </h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-ink-soft">
-            Priced by asset size, for up to {WORKSPACE_SEAT_LIMIT} people, billed yearly.
-          </p>
-        </div>
-        <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {PRO_TIERS.map((tier) => (
-            <li
-              key={tier.key}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-paper px-5 py-4 sm:block sm:p-6"
-            >
-              <p className="text-[13px] font-medium text-ink-soft">{tier.assetsLabel}</p>
-              <div className="text-right sm:text-left">
-                <p className="font-mono text-[22px] font-semibold tabular-nums tracking-tight text-ink sm:mt-3 sm:text-[28px]">
-                  {tierPriceLabel(tier.key)}
-                </p>
-                <p className="mt-0.5 text-[13px] text-ink-muted sm:mt-1">{annualPerMonthLabel(tier.key)} a month, billed yearly</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-          <TrackLink
-            event="upgrade_click"
-            eventProps={{ placement: "for_institutions_plans" }}
-            href={PRO_PLANS_NAV.href}
-            className="fi-btn fi-btn-primary justify-center"
-          >
-            {PRO_PLANS_NAV.label}
-          </TrackLink>
-          <TrackLink
-            event="contact_sales"
-            eventProps={{ placement: "for_institutions_plans_demo" }}
-            href="#demo"
-            className="inline-flex min-h-11 items-center text-[14px] font-semibold text-ink underline underline-offset-2"
-          >
-            {DEMO_REQUEST_NAV.label}
-          </TrackLink>
-        </div>
       </div>
     </section>
   );

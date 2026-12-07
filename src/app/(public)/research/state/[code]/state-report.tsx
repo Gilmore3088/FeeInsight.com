@@ -12,7 +12,7 @@ import { BreadcrumbJsonLd } from "@/components/breadcrumb-jsonld";
 import { LeadCapture } from "@/components/public/lead-capture";
 import { TrackLink } from "@/components/track-link";
 import { Button, SearchInput } from "@/brand/components";
-import { DEMO_REQUEST_NAV, PRIMARY_CTA_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRIMARY_CTA_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { PRODUCT_NAME, REPORT_OFFER, SITE_NAME, SITE_URL } from "@/lib/constants";
 import { sampleReportAvailable } from "@/lib/custom-report/sample-report";
 import { getPeerIndexCached, getStateFeeIndexesCached, getStateHubCached, getStateMarketFeesCached, getStatePeerSetIndexesCached, getStateStatsCached } from "@/lib/data-store/public-cached-reads";
@@ -680,10 +680,10 @@ export async function StateReport({ code, user }: { code: string; user: User | n
                 <TrackLink
                   event="contact_sales"
                   eventProps={{ placement: "state_report_end_demo", state: stateCode }}
-                  href={DEMO_REQUEST_NAV.href}
+                  href={SAMPLE_ANALYSIS_NAV.href}
                   className="inline-flex min-h-11 items-center text-[14px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
                 >
-                  {DEMO_REQUEST_NAV.label}
+                  {SAMPLE_ANALYSIS_NAV.label}
                 </TrackLink>
               </div>
             </div>

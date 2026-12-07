@@ -39,7 +39,7 @@ export interface PublicInstitutionProfileLinks {
   claimHref: string;
   /** Competitive Fee Position report offer, carrying `institution`, `name` and `src=profile` for the form. */
   reportOfferHref: string;
-  /** The Pro plans, opened on this institution's tier (`inst`) with the profile as `from`. */
+  /** What Hamilton is, on /for-institutions (no plans or prices on the public site). */
   plansHref: string;
   analyzeHref: string;
   briefHref: string;
@@ -61,13 +61,13 @@ export function buildPublicInstitutionProfileLinks({
   isAuthenticated,
 }: PublicInstitutionProfileLinkParams): PublicInstitutionProfileLinks {
   const instId = String(institutionId);
-  const plans = (from: string) => `/subscribe?inst=${instId}&from=${encodeURIComponent(from)}#pro`;
-  const gate = (proHref: string) => (isAuthenticated ? proHref : plans(proHref));
+  // No plans or prices on the public site (James, 2026-11-30): signed-out viewers ask for access.
+  const gate = (proHref: string) => (isAuthenticated ? proHref : "/for-institutions#demo");
   return {
     correctSourceHref: `/submit-fees?institution=${instId}`,
     claimHref: `/submit-fees?institution=${instId}&claim=1`,
     reportOfferHref: reportRequestHref({ institution: instId, name: institutionName, src: "profile" }),
-    plansHref: plans(`/institution/${instId}`),
+    plansHref: "/for-institutions#hamilton",
     analyzeHref: gate(`/pro/analyze?instId=${instId}&intent=institution`),
     briefHref: gate(`/pro/reports?instId=${instId}&intent=competitive-brief`),
     scenarioHref: gate(`/pro/simulate?instId=${instId}`),

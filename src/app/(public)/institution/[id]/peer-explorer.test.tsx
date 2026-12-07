@@ -302,11 +302,11 @@ describe("PeerExplorerSection", () => {
     expect(screen.queryByText(/comparison price/i)).toBeNull();
   });
 
-  it("switches the roster to Pricing: the same institutions in the same order, with amounts, gaps and sources", () => {
+  it("switches the roster to Fees: the same institutions in the same order, with amounts, gaps and sources", () => {
     renderSection();
     const coverage = screen.getByRole("table", { name: /with the fees each publishes/ });
     const order = within(coverage).getAllByRole("rowheader").map((cell) => cell.textContent);
-    fireEvent.click(screen.getByRole("radio", { name: "Pricing" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Fees" }));
     const list = screen.getByRole("table", { name: /each one's monthly maintenance fee/ });
     expect(within(list).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(order);
     const summit = within(list).getByRole("row", { name: /Summit Bank/ });

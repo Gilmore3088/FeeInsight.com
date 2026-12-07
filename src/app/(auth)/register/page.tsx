@@ -26,7 +26,7 @@ const FREE_ACCOUNT_BENEFITS = [
 const PRO_ACCOUNT_BENEFITS = [
   "Hamilton workspace: This month, My fees, Try a price and Reports",
   "Unlimited peer sets and CSV exports (API access on request)",
-  "One plan for up to 5 people, billed yearly; cancel renewal anytime",
+  "Up to 5 people on one account",
 ];
 
 export default async function RegisterPage({

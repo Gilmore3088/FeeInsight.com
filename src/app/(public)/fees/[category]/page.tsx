@@ -17,7 +17,7 @@ import { PRODUCT_NAME, SITE_NAME, SITE_URL } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/auth";
 import { canAccessPremium } from "@/lib/access";
 import { Button, SearchInput } from "@/brand/components";
-import { DEMO_REQUEST_NAV, PRIMARY_CTA_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV, PRIMARY_CTA_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { TrackLink } from "@/components/track-link";
 import { UnstatedAudienceFootnote, UnstatedAudienceMark, hasUnstatedAudience } from "@/components/unstated-audience";
 import { getFeeCategoryDetailCached, getNationalRateStatsCached } from "@/lib/data-store/public-cached-reads";
@@ -392,10 +392,10 @@ export default async function FeeCategoryPage({ params }: PageProps) {
                   <TrackLink
                     event="contact_sales"
                     eventProps={{ placement: "fee_category_breakdown_demo" }}
-                    href={DEMO_REQUEST_NAV.href}
+                    href={SAMPLE_ANALYSIS_NAV.href}
                     className="text-[14px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
                   >
-                    {DEMO_REQUEST_NAV.label}
+                    {SAMPLE_ANALYSIS_NAV.label}
                   </TrackLink>
                 </div>
               </div>

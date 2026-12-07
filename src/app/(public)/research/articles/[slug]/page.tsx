@@ -14,11 +14,11 @@ import { getPublishedArticles, type Article } from "@/lib/data-store/articles";
 import { getGuidesForCategory } from "@/lib/data-store/guides";
 import { BreadcrumbJsonLd } from "@/components/breadcrumb-jsonld";
 import { TrackLink } from "@/components/track-link";
-import { DEMO_REQUEST_NAV, PRIMARY_CTA_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
+import { PRIMARY_CTA_NAV, PRO_PLANS_NAV } from "@/components/nav-items";
 import { PAGE_CRUMBS, PAGE_HEADER, PAGE_HEADER_BLOCK } from "@/components/public/page-header";
 import { homeSerif } from "@/app/landing-serif";
 import { SERIF, SERIF_HEAD } from "@/app/landing-shared";
-import { PRODUCT_NAME, REPORT_OFFER, REPORT_PRICE_INLINE, RESEARCH_IMPRINT, SITE_NAME, SITE_URL } from "@/lib/constants";
+import { PRODUCT_NAME, REPORT_OFFER, RESEARCH_IMPRINT, SITE_NAME, SITE_URL } from "@/lib/constants";
 import { sampleReportAvailable } from "@/lib/custom-report/sample-report";
 import { linkPreview } from "@/lib/link-preview";
 import { REPORT_REQUEST_HREF } from "@/lib/report-request-href";
@@ -372,30 +372,18 @@ export default async function ArticlePage({ params }: PageProps) {
                     <ArrowRight className="ml-2 inline size-4 align-[-3px]" aria-hidden="true" />
                   </span>
                 </TrackLink>
-              ) : (
-                <TrackLink
-                  event="contact_sales"
-                  eventProps={{ placement: "research_article_end_demo", article: slug }}
-                  href={DEMO_REQUEST_NAV.href}
-                  className={`${SECONDARY} ${FOCUS}`}
-                >
-                  <span className="[text-wrap:balance]">
-                    {DEMO_REQUEST_NAV.standaloneLabel}
-                    <ArrowRight className="ml-2 inline size-4 align-[-3px]" aria-hidden="true" />
-                  </span>
-                </TrackLink>
-              )}
+              ) : null}
             </div>
             {/* The paid one-off report stays one quiet line under Hamilton's band (#1935 offer copy). */}
             <p className="mt-5 text-[14px] leading-relaxed text-ink-soft">
-              Need one report, not a subscription?{" "}
+              Need one report on one institution?{" "}
               <TrackLink
                 event="request_report_click"
                 eventProps={{ placement: "research_article_end", article: slug }}
                 href={REPORT_REQUEST_HREF}
                 className={`${LINK} inline-flex min-h-11 items-center rounded-sm ${FOCUS}`}
               >
-                Request the {REPORT_OFFER.name}, {REPORT_PRICE_INLINE}
+                Request the {REPORT_OFFER.name}
               </TrackLink>
             </p>
           </section>

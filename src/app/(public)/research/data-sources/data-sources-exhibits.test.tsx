@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { DEMO_REQUEST_NAV } from "@/components/nav-items";
+import { SAMPLE_ANALYSIS_NAV } from "@/components/nav-items";
 import { DataSourcesHero, MethodologyLine, NextAction, SourceMap, SourceTable } from "./data-sources-exhibits";
 import { DATA_SOURCES, coverageBar, nextAction, sourceMap } from "./data-sources-view";
 
@@ -85,12 +85,12 @@ describe("page chrome", () => {
     expect(screen.getByRole("link", { name: "read the methodology" })).toHaveAttribute("href", "/methodology");
   });
 
-  it("offers one next step and the demo", () => {
+  it("offers one next step and the sample analysis", () => {
     render(<NextAction action={nextAction(false)} />);
     expect(screen.getByRole("link", { name: "Request your institution report" })).toHaveAttribute(
       "href",
       "/reports?report=institution&src=data-sources#request",
     );
-    expect(screen.getByRole("link", { name: DEMO_REQUEST_NAV.label })).toHaveAttribute("href", DEMO_REQUEST_NAV.href);
+    expect(screen.getByRole("link", { name: SAMPLE_ANALYSIS_NAV.label })).toHaveAttribute("href", SAMPLE_ANALYSIS_NAV.href);
   });
 });
