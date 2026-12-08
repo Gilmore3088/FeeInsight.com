@@ -197,15 +197,15 @@ export function quotedSameLine(r: FeeLine, k: FeeLine, acrossColumns = false): b
 
 /** Same-line-2: a reader name that is a fragment of a printed row ("4x2", "Overnight") pairs on the
  * same printed line when it says which fee it is: a generic name (family words only) on a line
- * starting at a cell, or a name sharing a word beyond the family's own with the key line's name,
- * which may also start right after another column's price. A fragment of a different fee at the
- * same price ("Returned" beside "Paid", "Outgoing" beside "Incoming", "Business" beside
- * "Consumer") shares no such word, so it never pairs. */
+ * starting at a cell, or a name whose every word beyond the family's own is in the key line's
+ * name, which may also start right after another column's price. A fragment of a different fee at
+ * the same price ("Returned" beside "Paid", "Domestic Outgoing" beside "Domestic Incoming",
+ * "Business" beside "Consumer") holds a word the key's name lacks, so it never pairs. */
 function sameLineFragment(r: FeeLine, k: FeeLine, family: Family): boolean {
   if (genericName(r, family)) return quotedSameLine(r, k);
   const own = familyWords(family), keyName = nameWords(k.feeName);
-  const shares = [...nameWords(r.feeName)].some((w) => !own.has(w) && keyName.has(w));
-  return shares && quotedSameLine(r, k, true);
+  const telling = [...nameWords(r.feeName)].filter((w) => !own.has(w));
+  return telling.length > 0 && telling.every((w) => keyName.has(w)) && quotedSameLine(r, k, true);
 }
 
 export function samePrice(a: FeeLine, b: FeeLine): boolean {

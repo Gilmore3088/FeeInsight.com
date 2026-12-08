@@ -215,6 +215,10 @@ test('should_not_match_a_fragment_of_a_different_fee_at_the_same_price', () => {
       { feeName: 'Extended', family: 'overdraft', quote: 'Extended $30.00' }],
     [{ feeName: 'Foreign ATM Withdrawal', family: 'atm', amountUsd: 2, quote: 'Foreign ATM Withdrawal International Purchase 1% Balance Inquiry $2.00' },
       { feeName: 'Balance Inquiry', family: 'atm', amountUsd: 2, quote: 'Balance Inquiry $2.00' }],
+    [{ feeName: 'Domestic Incoming Wire', family: 'wire', amountUsd: 15, quote: 'Domestic Incoming Wire transfer received into your checking or savings account from another bank $15.00 Domestic Outgoing $15.00' },
+      { feeName: 'Domestic Outgoing', family: 'wire', amountUsd: 15, quote: 'Domestic Outgoing $15.00' }],
+    [{ feeName: 'Safe Deposit Box 3x5', family: 'safe_deposit_box', amountUsd: 40, unit: 'per_year', quote: 'Box sizes and annual rent, paid in advance: 3x5 $40.00 5x5 $40.00' },
+      { feeName: 'Box 5x5', family: 'safe_deposit_box', amountUsd: 40, unit: 'per_year', quote: '5x5 $40.00' }],
   ];
   for (const [k, r] of cases) assert.equal(counts([keyLine({ unit: 'per_item', ...k })], [readerFee(r)]).matched, 0, String(r.feeName));
 });
