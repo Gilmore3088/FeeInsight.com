@@ -26,20 +26,22 @@ function cells(text: string): { words: string[]; starts: number[] } {
 // A word that is a price: "$25.00", "$7", "3%".
 const PRICE_WORD = /^\$\d|^\d+(?:[.,]\d+)*%$/;
 
-/** True when every word of `inner`, in order, sits in `outer` starting at one of its cells. So
+/** True when every word of `inner`, in order, sits in `outer` starting at one of its cells (or,
+ * with `acrossColumns`, right after a price of another column). So
  * "NSF Fee | $30.00" sits in "NSF Fee | $30.00 per item | Stop Payment | $25", while "Overdraft Fee
  * $30" does not sit in "Extended Overdraft Fee $30": it starts inside another fee's name. */
-export function quoteWithin(inner: string, outer: string): boolean {
+export function quoteWithin(inner: string, outer: string, acrossColumns = false): boolean {
   const want = lineWords(inner);
   if (want.length === 0) return false;
   const { words, starts } = cells(outer);
   const at = (s: number) => want.every((w, i) => words[s + i] === w);
   if (starts.some(at)) return true;
+  if (!acrossColumns) return false;
   // Two columns read across: a row of the other column ends in its price, then this row starts.
   return words.some((w, s) => s > 0 && PRICE_WORD.test(words[s - 1]) && at(s));
 }
 
 /** The quote of the two that sits inside the other (see `quoteWithin`), or null when neither does. */
-export function innerQuote(a: string, b: string): string | null {
-  return quoteWithin(a, b) ? a : quoteWithin(b, a) ? b : null;
+export function innerQuote(a: string, b: string, acrossColumns = false): string | null {
+  return quoteWithin(a, b, acrossColumns) ? a : quoteWithin(b, a, acrossColumns) ? b : null;
 }
