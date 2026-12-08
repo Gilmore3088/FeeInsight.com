@@ -116,7 +116,7 @@ export function createFetcher(opts: FetcherOptions) {
       // the page itself then answers for the host. A bot challenge still refuses.
       // The status alone does not refuse there; a challenge header or a captcha page still does.
       const refused = res.status === 401 || res.status === 403 ? refusalReason({ ...res, status: 200 }) : refusalReason(res);
-      if (refused) { refusedHosts.set(host, refused); return { refused: `robots.txt at ${host}: ${refused}` }; }
+      if (refused) { refusedHosts.set(host, `robots.txt at ${host}: ${refused}`); return { refused: `robots.txt at ${host}: ${refused}` }; }
       if (busyStatus(res.status)) {
         busyHosts.set(host, `the site answered ${res.status}`);
         return { unreachable: `robots.txt at ${host}: the site answered ${res.status}` };

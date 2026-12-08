@@ -84,10 +84,26 @@ export const sha256 = (body: Buffer) => createHash('sha256').update(body).digest
  * 401 or 403 on robots.txt only means the file could not be read, so no rules apply (RFC 9309). */
 const NOT_A_REFUSAL = /answered 429\b|^robots\.txt at [^:]+: the site answered 40[13]\b/;
 
-/** A host's stored refusal, when it still stands. */
+/** Runs before #3088 stored a 401 or 403 on a host's own robots.txt under that host as a bare
+ * "the site answered 403", the same words as a refused page. Another entry's "robots.txt at <host>:
+ * the site answered 403" (a redirect hop to it) shows it was the robots.txt answer. */
+const BARE_40X = /^the site answered 40[13]$/;
+const robotsOnly = (state: MagellanState, host: string) => Object.values(state.refusedHosts ?? {})
+  .some((o) => o.reason.startsWith(`robots.txt at ${host}: the site answered 40`));
+
+/** A host's stored refusal, when it still stands under today's rules. */
 export function standingRefusal(state: MagellanState, host: string): RefusedHost | undefined {
   const h = state.refusedHosts?.[host];
-  return h && !NOT_A_REFUSAL.test(h.reason) ? h : undefined;
+  if (!h || NOT_A_REFUSAL.test(h.reason)) return undefined;
+  return BARE_40X.test(h.reason) && robotsOnly(state, host) ? undefined : h;
+}
+
+/** Whether a refusal the fetcher saw is new to the state: a host never stored, or stored under a
+ * reason that no longer stands and refusing for another one now. An entry already stored is left
+ * as it is, so it stays with the institution that met it. */
+export function newRefusal(state: MagellanState, host: string, reason: string): boolean {
+  const prev = state.refusedHosts?.[host];
+  return !prev || (!standingRefusal(state, host) && prev.reason !== reason && !reason.endsWith('(earlier in this run)'));
 }
 
 export function loadState(dir: string): MagellanState {
