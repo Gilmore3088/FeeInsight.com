@@ -112,7 +112,7 @@ test('a robots.txt redirect chain: a 4xx at the end means no rules; a 5xx or a l
   assert.ok(!down.paths().includes(`${SITE}/`));
   const loop = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: '/robots.txt' } }, [`${SITE}/`]: 'home' });
   assert.equal((await fetcherFor(loop).get(`${SITE}/`)).kind, 'busy');
-  for (const status of [401, 403, 429]) {
+  for (const status of [401, 403]) {
     const refused = fakeWeb({ [`${SITE}/robots.txt`]: { status: 301, headers: { location: 'https://waf.test/r' } }, 'https://waf.test/r': { status } });
     assert.equal((await fetcherFor(refused).get(`${SITE}/`)).kind, 'refused', `a ${status} on a hop is a refusal`);
   }
@@ -150,8 +150,17 @@ test('nofollow is read from a robots meta tag or the X-Robots-Tag header', () =>
   assert.equal(robotsDirective('nofollow', {}, Buffer.from('<meta name="robots" content="noindex">'), PRODUCT_TOKEN, true), null);
 });
 
-test('401, 429 and bot challenge headers are refusals', async () => {
-  const pages: Page[] = [{ status: 401 }, { status: 429 }, { headers: { 'cf-mitigated': 'challenge' } }, { status: 405, headers: { 'x-amzn-waf-action': 'captcha' } }];
+test('429 is busy, not a refusal: the host is asked again next run', async () => {
+  const web = fakeWeb({ [`${SITE}/a`]: { status: 429 } });
+  assert.equal((await fetcherFor(web).get(`${SITE}/a`)).kind, 'busy');
+  const robots = fakeWeb({ [`${SITE}/robots.txt`]: { status: 429 }, [`${SITE}/`]: 'home' });
+  assert.equal((await fetcherFor(robots).get(`${SITE}/`)).kind, 'busy');
+  const challenged = fakeWeb({ [`${SITE}/a`]: { status: 429, headers: { 'cf-mitigated': 'challenge' } } });
+  assert.equal((await fetcherFor(challenged).get(`${SITE}/a`)).kind, 'refused', 'a bot challenge still refuses');
+});
+
+test('401 and bot challenge headers are refusals', async () => {
+  const pages: Page[] = [{ status: 401 }, { headers: { 'cf-mitigated': 'challenge' } }, { status: 405, headers: { 'x-amzn-waf-action': 'captcha' } }];
   for (const page of pages) {
     const web = fakeWeb({ [`${SITE}/a`]: page });
     assert.equal((await fetcherFor(web).get(`${SITE}/a`)).kind, 'refused', JSON.stringify(page));

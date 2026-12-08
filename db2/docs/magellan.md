@@ -92,10 +92,10 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   goes to Allow. Lines may end in CR, LF or both. Redirects of robots.txt are followed (at most 5)
   and the file they end at is used. Each hop's host is checked against hosts already refused or
   busy in the run, and a refusal or outage on a hop is recorded under that hop's host. A chain
-  ending in a 4xx means there is no file, so no rules (RFC 9309); a 401, 403 or 429 on any hop is
-  a refusal. No answer, a 5xx, a loop or a redirect to nothing means nothing on that host is
+  ending in a 4xx means there is no file, so no rules (RFC 9309); a 401 or 403 on any hop is
+  a refusal. No answer, a 5xx, a 429 ("too many requests": come back later), a loop or a redirect to nothing means nothing on that host is
   fetched in the run. A Crawl-delay over 60 seconds is treated as a refusal.
-- **A refusal** is a 401, 403 or 429, a bot challenge header (`cf-mitigated`,
+- **A refusal** is a 401 or 403, a bot challenge header (`cf-mitigated`,
   `x-amzn-waf-action`), or a short page asking to prove the visitor is human ("captcha", "verify
   you are human"). Weaker words ("access denied", "unusual traffic") count only on a page that did
   not answer 200. The notes name the host. Every host that refuses is kept in `state.json`

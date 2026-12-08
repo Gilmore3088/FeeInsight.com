@@ -1,8 +1,9 @@
 // Magellan's fetcher: plain code, no model. Every request it makes is a GET of a public address,
 // with an honest User-Agent, no cookies, no forms and no sign-in. Before any page of a host it
 // reads that host's robots.txt and obeys it. Requests to one host are spaced out. A site that
-// says no (401, 403, 429 or a bot challenge) is a refusal: the host is never asked again in this
-// run. A host that is down or busy (5xx, no answer) is left alone for the rest of the run.
+// says no (401, 403 or a bot challenge) is a refusal: the host is never asked again in this
+// run. A host that is down or busy (5xx, 429 "too many requests", no answer) is left alone for the
+// rest of the run and tried again next run: 429 asks us to come back later, it does not say no.
 // Every request is logged, so nothing is dropped silently.
 
 import { ALLOW_ALL, parseRobots, type Robots } from './robots.ts';
@@ -28,7 +29,7 @@ export const MIN_GAP_MS = 2000;          // at least this long between two reque
 export const MAX_CRAWL_DELAY_SEC = 60;   // a longer robots Crawl-delay is a refusal in practice
 export const MAX_REDIRECTS = 5;
 export const MAX_BYTES = 25 * 1024 * 1024;
-const REFUSAL_STATUSES = new Set([401, 403, 429]);
+const REFUSAL_STATUSES = new Set([401, 403]);
 // Generic signs of a bot check. Never site-specific. Strong ones are a refusal on any short page;
 // weak ones only on a page that did not answer 200, since an ordinary page may use the words.
 const STRONG_CHALLENGE = /captcha|are you a (human|robot)|verify (that )?you are (a )?human|enable javascript and cookies to continue/i;
@@ -50,7 +51,7 @@ export function refusalReason(res: HttpResponse): string | null {
   return null;
 }
 
-const busyStatus = (status: number) => status >= 500;
+const busyStatus = (status: number) => status >= 500 || status === 429;
 
 export interface FetcherOptions {
   http: HttpGet;

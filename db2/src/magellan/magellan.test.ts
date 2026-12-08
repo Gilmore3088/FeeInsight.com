@@ -392,7 +392,7 @@ test('the own site refusing names the host in the notes', async () => {
 });
 
 test('a host refused for one institution is not asked again for another in the same run', async () => {
-  const { ctx, web } = setup({ [`${SITE}/`]: { status: 429 } }, [{ action: 'done' }]);
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
   await runMagellan(ctx, [INST, { id: 12, name: 'Same Host Branch', homeUrl: `${SITE}/branch` }]);
   assert.equal(web.paths().filter((p) => p.startsWith(`${SITE}/branch`)).length, 0);
   assert.equal(ctx.state.institutions['12'].sourceStatus, 'blocked_for_automation');
