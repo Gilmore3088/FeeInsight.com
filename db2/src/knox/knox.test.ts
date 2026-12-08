@@ -291,5 +291,13 @@ test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_dro
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
   assert.match(SYSTEM_PROMPT, /a monthly or inactivity fee on a gift, prepaid or travel card \(a card is not a\s+deposit account\)/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-12');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
+});
+
+test('should_tell_knox_to_name_a_tier_row_by_its_heading_and_label_not_the_label_alone', async () => {
+  const { SYSTEM_PROMPT } = await import('./prompt.ts');
+  assert.match(SYSTEM_PROMPT, /"feeName" is the heading's fee name with the\s+row's own label after it/);
+  assert.match(SYSTEM_PROMPT, /never a row label or qualifier alone/);
+  assert.match(SYSTEM_PROMPT, /"quote"\s+runs from the heading through that row's price/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /the heading goes in "conditions"/);
 });
