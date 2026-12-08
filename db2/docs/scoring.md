@@ -90,11 +90,13 @@ Likeness is twice the number of shared words, divided by the words in both. Fee 
 only when neither is a family label: a DB1 key line's name ("nsf") is its family, so otherwise every
 reader fee called "NSF Fee" would be 100% alike every NSF key line at the same price. Dollar amounts,
 percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the" and the
-like) are left out; a footnote number stuck to a word is dropped ("Fee6" is "fee") and a plural is
-read as its singular. So "NSF fee" is still not the same fee as "Safe deposit box NSF fee": a short
-name inside a longer, different one is not alike, and the fee-name test does not apply because
-"safe deposit box NSF" is not one of the families. If both name a product and the product names
-share no word, the likeness is halved.
+like) are left out; a footnote number stuck to a word is dropped ("Fee6" is "fee"), two words
+a document's text glued together are split ("KeyMarket Rate" is "key market rate"; "eChecking"
+stays one word) and a plural is read as its singular.
+So "NSF fee" is still not the same fee as "Safe deposit box NSF fee": a short name inside a longer,
+different one is not alike, and the fee-name test does not apply because "safe deposit box NSF" is
+not one of the families. If both name a product and the product names share no word, the likeness is
+halved.
 
 **Families.** The families are the shared list in `src/fees/families.ts` (23 of them; Knox reads
 and Darwin checks the same list). A reader fee's family is its `family` field (Knox's and Darwin's
