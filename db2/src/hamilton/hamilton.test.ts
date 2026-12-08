@@ -61,7 +61,7 @@ test('should_sort_every_fee_into_dollar_rate_held_rejected_or_case_and_lose_none
 });
 
 test('should_hold_disputed_type_until_james_decides_and_publish_incomplete_audience', () => {
-  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'ocr_unconfirmed']);
+  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'ocr_unconfirmed', 'not_a_fee_name']);
   const disputed = decide(named('Paid NSF Fee'), DOCUMENTS['8'], NOW);
   assert.equal(disputed.kind, 'held');
   if (disputed.kind === 'held') {

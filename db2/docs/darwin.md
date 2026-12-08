@@ -64,6 +64,8 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
 | `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice, or a fee printed again in another document with the same type, price and name (below). |
+| `not_a_fee_name` | kept, held by Hamilton | plain code | The kept fee's name is a price, a percentage or the wrapped tail of a sentence ("$10.01 - $20.00", "2% of the transaction amount", "withdrawal, or other electronic means)"), not a printed fee name, so the record does not say which fee it is. The fee may be right, so it is held until a person names it, not rejected (`plain-rules.ts`). |
+| `free_allowance` | rejected | plain code | A free fee worded as an allowance ("first", "starter", "two per month", "up to $100 in coin") of a fee of the same type and product that the same document prices: a condition of that fee, not a fee (`plain-rules.ts`; docs/scoring.md). |
 | `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
 | `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 

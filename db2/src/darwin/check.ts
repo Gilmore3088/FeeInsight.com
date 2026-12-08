@@ -13,6 +13,7 @@ import type { FeeLine } from '../deming/score.ts';
 import { KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
 import { checkCorrection, context, plainCheck, search, type Correction } from './tools.ts';
 import { thresholdPrice } from './rules.ts';
+import { markPlainRules } from './plain-rules.ts';
 
 export const MAX_TURNS = 3;        // model calls per group of fees
 export const GROUP_SIZE = 20;      // fees checked together in one conversation
@@ -256,7 +257,8 @@ export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdi
  * audience (reprintsOf). Each note names the one kept (for twins the first in document order, for
  * reprints the row that prints the fee's own name), so the result does not depend on which
  * document finished first. Fees in still equal fees out. */
-export function markTwins(verdicts: Verdict[]): Verdict[] {
+export function markTwins(all: Verdict[]): Verdict[] {
+  const verdicts = markPlainRules(all);
   const keptOnly = (v: Verdict) => (v.verdict === 'kept' ? v : null);
   const twins = twinsOf(verdicts, keptOnly);
   const first = verdicts.map((v, i) => (twins[i] == null ? v : twin(v, verdicts[twins[i]!], 'one account, one monthly fee at this price')));
