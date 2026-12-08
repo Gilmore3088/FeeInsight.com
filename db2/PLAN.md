@@ -725,7 +725,7 @@ CRA page surfaced; 61's "Schedule of Fees" link was still not found (its forms p
 fee-document link; why is not yet known, possibly a script-built list, tier 3). The real model's choice and the score change wait on a paid run.
 Not changed: noindex handling (needs James), the quote check, Deming.
 
-## One source per institution (2026-12-06, branch db2/one-source-per-institution)
+## One source per institution (2026-12-06, branch db2/one-source-per-institution; replaced 2026-12-08 by schedules first, below)
 James's decision of 2026-12-06: publish fees from one source per institution, "but not all
 institutions have a fee schedule. some just have a fee web page". Hamilton's `main-source.ts`,
 plain code after Darwin: the document that would publish the most fees today (held fees do not
@@ -841,11 +841,25 @@ pipeline step's output against something that step did not make, then the final 
   Publish no fee document: Bank of Eastern Oregon, Northwest Adventist, OE Federal, Ironworkers
   USA ("not covered" unless a person gets one by phone). Policy and method: DECISIONS 2026-12-08,
   `docs/project/findings/2026-12-08-blocked-sites-readable-in-a-browser.md`.
-- **Next:** run 4 with `--supplied-files` (desktop-d0); Hoovie corrections for Sunset's and Zions'
+- **First full run (2026-12-08, `atlas-2026-12-08T06-21-34-660Z`, $40.39):** gates failed.
+  Final precision 94.5%, recall 57.3%, coverage 95.3%; all sources 84.6% / 72.6%. The one-source
+  rule set aside 800 kept fees: 65 of 82 institutions have fees on more than one document
+  (business schedules, a second consumer schedule or page, product pages, rate sheets, other
+  supplied files), and the rule chose by fee count where Magellan had no primary (Consolidated
+  Community: a rate sheet; Red Canoe: the business schedule).
+- **Schedules first (2026-12-08, James; branch feat/db2-schedule-sources):** Magellan looks for
+  every fee source and labels one primary per audience (consumer and business schedule, or one
+  combined); Hamilton publishes from the schedules, or from every page when there is none, chosen
+  from labels alone; the final score uses the key cut to the same documents; supplied files take a
+  `contentKind`. Re-scored on the run above with its old labels (`scripts/schedules-rescore.ts`):
+  final precision 91.1%, recall 76.3%, coverage 89.5% on the key as of 2026-12-08 evening (coverage falls where the old primary was
+  not a fee schedule; the relabelling run fixes the labels). Decision in DECISIONS 2026-12-08.
+- **Next:** Magellan run under the new method (re-finds and relabels all 90, about $1); label the
+  supplied manifest; Atlas run 2 and its scores; a real browser for pages built by scripts
+  (`js_page`, tier 3, not built: 15 Oregon files); Hoovie corrections for Sunset's and Zions'
   current domains; Magellan: embedded viewers, image schedules, nameless download links,
-  unnumbered menu links, rebranded home domains (finding 2026-12-08); step 2 Rosetta; step 3 the Oregon key by independent Claude builders
-  who search each site themselves and key from the original documents; the step audit accepts
-  `state` keys (not yet built); step 4 the frozen first run (about $45) is the baseline.
+  unnumbered menu links, rebranded home domains (finding 2026-12-08); the step audit accepts
+  `state` keys (not yet built).
 - **Open for James:** key as publish gate or not (design decision 1); how many institutions a
   person confirms (decision 2); median tolerance.
 - **Parked (outreach):** James, 2026-12-08: once production ready, a campaign to institutions

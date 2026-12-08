@@ -199,8 +199,8 @@ export async function knoxStage(
 
 export interface DarwinOut {
   verdicts: Verdict[];
-  /** The same verdicts before the twin and reprint rule (markTwins): Hamilton's one-source rule
-   * chooses from these and applies the rule only to what it keeps (src/hamilton/main-source.ts). */
+  /** The same verdicts before the twin and reprint rule (markTwins): Hamilton's schedules rule
+   * sets fees aside from these and applies the rule only to what it keeps (src/hamilton/publish-sources.ts). */
   unpaired: Verdict[];
   fees: FeeLine[];
   documents: Record<string, unknown>[];

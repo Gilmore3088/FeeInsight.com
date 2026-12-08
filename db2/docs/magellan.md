@@ -16,7 +16,7 @@ fetched again.
 | Choosing which links are fee sources, opening pages to look further, and labelling each source (content kind, role, printed date) | the model, through the one capped wrapper | `find.ts`, `prompt.ts` |
 | Fetching, robots.txt, refusals, spacing requests, following redirects | plain code | `fetcher.ts`, `robots.ts` |
 | Reading links and site maps, ranking links by generic fee words, the format label | plain code | `links.ts` |
-| Storing files and rows, one primary per institution, freshness, the review list | plain code | `store.ts` |
+| Storing files and rows, one primary per audience, freshness, the review list | plain code | `store.ts` |
 | Status and find tier of the institution | plain code, from what was stored | `find.ts` (`finish`) |
 
 Budgets per institution: 6 model calls (`MAX_TURNS`), 25 page and file requests (`MAX_FETCHES`;
@@ -74,8 +74,12 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   `text_pdf`, without is `image_pdf`; pages are `web_page`, `js_page`, `tabbed_page` or
   `embedded_viewer`. Rosetta still checks the first bytes against the label.
 - `contentKind` comes from the model; an unknown label becomes `other`.
-- At most one `primary` per institution, and only a consumer or combined fee schedule can be
-  primary. A second one is kept as `supporting`, with a note. `out_of_scope` material is kept
+- Magellan looks for every fee source: the consumer and the business fee schedule, and every page
+  or file that states a fee (James, 2026-12-08). At most one `primary` per audience: the current
+  consumer schedule and the current business schedule, or one combined schedule for both. Only a
+  fee schedule can be primary. A second schedule for an audience already taken is kept as
+  `supporting`, with a note. Hamilton publishes from the primaries, or from every page when there
+  are none (`docs/hamilton.md`, "Schedules first"). `out_of_scope` material is kept
   with role `out_of_scope`, so it is not fetched again.
 - The same file reached by two links in one search is stored once. A file stored before and found
   again takes the role it is given now, so an old `superseded` row only comes back if labelled so.
@@ -154,7 +158,7 @@ refuses is saved again, even when it is met through an earlier refusal in the ru
 | A source fetched over 90 days ago | Re-fetch each such source; fresher ones are left alone. Same bytes: the fetch date moves on. New bytes: a new row with the labels carried over, the old row `superseded`. Only a source the site says is gone (404, 410), or that now says noindex, is marked `superseded`, and the institution is searched again. A refusal by a host the institution was seen on blocks it; by an unrelated host, marks the row (see above). Anything else (busy, forbidden, out of fetch budget) leaves the row as it is, noted, and the next run tries again. No model call unless it is searched again. |
 | `not_published`, checked within 90 days | Nothing; after 90 days, find again |
 | `blocked_for_automation` | Nothing until a person clears it, under the same find method |
-| `blocked_for_automation`, `not_published` or `assembled`, last searched by a different find method | Find again, whatever the date: a better search may reach what the last one missed. The run report says which method it replaced |
+| Any status, last searched by a different find method | Find again, whatever the date: a new method may reach what the last one missed and label sources differently (magellan-prompt-3 looks for the business schedule too, and re-labels what it finds again). The run report says which method it replaced |
 
 Each search stamps the institution with its find method, `findMethod` in `state.json`: the prompt
 version and the search code version (`MAGELLAN_FIND_METHOD` in `src/magellan/find.ts`, for example
