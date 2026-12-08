@@ -78,7 +78,10 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
 
 **Same printed line.** One quote sits inside the other: its words, in order, appear in the other
 quote starting where a cell or row of it starts (the start of the quote, or after a bar, line
-break, tab, semicolon, colon, run of leader dots, bullet or spaced dash). Words are compared in one
+break, tab, semicolon, colon, run of leader dots, bullet or spaced dash). For a reader name whose
+every word beyond its family's own words is in the key line's name, a row of a two-column
+table read across also starts right after a price of the other column ("... $100.00 4x2 $50.00":
+"4x2 $50.00" starts after "$100.00"); a quote that starts after a word still does not. Words are compared in one
 form: lower case, apostrophes dropped, amounts as printed (`src/deming/same-line.ts`). The quote
 that sits inside must also hold every word of the reader's fee name, so a key quote that is only
 the price ("$30.00") proves nothing. A quote that is only a family label (a DB1 live fee with no
@@ -134,8 +137,16 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - A different stated unit never matches (except rule 1's same-words cases: free lines, and per item
   against one time for a fee charged once to an account).
 - A line with no family, a name made only of filler words, or a name that is only a family name
-  gets no fee-name test. A generic name pairs only when the quotes are the same printed line, and a
-  quote that starts inside another fee's name is not.
+  gets no fee-name test. A generic name pairs only when the quotes are the same printed line (from
+  the start of a cell), and a quote that starts inside another fee's name is not.
+- Open (2026-12-08): the older fee-name test pairs a two-word name found anywhere in a run-on key
+  quote at the same price and family, so "Domestic Outgoing" pairs with a key line "Domestic
+  Incoming Wire" whose quote runs on into the outgoing row. Not changed yet.
+- Same-line-2 (2026-12-08): besides a generic name, a fragment name cut from a two-column row
+  ("4x2", "Overnight") pairs on the same printed line at the same price and family when every word
+  of it beyond the family's own is in the key line's name. A fragment of a different fee at the
+  same price ("Returned" beside "Paid", "Outgoing" beside "Incoming", "Business" beside "Consumer",
+  "5x5" beside "3x5") holds a word the key's name lacks and stays an extra (`sameLineFragment` in `score.ts`).
 - A fee judged against a key line with no scorable price is never a match and never adds to
   recall; it only leaves the precision count.
 - A key quote that holds only the price, with no fee words, cannot be matched by the fee-name test;
