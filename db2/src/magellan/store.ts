@@ -80,11 +80,14 @@ export interface MagellanState {
 
 export const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex');
 
-/** A host's stored refusal still stands, unless it was a 429: that asked us to come back later
- * (older runs recorded it as a refusal). */
+/** Reasons older runs stored as refusals that are not: a 429 asks us to come back later, and a
+ * 401 or 403 on robots.txt only means the file could not be read, so no rules apply (RFC 9309). */
+const NOT_A_REFUSAL = /answered 429\b|^robots\.txt at [^:]+: the site answered 40[13]\b/;
+
+/** A host's stored refusal, when it still stands. */
 export function standingRefusal(state: MagellanState, host: string): RefusedHost | undefined {
   const h = state.refusedHosts?.[host];
-  return h && !/answered 429\b/.test(h.reason) ? h : undefined;
+  return h && !NOT_A_REFUSAL.test(h.reason) ? h : undefined;
 }
 
 export function loadState(dir: string): MagellanState {

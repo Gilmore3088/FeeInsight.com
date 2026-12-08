@@ -92,8 +92,10 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   goes to Allow. Lines may end in CR, LF or both. Redirects of robots.txt are followed (at most 5)
   and the file they end at is used. Each hop's host is checked against hosts already refused or
   busy in the run, and a refusal or outage on a hop is recorded under that hop's host. A chain
-  ending in a 4xx means there is no file, so no rules (RFC 9309); a 401 or 403 on any hop is
-  a refusal. No answer, a 5xx, a 429 ("too many requests": come back later), a loop or a redirect to nothing means nothing on that host is
+  ending in a 4xx, a plain 401 or 403 included, means the file could not be read, so no rules
+  apply (RFC 9309; James, 2026-12-08): the page itself then answers, and a 401 or 403 there is a
+  refusal. A bot challenge on any robots.txt hop is a refusal. No answer, a 5xx, a 429 ("too many
+  requests": come back later), a loop or a redirect to nothing means nothing on that host is
   fetched in the run. A Crawl-delay over 60 seconds is treated as a refusal.
 - **A refusal** is a 401 or 403, a bot challenge header (`cf-mitigated`,
   `x-amzn-waf-action`), or a short page asking to prove the visitor is human ("captcha", "verify
@@ -101,7 +103,8 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
   (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
   again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
-  A host stored by an older run for a 429 is not a refusal and is asked again (`magellan-find-3`).
+  A host an older run stored for a 429, or for a 401 or 403 on robots.txt, is not a refusal and is
+  asked again (`magellan-find-3`); if it now refuses, the new refusal replaces the old entry.
   - Only the **home host** speaks for the institution (`homeHosts`: the configured home page's
     host and where the home page landed, without "www."). A landing host on the same registrable
     domain is kept across runs. A landing host on another domain counts as home for that run only

@@ -619,13 +619,13 @@ test('a host that refused at a robots.txt redirect hop is kept, and a later run 
   const pages: Record<string, Page> = {
     [`${SITE}/`]: '<a href="https://cdn.test/fees.pdf">Fee Schedule</a>',
     'https://cdn.test/robots.txt': { status: 302, headers: { location: 'https://hop.test/robots.txt' } },
-    'https://hop.test/robots.txt': { status: 403 },
+    'https://hop.test/robots.txt': { status: 403, headers: { 'cf-mitigated': 'challenge' } },
     'https://cu.test/': '<a href="https://hop.test/cu-fees.pdf">Fee Schedule</a>', 'https://hop.test/cu-fees.pdf': SCHEDULE,
   };
   const first = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }]);
   await runMagellan(first.ctx, [INST]);
   assert.equal(first.ctx.state.refusedHosts!['hop.test'].institutionId, 11);
-  assert.match(first.ctx.state.refusedHosts!['hop.test'].reason, /403/);
+  assert.match(first.ctx.state.refusedHosts!['hop.test'].reason, /challenge/);
   const second = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }],
     loadState(first.outDir));
   await runMagellan(second.ctx, [{ id: 12, name: 'Test Credit Union', homeUrl: 'https://cu.test/' }]);
@@ -650,4 +650,21 @@ test('a host stored as refused for a 429 in an earlier run is asked again', asyn
   const before = web.requests.length;
   await findSources(ctx, INST);
   assert.equal(web.requests.length, before, 'a 403 still stands');
+});
+
+test('a host stored for a 429 that now answers 403 is saved as refused, and the next run does not ask it', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'the site answered 429' } };
+  await findSources(ctx, INST);
+  assert.match(ctx.state.refusedHosts['bank.test'].reason, /403/);
+  const before = web.requests.length;
+  await findSources(ctx, INST);
+  assert.equal(web.requests.length, before);
+});
+
+test('a host stored by an older run for a 403 on robots.txt is asked again', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'robots.txt at bank.test: the site answered 403' } };
+  await findSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/`));
 });

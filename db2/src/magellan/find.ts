@@ -160,7 +160,7 @@ class Session {
     }
     // Every host the fetcher saw refuse (a robots.txt redirect hop too) is kept for later runs.
     for (const [host, reason] of this.ctx.fetcher.refusedHosts) {
-      if (!this.ctx.state.refusedHosts?.[host]) {
+      if (!standingRefusal(this.ctx.state, host)) {
         (this.ctx.state.refusedHosts ??= {})[host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason };
       }
     }
@@ -444,10 +444,9 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
  * host (marked now when the host refused in any run) and not now forbidden by robots.txt
  * (superseded, noted). The hosts that refused go into `refused`. */
 function usableEarlier(s: Session, refused: Set<string>, at: string): DocumentRow[] {
-  const known = s.ctx.state.refusedHosts ?? {};
   return currentDocuments(s.ctx.state, s.inst.id).filter((d) => {
     const host = hostOf(d.url);
-    if (d.refusedAt || known[host] || s.otherRefusals.has(host)) {
+    if (d.refusedAt || standingRefusal(s.ctx.state, host) || s.otherRefusals.has(host)) {
       if (!d.refusedAt) {
         d.refusedAt = at;
         d.refusedHost = host;

@@ -1,7 +1,7 @@
 // Magellan's fetcher: plain code, no model. Every request it makes is a GET of a public address,
 // with an honest User-Agent, no cookies, no forms and no sign-in. Before any page of a host it
 // reads that host's robots.txt and obeys it. Requests to one host are spaced out. A site that
-// says no (401, 403 or a bot challenge) is a refusal: the host is never asked again in this
+// says no (401, 403 or a bot challenge on a page) is a refusal: the host is never asked again in this
 // run. A host that is down or busy (5xx, 429 "too many requests", no answer) is left alone for the
 // rest of the run and tried again next run: 429 asks us to come back later, it does not say no.
 // Every request is logged, so nothing is dropped silently.
@@ -112,7 +112,11 @@ export function createFetcher(opts: FetcherOptions) {
       if (busy) return { unreachable: `robots.txt at ${host}: ${busy} (earlier in this run)` };
       const { res, at, error } = await raw(url, MIN_GAP_MS);
       if (!res) { busyHosts.set(host, `no answer (${error})`); return { unreachable: `robots.txt at ${host}: no answer (${error})` }; }
-      const refused = refusalReason(res);
+      // A 401 or 403 on robots.txt is an error fetching the file, so no rules apply (RFC 9309);
+      // the page itself then answers for the host. A bot challenge still refuses.
+      const refused = res.status === 401 || res.status === 403
+        ? (res.headers['cf-mitigated'] || res.headers['x-amzn-waf-action'] ? 'the site answered with a bot challenge' : null)
+        : refusalReason(res);
       if (refused) { refusedHosts.set(host, refused); return { refused: `robots.txt at ${host}: ${refused}` }; }
       if (busyStatus(res.status)) {
         busyHosts.set(host, `the site answered ${res.status}`);
