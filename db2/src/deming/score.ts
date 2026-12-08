@@ -209,7 +209,7 @@ export function samePrice(a: FeeLine, b: FeeLine): boolean {
 /** Whether a key line and a reader fee may be paired, and how alike they are. Two known families
  * or two stated units that differ never pair. At the same price, either the descriptions are alike
  * (SAME_FEE) or one line's printed fee name sits in the other's quote and singles the fee out, or
- * a generic reader name's quote is the same printed line as the key's (`named`), with both families
+ * the quotes are the same printed line (`named`), with both families
  * known and equal and the products not different. At a different price, only alike descriptions
  * pair (a wrong price). Null when nothing ties them. */
 export type Judgement = { like: number; price: boolean; named: boolean } | null;
@@ -219,7 +219,7 @@ export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   if ((kf && rf && kf !== rf) || unitsClash(k, r, kf === rf ? kf : null)) return null;
   const like = sameFee(k, r), price = samePrice(k, r);
   const named = price && kf != null && kf === rf && !productsDiffer(k, r)
-    && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like) || (genericName(r, kf) && quotedSameLine(r, k)));
+    && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like) || quotedSameLine(r, k));
   return like >= SAME_FEE || named ? { like, price, named } : null;
 }
 

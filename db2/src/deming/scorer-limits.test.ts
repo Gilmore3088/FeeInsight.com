@@ -179,3 +179,25 @@ test('should_pin_the_limit_that_a_run_on_key_quote_can_take_the_fee_printed_befo
   const reader = readerFee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee $30' });
   assert.equal(counts([key], [reader]).matched, 1);
 });
+
+// 3. Any printed name on the same line, and rows of two columns read across (same-line-2).
+
+test('should_find_a_row_that_starts_right_after_the_other_columns_price', () => {
+  const outer = 'Box size Annual fee • Phone originated (each) (business accounts) ...... $100.00 4x2 $50.00';
+  assert.equal(quoteWithin('4x2 $50.00', outer), true);
+  assert.equal(quoteWithin('Activity. $10.00Per Month', 'Inactive Fee – Accounts with No 24. Check Cashing Non-Member - $7.00 Activity. $10.00Per Month'), true);
+});
+
+test('should_still_not_find_a_row_that_starts_after_a_word', () => {
+  assert.equal(quoteWithin('Overdraft Fee $30', 'Stop Payment $25.00 Extended Overdraft Fee $30'), false);
+  assert.equal(quoteWithin('Fee $30', 'Stop Payment $25.00 Extended Overdraft Fee $30'), false);
+});
+
+test('should_match_a_short_printed_name_on_the_same_line_at_the_same_price_and_family', () => {
+  const key = keyLine({ feeName: 'Safe Deposit Box size 4x2 Annual fee', family: 'safe_deposit_box', amountUsd: 50, unit: 'per_year',
+    quote: 'Box size Annual fee • Phone originated (each) (business accounts) ...... $100.00 4x2 $50.00' });
+  const reader = readerFee({ feeName: '4x2', family: 'safe_deposit_box', amountUsd: 50, unit: 'per_year', quote: '4x2 $50.00' });
+  assert.equal(counts([key], [reader]).matched, 1);
+  assert.equal(counts([key], [{ ...reader, amountUsd: 60, quote: '4x2 $60.00' }]).matched, 0);
+  assert.equal(counts([key], [{ ...reader, family: 'atm' }]).matched, 0);
+});

@@ -78,7 +78,9 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
 
 **Same printed line.** One quote sits inside the other: its words, in order, appear in the other
 quote starting where a cell or row of it starts (the start of the quote, or after a bar, line
-break, tab, semicolon, colon, run of leader dots, bullet or spaced dash). Words are compared in one
+break, tab, semicolon, colon, run of leader dots, bullet or spaced dash). A row of a two-column
+table read across also starts right after a price of the other column ("... $100.00 4x2 $50.00":
+"4x2 $50.00" starts after "$100.00"); a quote that starts after a word still does not. Words are compared in one
 form: lower case, apostrophes dropped, amounts as printed (`src/deming/same-line.ts`). The quote
 that sits inside must also hold every word of the reader's fee name, so a key quote that is only
 the price ("$30.00") proves nothing. A quote that is only a family label (a DB1 live fee with no
@@ -136,6 +138,10 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - A line with no family, a name made only of filler words, or a name that is only a family name
   gets no fee-name test. A generic name pairs only when the quotes are the same printed line, and a
   quote that starts inside another fee's name is not.
+- Same-line-2 (2026-12-08): any reader name, not only a generic one, pairs when the quotes are the
+  same printed line at the same price and family (a fragment name such as "4x2", "Business" or
+  "Activity" cut from a two-column row). On the first Oregon run this adds 16 pairs, all the same
+  fee as their key line; on the practice run, 1.
 - A fee judged against a key line with no scorable price is never a match and never adds to
   recall; it only leaves the precision count.
 - A key quote that holds only the price, with no fee words, cannot be matched by the fee-name test;
