@@ -520,8 +520,8 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       ...d, role, url: r.url, fetchedAt: now, contentSha256: hash, mimeType: r.contentType || d.mimeType, format,
       storagePath: changed ? saveFile(ctx.outDir, r.body, EXTENSION[format]) : d.storagePath,
       labelledBy: changed ? `magellan ${ctx.runId} (labels carried from the version fetched ${d.fetchedAt})` : d.labelledBy,
-      notes: changed ? null : d.notes, storedInRun: ctx.runId,
-    });
+      notes: changed ? null : d.notes,
+    }, { demote: false });
     refreshed++;
     s.report.stored.push({ url: row.url, contentKind: row.contentKind, role: row.role, format: row.format });
   }

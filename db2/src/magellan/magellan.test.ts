@@ -219,6 +219,15 @@ test('rows stored in the same run never supersede each other, whatever their lab
   assert.deepEqual(state.documents.map((d) => d.role), ['superseded', 'primary', 'primary']);
 });
 
+test('a refresh never supersedes another current schedule, only the version it replaces', () => {
+  const state = storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE);
+  state.documents.push({ ...state.documents[0], contentKind: 'combined_fee_schedule', contentSha256: 'm1', url: `${SITE}/all.pdf` });
+  // The combined schedule is re-fetched (same or new bytes) first: the consumer one stays primary.
+  upsertDocument(state, { ...state.documents[1], fetchedAt: T0.toISOString() }, { demote: false });
+  upsertDocument(state, { ...state.documents[1], contentSha256: 'm2', role: 'primary' }, { demote: false });
+  assert.equal(state.documents[0].role, 'primary');
+});
+
 test('a search again relabels a file it stores again', () => {
   const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
   upsertDocument(state, { ...state.documents[0], contentKind: 'business_fee_schedule', labelledBy: 'magellan new' });

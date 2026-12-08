@@ -185,7 +185,7 @@ What a search again can and cannot reach:
 - Each institution's report gives the visit as a short kind (`find`, `refind`, `refresh`,
   `refresh_then_find`) and the reason in `visitReason`.
 
-`findMethod`, `seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
+`findMethod`, `seenHosts`, `homeHosts`, `busyRuns`, `refusedHost`, `refusedAt`, `unavailableRuns`, `storedInRun`, `refusedElsewhere` and `refusedHosts` are Magellan's memory in `state.json`, not
 database columns; the loader will put them in the notes.
 
 ## Nothing dropped silently
