@@ -74,6 +74,8 @@ test('a bot check page or a challenged robots.txt is a refusal; a plain 401 or 4
   for (const status of [401, 403]) {
     const open = fakeWeb({ [`${SITE}/robots.txt`]: { status }, [`${SITE}/`]: 'home' });
     assert.equal((await fetcherFor(open).get(`${SITE}/`)).kind, 'ok', `RFC 9309: a ${status} robots.txt is no rules`);
+    const captcha = fakeWeb({ [`${SITE}/robots.txt`]: { status, headers: { 'content-type': 'text/html' }, body: Buffer.from('<p>Please verify you are human (captcha)</p>') }, [`${SITE}/`]: 'home' });
+    assert.equal((await fetcherFor(captcha).get(`${SITE}/`)).kind, 'refused', `a ${status} captcha page on robots.txt refuses`);
     const shut = fakeWeb({ [`${SITE}/robots.txt`]: { status }, [`${SITE}/`]: { status: 403 } });
     assert.equal((await fetcherFor(shut).get(`${SITE}/`)).kind, 'refused', 'the page itself answering 403 still refuses');
   }

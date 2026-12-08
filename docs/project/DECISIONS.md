@@ -3,6 +3,15 @@
 Newest first. Each entry: date, what was decided, who, why, and what it means for the work.
 Seeded 2026-10-05 from the project's working memory; earlier decisions were not recorded here.
 
+## 2026-12-08
+
+**A 401 or 403 on robots.txt means no rules; the page decides (DB2's Magellan).** James,
+2026-12-08: 11 of the 18 Oregon sites recorded as blocked had only answered 403 on robots.txt.
+Under RFC 9309 that means the file could not be read, so no rules apply. Magellan now asks the
+page itself; a 401 or 403 there, a bot challenge or a captcha page still refuses, and the
+institution goes on the review list for a PDF supplied by hand. A 429 is "come back later", so
+the host is retried next run. Nothing gets past a site that says no on its pages.
+
 ## 2026-11-30
 
 **No prices or plans on any page a visitor sees; locked features ask for access.** James, 2026-11-30:

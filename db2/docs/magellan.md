@@ -94,7 +94,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   busy in the run, and a refusal or outage on a hop is recorded under that hop's host. A chain
   ending in a 4xx, a plain 401 or 403 included, means the file could not be read, so no rules
   apply (RFC 9309; James, 2026-12-08): the page itself then answers, and a 401 or 403 there is a
-  refusal. A bot challenge on any robots.txt hop is a refusal. No answer, a 5xx, a 429 ("too many
+  refusal. A bot challenge header or a captcha page on any robots.txt hop is a refusal. No answer, a 5xx, a 429 ("too many
   requests": come back later), a loop or a redirect to nothing means nothing on that host is
   fetched in the run. A Crawl-delay over 60 seconds is treated as a refusal.
 - **A refusal** is a 401 or 403, a bot challenge header (`cf-mitigated`,
@@ -104,7 +104,10 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
   again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
   A host an older run stored for a 429, or for a 401 or 403 on robots.txt, is not a refusal and is
-  asked again (`magellan-find-3`); if it now refuses, the new refusal replaces the old entry.
+  asked again (`magellan-find-3`); if it now refuses, the new refusal replaces the old entry. A
+  robots.txt redirect hop on another host stored its own plain refusal, which stands (the safe
+  side). Documents an older run marked refused for those reasons stay marked until a new search
+  stores them again.
   - Only the **home host** speaks for the institution (`homeHosts`: the configured home page's
     host and where the home page landed, without "www."). A landing host on the same registrable
     domain is kept across runs. A landing host on another domain counts as home for that run only
