@@ -108,7 +108,9 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   robots.txt redirect hop on another host stored its own plain refusal, which stands (the safe
   side: the stored words cannot tell a robots.txt 403 from a page 403, so a person supplies those
   sources). A robots.txt refusal (a bot challenge) is now stored with its "robots.txt at <host>:"
-  wording, so that ambiguity does not arise again. A stored entry stays with the institution that met it:
+  wording, and a hop to a host that refused its page reads "redirects to <host>, which refused: …",
+so that ambiguity does not arise again. A host whose stored reason no longer stands and that now
+refuses is saved again, even when it is met through an earlier refusal in the run. A stored entry stays with the institution that met it:
   the same host seen again while another institution runs is not rewritten. Documents an older run
   marked refused for those reasons stay marked until a new search stores them again.
   - Only the **home host** speaks for the institution (`homeHosts`: the configured home page's

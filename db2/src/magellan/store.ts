@@ -91,11 +91,12 @@ export function standingRefusal(state: MagellanState, host: string): RefusedHost
 }
 
 /** Whether a refusal the fetcher saw is new to the state: a host never stored, or stored under a
- * reason that no longer stands and refusing for another one now. An entry already stored is left
- * as it is, so it stays with the institution that met it. */
+ * reason that no longer stands and refusing for another one now (saving a refusal outranks
+ * keeping the first institution's name on it). A standing entry is left as it is, so it stays
+ * with the institution that met it. */
 export function newRefusal(state: MagellanState, host: string, reason: string): boolean {
   const prev = state.refusedHosts?.[host];
-  return !prev || (!standingRefusal(state, host) && prev.reason !== reason && !reason.endsWith('(earlier in this run)'));
+  return !prev || (!standingRefusal(state, host) && prev.reason !== reason);
 }
 
 export function loadState(dir: string): MagellanState {

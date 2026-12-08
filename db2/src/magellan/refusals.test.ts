@@ -39,7 +39,12 @@ test('should_save_a_new_refusal_over_a_stored_reason_that_no_longer_stands', () 
   assert.equal(newRefusal(live, 'www.key.com', 'the site answered with a bot challenge'), false, 'a standing refusal is not rewritten');
 });
 
-test('should_not_double_the_robots_txt_wording_on_a_hop_to_a_host_refused_at_its_robots_txt', async () => {
-  const src = (await import('node:fs')).readFileSync(new URL('./fetcher.ts', import.meta.url), 'utf8');
-  assert.match(src, /before\.startsWith\(`robots\.txt at \$\{host\}:`\) \? before/);
+test('should_word_a_hop_to_a_page_refused_host_so_it_stands', () => {
+  const s = state({ 'www.x.test': { at, institutionId: 1, reason: 'redirects to x.test, which refused: the site answered 403 (earlier in this run)' } });
+  assert.ok(standingRefusal(s, 'www.x.test'), 'a hop to a host that refused its page is a refusal too');
+});
+
+test('should_save_a_refusal_met_through_an_earlier_refused_hop_over_a_stale_entry', () => {
+  const s = state({ 'h.test': { at, institutionId: 1, reason: 'the site answered 429' } });
+  assert.equal(newRefusal(s, 'h.test', 'robots.txt at y.test: the site answered with a bot challenge (earlier in this run)'), true);
 });
