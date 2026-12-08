@@ -37,22 +37,23 @@ const sitemap = (urls: string[]) => `<urlset>${urls.map((u) => `<url><loc>${u}</
 
 // ---------- 1. a refusal is scoped to the host that refused ----------
 
-test('should_skip_only_the_subdomain_when_its_robots_txt_refuses_and_keep_searching_the_institution', async () => {
+test('should_skip_only_the_subdomain_when_it_refuses_and_keep_searching_the_institution', async () => {
   const home = '<a href="https://b-dev.bank.test/fees.pdf">Fee Schedule</a><a href="/checking">Checking accounts</a>';
   const { ctx, web } = setup({
-    [`${SITE}/`]: home, 'https://b-dev.bank.test/robots.txt': { status: 403 },
+    [`${SITE}/`]: home, 'https://b-dev.bank.test/robots.txt': { status: 403 }, 'https://b-dev.bank.test/fees.pdf': { status: 403 },
     [`${SITE}/checking`]: '<p>Monthly fee $10</p>',
   }, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'product_page', role: 'supporting' }), done]);
   const r = await findSources(ctx, INST);
   assert.equal(r.status, 'assembled', 'the institution is not blocked');
   assert.ok(r.problems.some((p) => /refused: https:\/\/b-dev\.bank\.test\/fees\.pdf: .*403.*another site/.test(p)));
   assert.ok(ctx.state.refusedHosts?.['b-dev.bank.test'], 'the refusing host is kept, never asked again');
-  assert.ok(!web.paths().includes('https://b-dev.bank.test/fees.pdf'), 'nothing on the refusing host is fetched');
+  assert.equal(web.paths().filter((p) => p === 'https://b-dev.bank.test/fees.pdf').length, 1,
+    'a 403 on robots.txt is no rules (RFC 9309): the page is asked once, and its 403 refuses');
   assert.deepEqual(ctx.state.institutions['21'].homeHosts, ['bank.test']);
 });
 
-test('should_still_block_the_institution_when_the_home_hosts_robots_txt_refuses', async () => {
-  const { ctx, model } = setup({ [`${SITE}/robots.txt`]: { status: 403 }, [`${SITE}/`]: '<p>hi</p>' }, [done]);
+test('should_still_block_the_institution_when_the_home_page_refuses_after_a_403_robots_txt', async () => {
+  const { ctx, model } = setup({ [`${SITE}/robots.txt`]: { status: 403 }, [`${SITE}/`]: { status: 403 } }, [done]);
   const r = await findSources(ctx, INST);
   assert.equal(r.status, 'blocked_for_automation');
   assert.equal(model.requests.length, 0);
@@ -107,7 +108,7 @@ test('should_skip_a_busy_subdomain_without_stopping_the_search', async () => {
 
 test('should_put_the_institution_on_the_review_list_when_only_a_refusing_subdomain_held_a_source', async () => {
   const { ctx } = setup({ [`${SITE}/`]: '<a href="https://b-dev.bank.test/fees.pdf">Fee Schedule</a>',
-    'https://b-dev.bank.test/robots.txt': { status: 403 } },
+    'https://b-dev.bank.test/robots.txt': { status: 403 }, 'https://b-dev.bank.test/fees.pdf': { status: 403 } },
   [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
   await findSources(ctx, INST);
   assert.equal(reviewList(ctx.state)[0].reason, 'source_host_refused');

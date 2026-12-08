@@ -13,11 +13,11 @@ import { candidateLines, deeperMessage, firstMessage, MAGELLAN_PROMPT_VERSION, S
 import { searchDeeper } from './deeper.ts';
 import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
-  type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role } from './store.ts';
+  type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role, standingRefusal } from './store.ts';
 
 /** The search code's version. Bump it when a change could reach a source the last search missed
  * (#3066: refusals block only the home host, the deeper search, the home site map always read). */
-export const MAGELLAN_FIND_VERSION = 'magellan-find-2';
+export const MAGELLAN_FIND_VERSION = 'magellan-find-3';
 /** Stamped on each institution's search; a different one searches short results again (visitFor). */
 export const MAGELLAN_FIND_METHOD = `${MAGELLAN_PROMPT_VERSION} ${MAGELLAN_FIND_VERSION}`;
 
@@ -103,8 +103,9 @@ class Session {
     this.ownHosts = new Set([...this.homeHosts, ...(prev?.seenHosts ?? []),
       ...ctx.state.documents.filter((d) => d.institutionId === inst.id && !d.refusedAt).map((d) => siteOf(d.url))]);
     // Hosts that refused in earlier runs are never asked again, also as a redirect hop.
-    for (const [host, h] of Object.entries(ctx.state.refusedHosts ?? {})) {
-      if (!ctx.fetcher.refusedHosts.has(host)) ctx.fetcher.refusedHosts.set(host, `${h.reason}, at ${h.at} (institution ${h.institutionId})`);
+    for (const host of Object.keys(ctx.state.refusedHosts ?? {})) {
+      const h = standingRefusal(ctx.state, host);
+      if (h && !ctx.fetcher.refusedHosts.has(host)) ctx.fetcher.refusedHosts.set(host, `${h.reason}, at ${h.at} (institution ${h.institutionId})`);
     }
     this.report = { id: inst.id, visit, ...(visitReason ? { visitReason } : {}), status: 'not_searched', stored: [], problems: [], turns: 0, costUsd: 0, fetches: 0, note: '' };
   }
@@ -147,7 +148,7 @@ class Session {
       this.report.problems.push(`not fetched: ${url}: fetch budget of ${MAX_FETCHES} used`);
       return { kind: 'failed', url, reason: `fetch budget of ${MAX_FETCHES} used` };
     }
-    const known = this.ctx.state.refusedHosts?.[hostOf(url)];
+    const known = standingRefusal(this.ctx.state, hostOf(url));
     let r: FetchResult;
     if (known) {
       r = { kind: 'refused', url, host: hostOf(url),
@@ -159,7 +160,7 @@ class Session {
     }
     // Every host the fetcher saw refuse (a robots.txt redirect hop too) is kept for later runs.
     for (const [host, reason] of this.ctx.fetcher.refusedHosts) {
-      if (!this.ctx.state.refusedHosts?.[host]) {
+      if (!standingRefusal(this.ctx.state, host)) {
         (this.ctx.state.refusedHosts ??= {})[host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason };
       }
     }
@@ -443,10 +444,9 @@ function finish(s: Session, home: FetchResult): InstitutionReport {
  * host (marked now when the host refused in any run) and not now forbidden by robots.txt
  * (superseded, noted). The hosts that refused go into `refused`. */
 function usableEarlier(s: Session, refused: Set<string>, at: string): DocumentRow[] {
-  const known = s.ctx.state.refusedHosts ?? {};
   return currentDocuments(s.ctx.state, s.inst.id).filter((d) => {
     const host = hostOf(d.url);
-    if (d.refusedAt || known[host] || s.otherRefusals.has(host)) {
+    if (d.refusedAt || standingRefusal(s.ctx.state, host) || s.otherRefusals.has(host)) {
       if (!d.refusedAt) {
         d.refusedAt = at;
         d.refusedHost = host;

@@ -392,7 +392,7 @@ test('the own site refusing names the host in the notes', async () => {
 });
 
 test('a host refused for one institution is not asked again for another in the same run', async () => {
-  const { ctx, web } = setup({ [`${SITE}/`]: { status: 429 } }, [{ action: 'done' }]);
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
   await runMagellan(ctx, [INST, { id: 12, name: 'Same Host Branch', homeUrl: `${SITE}/branch` }]);
   assert.equal(web.paths().filter((p) => p.startsWith(`${SITE}/branch`)).length, 0);
   assert.equal(ctx.state.institutions['12'].sourceStatus, 'blocked_for_automation');
@@ -619,13 +619,13 @@ test('a host that refused at a robots.txt redirect hop is kept, and a later run 
   const pages: Record<string, Page> = {
     [`${SITE}/`]: '<a href="https://cdn.test/fees.pdf">Fee Schedule</a>',
     'https://cdn.test/robots.txt': { status: 302, headers: { location: 'https://hop.test/robots.txt' } },
-    'https://hop.test/robots.txt': { status: 403 },
+    'https://hop.test/robots.txt': { status: 403, headers: { 'cf-mitigated': 'challenge' } },
     'https://cu.test/': '<a href="https://hop.test/cu-fees.pdf">Fee Schedule</a>', 'https://hop.test/cu-fees.pdf': SCHEDULE,
   };
   const first = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }]);
   await runMagellan(first.ctx, [INST]);
   assert.equal(first.ctx.state.refusedHosts!['hop.test'].institutionId, 11);
-  assert.match(first.ctx.state.refusedHosts!['hop.test'].reason, /403/);
+  assert.match(first.ctx.state.refusedHosts!['hop.test'].reason, /challenge/);
   const second = setup(pages, [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), { action: 'done', note: '' }],
     loadState(first.outDir));
   await runMagellan(second.ctx, [{ id: 12, name: 'Test Credit Union', homeUrl: 'https://cu.test/' }]);
@@ -639,4 +639,32 @@ test('nothing kept because another site refused: the review reason is source_hos
   assert.equal(ctx.state.institutions['11'].sourceStatus, 'not_published');
   assert.deepEqual(ctx.state.institutions['11'].refusedElsewhere, ['docs-host.test']);
   assert.equal(reviewList(ctx.state)[0].reason, 'source_host_refused');
+});
+
+test('a host stored as refused for a 429 in an earlier run is asked again', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'the site answered 429' } };
+  await findSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/`), 'the home page is fetched again');
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'the site answered 403' } };
+  const before = web.requests.length;
+  await findSources(ctx, INST);
+  assert.equal(web.requests.length, before, 'a 403 still stands');
+});
+
+test('a host stored for a 429 that now answers 403 is saved as refused, and the next run does not ask it', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'the site answered 429' } };
+  await findSources(ctx, INST);
+  assert.match(ctx.state.refusedHosts['bank.test'].reason, /403/);
+  const before = web.requests.length;
+  await findSources(ctx, INST);
+  assert.equal(web.requests.length, before);
+});
+
+test('a host stored by an older run for a 403 on robots.txt is asked again', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'robots.txt at bank.test: the site answered 403' } };
+  await findSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/`));
 });
