@@ -120,16 +120,20 @@ const period = (u: string | null | undefined) =>
  * charge, and documents and readers word it either way (docs/fee-record.md, src/fees/units.ts). */
 const ONCE_TO_AN_ACCOUNT: ReadonlySet<Family> = new Set<Family>(['early_closure', 'ira', 'dormant']);
 const EVENT_UNITS = new Set(['per_item', 'one_time']);
+const sameWords = (a: string, b: string) =>
+  a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
 
-/** True when both lines state a unit and the units differ (per item against per day, say). Two
- * free lines never clash: no charge is no charge in any period. Per item and one time do not clash
- * for a fee of a family charged once to an account (`family`, the pair's known family). */
+/** True when both lines state a unit and the units differ (per item against per day, say). A unit
+ * difference is only a reading of one printed fee, not two fees, when both lines quote the same
+ * words (`sameWords`) and either both are free (no charge is no charge in any period) or the
+ * pair's agreed family (`family`: the key's family, when the reader's is the same) is charged once
+ * to an account and the units are per item and one time. Any other difference clashes. */
 export function unitsClash(a: FeeLine, b: FeeLine, family: Family | null = null): boolean {
   const x = period(a.unit), y = period(b.unit);
   if (x == null || y == null || x === y) return false;
+  if (!sameWords(a.quote, b.quote)) return true;
   if (a.priceKind === 'free' && b.priceKind === 'free') return false;
-  if (family && ONCE_TO_AN_ACCOUNT.has(family) && EVENT_UNITS.has(x) && EVENT_UNITS.has(y)) return false;
-  return true;
+  return !(family && ONCE_TO_AN_ACCOUNT.has(family) && EVENT_UNITS.has(x) && EVENT_UNITS.has(y));
 }
 
 /** The words that name the fee: its name up to the first note (a bracket, colon, comma, bar or
@@ -211,7 +215,7 @@ export type Judgement = { like: number; price: boolean; named: boolean } | null;
 
 export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   const kf = familyOf(k, true), rf = familyOf(r, false);
-  if ((kf && rf && kf !== rf) || unitsClash(k, r, kf ?? rf)) return null;
+  if ((kf && rf && kf !== rf) || unitsClash(k, r, kf === rf ? kf : null)) return null;
   const like = sameFee(k, r), price = samePrice(k, r);
   const named = price && kf != null && kf === rf && !productsDiffer(k, r)
     && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like) || (genericName(r, kf) && quotedSameLine(r, k)));

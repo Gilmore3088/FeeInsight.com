@@ -122,7 +122,7 @@ function scorerRule(k: FeeLine, r: FeeLine, taken: boolean): string {
 function misread(k: FeeLine, r: FeeLine): { reason: string; detail: string } | null {
   const kf = familyOf(k, true), rf = familyOf(r, false);
   if (kf && rf && kf !== rf) return { reason: 'filed under another family than the key\'s', detail: `reader ${rf}, key ${kf}` };
-  if (unitsClash(k, r, kf ?? rf)) return { reason: 'another unit than the key\'s', detail: `reader ${r.unit}, key ${k.unit}` };
+  if (unitsClash(k, r, kf === rf ? kf : null)) return { reason: 'another unit than the key\'s', detail: `reader ${r.unit}, key ${k.unit}` };
   if (!samePrice(k, r)) {
     const detail = `reader ${priceText(r)}, key ${priceText(k)}`;
     return { reason: k.priceKind === 'free' ? 'a free entry the key records as its own line' : 'another price than the key\'s', detail };
