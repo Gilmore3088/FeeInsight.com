@@ -58,6 +58,7 @@ try {
   const cycle = branches[0]?.CYCLE_DATE ?? null;
   const corrections: Correction[] = values.corrections
     ? JSON.parse(readFileSync(values.corrections, 'utf8')) as Correction[] : [];
+  if (!Array.isArray(corrections)) throw new Error('the corrections file must be a list');
   const universe = applyCorrections(stateUniverse(state, { locations, institutions }, {
     branches, foicu: readNcua('FOICU.txt'), fs220d: readNcua('FS220D.txt'),
   }), corrections);

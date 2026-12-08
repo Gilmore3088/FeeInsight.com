@@ -150,7 +150,9 @@ export function stateUniverse(
   return all;
 }
 
-/** Applies a person's corrections. An unknown id, a second correction for one id, or a correction
+const NOT_COVERED = ['no_website', 'out_of_scope'];
+
+/** Applies a person's corrections. A corrected address keeps only its site (scheme and host). An unknown id, a second correction for one id, or a correction
  * that changes nothing is an error, so a stale correction file never passes quietly. */
 export function applyCorrections(universe: UniverseEntry[], corrections: Correction[]): UniverseEntry[] {
   const byId = new Map<number, Correction>();
@@ -158,6 +160,9 @@ export function applyCorrections(universe: UniverseEntry[], corrections: Correct
     if (byId.has(c.id)) throw new Error(`two corrections for institution ${c.id}`);
     if (!c.reason || !c.source || !c.by || !c.at) throw new Error(`correction for ${c.id} needs reason, source, by and at`);
     if (c.homeUrl === undefined && !c.notCovered) throw new Error(`correction for ${c.id} changes nothing`);
+    if (c.notCovered && !NOT_COVERED.includes(c.notCovered)) {
+      throw new Error(`correction for ${c.id}: notCovered must be ${NOT_COVERED.join(' or ')}`);
+    }
     byId.set(c.id, c);
   }
   const ids = new Set(universe.map((e) => e.id));
@@ -166,9 +171,13 @@ export function applyCorrections(universe: UniverseEntry[], corrections: Correct
   return universe.map((e) => {
     const c = byId.get(e.id);
     if (!c) return e;
+    if (c.notCovered === 'no_website' && e.homeUrl) {
+      throw new Error(`correction for ${c.id} says no website, but the regulator now lists ${e.homeUrl}`);
+    }
     if (c.homeUrl === undefined) return { ...e, correction: c };
     const fixed = c.homeUrl === null ? null : homeUrl(c.homeUrl);
     if (c.homeUrl !== null && !fixed) throw new Error(`correction for ${c.id}: "${c.homeUrl}" is not a web address`);
+    if (fixed === e.homeUrl) throw new Error(`correction for ${c.id}: the regulator now lists ${fixed} itself`);
     return { ...e, homeUrl: fixed, regulatorHomeUrl: e.homeUrl, correction: c };
   });
 }

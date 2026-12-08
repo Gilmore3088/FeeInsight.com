@@ -103,3 +103,10 @@ test('a correction for an unknown id, twice for one id, or changing nothing is a
   assert.throws(() => applyCorrections(u, [{ id: 1, ...fix }]), /changes nothing/);
   assert.throws(() => applyCorrections(u, [{ id: 1, homeUrl: 'not a url', ...fix }]), /not a web address/);
 });
+
+test('a stale correction is an error: the regulator now lists the same address, or one for a no-website entry', () => {
+  const u = banksInState(locations, institutions);
+  assert.throws(() => applyCorrections(u, [{ id: 1, homeUrl: 'www.first.example', ...fix }]), /now lists/);
+  assert.throws(() => applyCorrections(u, [{ id: 1, notCovered: 'no_website', ...fix }]), /now lists/);
+  assert.throws(() => applyCorrections(u, [{ id: 2, notCovered: 'no-website' as 'no_website', ...fix }]), /must be/);
+});

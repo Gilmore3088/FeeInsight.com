@@ -1,10 +1,10 @@
 {
   "state": "OR",
-  "builtAt": "2026-12-08T04:55:33.235Z",
+  "builtAt": "2026-12-08T04:57:47.279Z",
   "sources": {
     "banks": {
       "from": "https://api.fdic.gov/banks/locations and /institutions",
-      "readAt": "2026-12-08T04:55:33.235Z",
+      "readAt": "2026-12-08T04:57:47.279Z",
       "branchRows": 718,
       "banks": 33
     },
@@ -549,7 +549,7 @@
         "id": 35510,
         "notCovered": "out_of_scope",
         "reason": "A trust company: limited-service trust offices in Portland and Medford with no deposits; trust material is out of scope (db2/CLAUDE.md)",
-        "source": "FDIC BankFind; directory listings of call-report branch deposits",
+        "source": "FDIC BankFind; bankbranchlocator.com and visbanking.com (call report, June 2022: $0 branch deposits)",
         "by": "Claude (web search)",
         "at": "2026-12-08"
       }
@@ -1005,7 +1005,7 @@
       "correction": {
         "id": 10020951,
         "notCovered": "no_website",
-        "reason": "No website in NCUA data or any search; about 310 members, one office in Durkee",
+        "reason": "No website in NCUA data or in a web search on 2026-12-08; about 310 members, one office in Durkee",
         "source": "NCUA call report June 2026 (no FS220D web address); web search 2026-12-08",
         "by": "Claude (web search)",
         "at": "2026-12-08"
@@ -1188,7 +1188,7 @@
       "correction": {
         "id": 10063903,
         "notCovered": "no_website",
-        "reason": "No website in NCUA data or any search; about 200 members, one office in Portland",
+        "reason": "No website in NCUA data or in a web search on 2026-12-08; about 200 members, one office in Portland",
         "source": "NCUA call report June 2026 (no FS220D web address); web search 2026-12-08",
         "by": "Claude (web search)",
         "at": "2026-12-08"
