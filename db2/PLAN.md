@@ -810,7 +810,22 @@ pipeline step's output against something that step did not make, then the final 
   magellan/, magellan-run-*.log). Run 1 ($2.63): 66 of 93 with documents (317: 115 PDF, 202 pages;
   38 with a real fee schedule as main source), 18 blocked, 4 down, 2 none found. Fixes from it
   (#3088): 429 is busy; a 401/403 on robots.txt means no rules (RFC 9309, James 2026-12-08), the
-  page decides. Run 2 (after #3088, #3089) in progress at this writing.
+  page decides. Run 2 (after #3088, #3089; $1.47): 68 of 93 with documents (372: 120 PDF, 252
+  pages; 38 with a fee schedule as main source), but Zions' only one is a CRA page, so 67 really.
+  Gaps (22 + Zions): 17 blocked (Bank of Eastern Oregon, Columbia Bank, KeyBank, Inroads, South
+  Coast ILWU, Castparts, Sunset, Ironworkers, Machinists-Boilermakers, Northwest Adventist, OE
+  Federal, Gateway, MAPS, Valley, Oregon State, 44 North, Teamsters #37); 4 busy (BMO, PenFed,
+  First Tech: robots.txt timed out; Columbia Community); 1 none found (Umatilla: its menu links
+  were not offered as numbered links). None of run 1's 11 robots-only sites became readable: 6
+  got past robots.txt and then the home page answered 403; OE Federal, MAPS and Valley serve a
+  bot challenge on robots.txt; Castparts and Sunset were not asked again (below).
+  Defects found in run 2: `refusedHosts` keeps refusals made under the old rules
+  (castpartsfcu.org, sunsetcu.com, cdn.prod.website-files.com for Willamette Valley Bank, and
+  columbiacu.org's 429), because `standingRefusal` does not re-check an entry against today's
+  rules; and the run-wide `fetcher.refusedHosts` records a refusal against whichever institution
+  is running at the time (www.castpartsfcu.org, www.sspfcu.com under Teamsters #37). Zions:
+  tcboregon.com redirects to tcbnw.com, which returns an Incapsula block page with no links.
+  The other coverage session (desktop-d0, 2026-12-08) took the gaps from here.
   Findings for the step-by-step report: Zions' FDIC address is the holding company (a CRA page
   was stored; run 2 found nothing at tcboregon.com, not yet looked at); Bank of America stored
   only product pages, missing its fee schedule.
