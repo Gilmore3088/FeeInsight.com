@@ -294,10 +294,11 @@ test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () 
   assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
 });
 
-test('should_tell_knox_to_name_a_tier_row_by_its_heading_and_label_not_the_label_alone', async () => {
-  const { SYSTEM_PROMPT } = await import('./prompt.ts');
-  assert.match(SYSTEM_PROMPT, /"feeName" is the heading's fee name with the\s+row's own label after it/);
-  assert.match(SYSTEM_PROMPT, /never a row label or qualifier alone/);
-  assert.match(SYSTEM_PROMPT, /"quote"\s+runs from the heading through that row's price/);
-  assert.doesNotMatch(SYSTEM_PROMPT, /the heading goes in "conditions"/);
+test('should_tell_knox_to_name_a_near_tier_row_by_heading_and_label_and_fall_back_to_the_label', async () => {
+  const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
+  assert.match(SYSTEM_PROMPT, /When the heading is on the same page\s+and at most a few lines above the row/);
+  assert.match(SYSTEM_PROMPT, /"feeName" is the heading's fee name with the row's own\s+label after it/);
+  assert.match(SYSTEM_PROMPT, /Otherwise "feeName" is the row's own label as printed, which must be\s+in the quote, and the heading goes in "conditions"/);
+  assert.match(SYSTEM_PROMPT, /In any other table of sizes or tiers/);
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
 });
