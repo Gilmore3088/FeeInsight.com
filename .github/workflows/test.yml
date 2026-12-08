@@ -13,8 +13,19 @@ name: tests
 # A pull request always runs, so `app-tests` always reports and can be a required check (#982 B8);
 # when the PR changes only Markdown and docs/, the `changes` job skips the test jobs and
 # `app-tests` passes on its own.
+#
+# Actions minutes (Dec 8, docs/project/ci-lifecycle.md): three more cases skip the test jobs:
+# - a draft PR runs nothing (a skipped required check does not block, and a draft cannot merge);
+#   marking it ready for review runs the full suite once;
+# - a change only under db2/ (an independent system with its own db2 workflow) runs none of the
+#   app's tests, and `app-tests` passes on its own;
+# - a push to main whose tree is exactly the tree the merged PR's green run tested (main did not
+#   move in between) reuses that result, and `app-tests` passes on its own. If main moved, the
+#   full suite runs on the merge commit as before, so the golden-set drift check still sees every
+#   combined change.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
@@ -51,9 +62,12 @@ env:
 
 jobs:
   changes:
+    # Drafts run nothing; `app-tests` is skipped with it, which does not block a draft.
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      code: ${{ steps.reuse.outputs.tested == 'true' && 'false' || steps.diff.outputs.code }}
+      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,7 +93,11 @@ jobs:
             // Renames are deletion + addition so a protected old path cannot disappear.
             const paths=execFileSync('git',['diff','--no-renames','--name-only','-z',base+'...'+head],{encoding:'utf8'}).split('\0').filter(Boolean);
             const policy=spawnSync('git',['show',base+':src/lib/engineering-verification/contract.mjs'],{encoding:'utf8'});
-            if (policy.status === 0) {
+            // db2/ is outside the app's typecheck, lint, guards and vitest; the db2 workflow tests it.
+            if (paths.length > 0 && paths.every(path => path.startsWith('db2/'))) {
+              code=false;
+              console.log('Only db2/ changed: the db2 workflow tests it.');
+            } else if (policy.status === 0) {
               const file=join(process.env.RUNNER_TEMP,'trusted-verification-policy.mjs');
               writeFileSync(file,policy.stdout);
               const {mayUseDocsOnlyFastPath}=await import(pathToFileURL(file).href);
@@ -89,6 +107,38 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT,'code='+code+'\n');
           console.log('Full checks required:',code);
           NODE
+      # On a pull request HEAD is GitHub's merge of the PR into main, so this is the exact tree the
+      # PR's tests see. `app-tests` keeps it as a small artifact when every test job passed.
+      - name: Record the tree under test
+        id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      # A merge to main whose tree equals the tree a green run of the merged PR tested is the same
+      # code, so its result stands. Any doubt (no PR, no green run, no artifact, another tree) runs
+      # the full suite.
+      - name: Reuse the merged PR's green run when it tested this exact tree
+        id: reuse
+        if: github.event_name == 'push' && steps.diff.outputs.code == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TREE: ${{ steps.tree.outputs.tree }}
+        run: |
+          tested=false
+          run_id=""
+          pr_head=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].head.sha // empty' 2>/dev/null || true)
+          if [ -n "$pr_head" ]; then
+            run_id=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?event=pull_request&head_sha=$pr_head&status=success&per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null || true)
+          fi
+          if [ -n "$run_id" ] && gh run download "$run_id" -R "$REPO" -n tested-tree -D "$RUNNER_TEMP/tested-tree" 2>/dev/null; then
+            if [ "$(tr -d '[:space:]' < "$RUNNER_TEMP/tested-tree/tree.txt")" = "$TREE" ]; then tested=true; fi
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+          if [ "$tested" = true ]; then
+            echo "PR run $run_id tested this exact tree ($TREE); its green result stands." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No green PR run tested this exact tree; running the full suite."
+          fi
       # A findings-only PR skips `checks`, so the one guard that reads docs/ runs here (#1108).
       - name: New findings name their guard
         if: steps.diff.outputs.code == 'false'
@@ -255,6 +305,14 @@ jobs:
           node src/lib/engineering-verification/required-database-tests.mjs check-env
           npx vitest run $E2E_TESTS $PUBLIC_FEE_APPLICABILITY_TEST $DARWIN_RECHECK_TEST $ROSETTA_BYTE_IDENTITY_TEST $PAID_RETURNED_EVENT_TEST --maxWorkers=1 --reporter=default --reporter=json --outputFile=test-results/engineering-verification/required-db-pipeline.json
           node src/lib/engineering-verification/required-database-tests.mjs check-results --report test-results/engineering-verification/required-db-pipeline.json --files $E2E_TESTS $PUBLIC_FEE_APPLICABILITY_TEST $DARWIN_RECHECK_TEST $ROSETTA_BYTE_IDENTITY_TEST $PAID_RETURNED_EVENT_TEST
+      # Was its own job (fee-audience-sql); it reuses this job's PostgreSQL instead of paying for
+      # another runner start and a rounded-up minute on every run (Dec 8).
+      - name: Validate audience migrations in an isolated PostgreSQL database
+        run: |
+          sudo -u postgres createdb fee_audience_test
+          PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f tests/e2e/production-schema.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f supabase/migrations/20270110000074_fdic_identity_conflict_holds.sql
+          PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f tests/e2e/fee-audience.sql
       - name: Retain required database execution reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -267,33 +325,33 @@ jobs:
           retention-days: 90
 
   app-tests:
-    # The one required check: green only when every job above passed.
-    if: always()
-    needs: [changes, checks, unit, knox-gates, e2e, fee-audience-sql]
+    # The one required check: green only when every job above passed. A draft skips it with the
+    # rest; marking the PR ready for review runs it.
+    if: always() && github.event.pull_request.draft != true
+    needs: [changes, checks, unit, knox-gates, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
         run: |
           echo "changes=${{ needs.changes.result }} code=${{ needs.changes.outputs.code }} checks=${{ needs.checks.result }} unit=${{ needs.unit.result }} knox-gates=${{ needs.knox-gates.result }} e2e=${{ needs.e2e.result }}"
           test "${{ needs.changes.result }}" = success
-          if [ "${{ needs.changes.outputs.code }}" = false ]; then echo "Markdown and docs/ only: no tests to run."; exit 0; fi
+          if [ "${{ needs.changes.outputs.code }}" = false ]; then echo "Docs only, db2/ only, or a main tree a green PR run already tested: no tests to run."; exit 0; fi
           test "${{ needs.checks.result }}" = success
           test "${{ needs.unit.result }}" = success
           test "${{ needs.knox-gates.result }}" = success
           test "${{ needs.e2e.result }}" = success
-          test "${{ needs.fee-audience-sql.result }}" = success
-
-  fee-audience-sql:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Validate audience migrations in an isolated PostgreSQL database
+      - name: Note the tree these tests passed on
+        if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
         run: |
-          sudo systemctl start postgresql.service
-          sudo -u postgres psql -q -c "ALTER USER postgres PASSWORD 'postgres'"
-          sudo -u postgres createdb fee_audience_test
-          PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f tests/e2e/production-schema.sql
-          PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f supabase/migrations/20270110000074_fdic_identity_conflict_holds.sql
-          PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f tests/e2e/fee-audience.sql
+          mkdir -p "$RUNNER_TEMP/tested-tree"
+          printf '%s\n' "$TREE" > "$RUNNER_TEMP/tested-tree/tree.txt"
+      - name: Keep the tested tree for the merge to main
+        if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tested-tree
+          path: ${{ runner.temp }}/tested-tree/tree.txt
+          if-no-files-found: error
+          retention-days: 7

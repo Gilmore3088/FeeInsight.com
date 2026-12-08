@@ -1,12 +1,12 @@
 name: engineering-verification-gate
 # Trusted metadata only: never checkout, import, build or execute PR code.
 # Read-only audit only. Check publication and protected enforcement remain separately gated.
+# Actions minutes (Dec 8, docs/project/ci-lifecycle.md): it audits once per finished PR test run
+# (and per proof run), or on a manual dispatch. It no longer starts on every PR comment (Vercel's
+# and Supabase's bots comment on each PR) or on PR events the finished test run already covers;
+# a cancelled or skipped test run (a newer push, a draft) has nothing to audit, and DB2 branches
+# (db2/, an independent system that the app's tests skip) have no app contract to audit.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
-    branches: [main]
-  issue_comment:
-    types: [created]
   workflow_run:
     workflows: [tests, engineering-verification-proof]
     types: [completed]
@@ -22,7 +22,12 @@ permissions:
   checks: read
 jobs:
   engineering-audit:
-    if: github.event_name != 'issue_comment' || github.event.issue.pull_request != null
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        contains(fromJSON('["pull_request", "workflow_dispatch"]'), github.event.workflow_run.event)
+        && github.event.workflow_run.conclusion != 'cancelled'
+        && github.event.workflow_run.conclusion != 'skipped'
+        && !startsWith(github.event.workflow_run.head_branch, 'db2/'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
