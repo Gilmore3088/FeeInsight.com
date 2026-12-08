@@ -32,12 +32,14 @@ after Darwin and before Deming's score:
 1. For each institution, every document with at least one fee Darwin kept is a candidate. Each is
    ranked as it would publish if it were the main source: Darwin's twin and reprint rule applied
    to its own fees, then this file's publish rule (`decide` in `rule.ts`) to each kept fee.
-2. The main source is the one with the most fees Hamilton would publish today: a fee held (a
-   flag waiting on James, an unconfirmed scanned page, an old or unknown fetch date) does not
-   count. On a tie: most fees kept, then more fee families, then the one Magellan labelled the
-   institution's primary source, then the lower document id. The practice key is never read: it
-   is only for scoring. So an institution whose largest document is all held still publishes from
-   another one.
+2. The main source is the document Magellan labelled the institution's primary source, when it
+   would publish at least one fee today (James, 2026-12-08: the institution's own main schedule,
+   not whichever document is largest, so a business schedule does not displace the consumer one).
+   Otherwise, or with no primary among the candidates, it is the one with the most fees Hamilton
+   would publish today: a fee held (a flag waiting on James, an unconfirmed scanned page, an old or
+   unknown fetch date) does not count. On a tie: most fees kept, then more fee families, then the
+   lower document id. The practice key is never read: it is only for scoring. So an institution
+   whose primary or largest document is all held still publishes from another one.
 3. Fees Darwin kept from the institution's other documents are set aside with the reason
    `not_main_source`. They are listed in the run folder (`not-main-source.json`, with the main
    source each lost to), never published and not in the final score. Each choice and why is in
@@ -64,7 +66,7 @@ Deming's `score.final` (and so the gates) scores every fee Darwin kept from each
 main source. Hamilton's holds are not applied to it: a held fee on the main source is scored, as
 before this rule. Every fee Darwin kept, from every document, is still scored as
 `score.allSources`, with the split by source document on it, so the cost of the rule in recall
-stays visible. The version is `main-source-3` in the run record's `versions`.
+stays visible. The version is `main-source-4` in the run record's `versions`.
 
 The first publish after this rule will usually be refused by the removal limit
 (`MAX_REMOVED_SHARE`, 10% of an institution's published fees in one version, `carry.ts`), since
