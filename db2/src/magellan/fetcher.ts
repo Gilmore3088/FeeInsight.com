@@ -107,7 +107,9 @@ export function createFetcher(opts: FetcherOptions) {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const host = new URL(url).host;
       const before = refusedHosts.get(host);
-      if (before) return { refused: `robots.txt at ${host}: ${before} (earlier in this run)` };
+      // A hop to a host that refused earlier: its page refusal is not a robots.txt answer, so it is
+      // not worded as one (a "robots.txt at X: the site answered 403" would read as no refusal).
+      if (before) return { refused: `${before.startsWith('robots.txt at ') ? before : `redirects to ${host}, which refused: ${before}`} (earlier in this run)` };
       const busy = busyHosts.get(host);
       if (busy) return { unreachable: `robots.txt at ${host}: ${busy} (earlier in this run)` };
       const { res, at, error } = await raw(url, MIN_GAP_MS);
@@ -116,7 +118,7 @@ export function createFetcher(opts: FetcherOptions) {
       // the page itself then answers for the host. A bot challenge still refuses.
       // The status alone does not refuse there; a challenge header or a captcha page still does.
       const refused = res.status === 401 || res.status === 403 ? refusalReason({ ...res, status: 200 }) : refusalReason(res);
-      if (refused) { refusedHosts.set(host, refused); return { refused: `robots.txt at ${host}: ${refused}` }; }
+      if (refused) { refusedHosts.set(host, `robots.txt at ${host}: ${refused}`); return { refused: `robots.txt at ${host}: ${refused}` }; }
       if (busyStatus(res.status)) {
         busyHosts.set(host, `the site answered ${res.status}`);
         return { unreachable: `robots.txt at ${host}: the site answered ${res.status}` };

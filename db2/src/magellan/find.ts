@@ -13,7 +13,7 @@ import { candidateLines, deeperMessage, firstMessage, MAGELLAN_PROMPT_VERSION, S
 import { searchDeeper } from './deeper.ts';
 import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
-  type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role, standingRefusal } from './store.ts';
+  type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role, newRefusal, standingRefusal } from './store.ts';
 
 /** The search code's version. Bump it when a change could reach a source the last search missed
  * (#3066: refusals block only the home host, the deeper search, the home site map always read). */
@@ -160,7 +160,7 @@ class Session {
     }
     // Every host the fetcher saw refuse (a robots.txt redirect hop too) is kept for later runs.
     for (const [host, reason] of this.ctx.fetcher.refusedHosts) {
-      if (!standingRefusal(this.ctx.state, host)) {
+      if (newRefusal(this.ctx.state, host, reason)) {
         (this.ctx.state.refusedHosts ??= {})[host] = { at: this.ctx.now().toISOString(), institutionId: this.inst.id, reason };
       }
     }
