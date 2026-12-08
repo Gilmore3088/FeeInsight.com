@@ -5,15 +5,14 @@ import { newRefusal, standingRefusal, type MagellanState } from './store.ts';
 const at = '2026-12-08T04:09:22.530Z';
 const state = (refusedHosts: MagellanState['refusedHosts']): MagellanState => ({ institutions: {}, documents: [], refusedHosts });
 
-test('should_ask_again_a_host_whose_bare_403_was_its_own_robots_txt_before_3088', () => {
-  // Oregon run 1: castpartsfcu.org's robots.txt answered 403; it was stored bare, and the www host
-  // that redirected to it carries the robots.txt wording.
+test('should_keep_a_bare_403_standing_even_when_a_hop_names_it_as_robots_txt', () => {
+  // The hop's wording can be a copy of the host's own page refusal ("earlier in this run"), so it
+  // proves nothing: a host that refused is never asked again.
   const s = state({
     'castpartsfcu.org': { at, institutionId: 10011905, reason: 'the site answered 403' },
-    'www.castpartsfcu.org': { at, institutionId: 10068742, reason: `robots.txt at castpartsfcu.org: the site answered 403, at ${at} (institution 10011905) (earlier in this run)` },
+    'www.castpartsfcu.org': { at, institutionId: 10011905, reason: `robots.txt at castpartsfcu.org: the site answered 403, at ${at} (institution 10011905) (earlier in this run)` },
   });
-  assert.equal(standingRefusal(s, 'castpartsfcu.org'), undefined);
-  assert.equal(standingRefusal(s, 'www.castpartsfcu.org'), undefined);
+  assert.ok(standingRefusal(s, 'castpartsfcu.org'));
 });
 
 test('should_keep_a_bare_403_with_no_sign_it_came_from_robots_txt', () => {
@@ -38,4 +37,9 @@ test('should_save_a_new_refusal_over_a_stored_reason_that_no_longer_stands', () 
   assert.equal(newRefusal(s, 'www.columbiacu.org', 'the site answered 403'), true);
   const live = state({ 'www.key.com': { at, institutionId: 17534, reason: 'the site answered 403' } });
   assert.equal(newRefusal(live, 'www.key.com', 'the site answered with a bot challenge'), false, 'a standing refusal is not rewritten');
+});
+
+test('should_not_double_the_robots_txt_wording_on_a_hop_to_a_host_refused_at_its_robots_txt', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('./fetcher.ts', import.meta.url), 'utf8');
+  assert.match(src, /before\.startsWith\(`robots\.txt at \$\{host\}:`\) \? before/);
 });

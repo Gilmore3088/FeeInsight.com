@@ -107,7 +107,7 @@ export function createFetcher(opts: FetcherOptions) {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const host = new URL(url).host;
       const before = refusedHosts.get(host);
-      if (before) return { refused: `robots.txt at ${host}: ${before} (earlier in this run)` };
+      if (before) return { refused: `${before.startsWith(`robots.txt at ${host}:`) ? before : `robots.txt at ${host}: ${before}`} (earlier in this run)` };
       const busy = busyHosts.get(host);
       if (busy) return { unreachable: `robots.txt at ${host}: ${busy} (earlier in this run)` };
       const { res, at, error } = await raw(url, MIN_GAP_MS);

@@ -105,11 +105,10 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
   A host an older run stored for a 429, or for a 401 or 403 on robots.txt, is not a refusal and is
   asked again (`magellan-find-3`); if it now refuses, the new refusal replaces the old entry. A
-  robots.txt redirect hop on another host stored its own plain refusal ("the site answered 403"),
-  which stands on its own (the safe side), unless another stored entry reads "robots.txt at <that
-  host>: the site answered 401/403": then the entry is that robots.txt answer and it is asked again
-  (Oregon: castpartsfcu.org, sunsetcu.com). A robots.txt refusal (a bot challenge) is now stored
-  with its "robots.txt at <host>:" wording. A stored entry stays with the institution that met it:
+  robots.txt redirect hop on another host stored its own plain refusal, which stands (the safe
+  side: the stored words cannot tell a robots.txt 403 from a page 403, so a person supplies those
+  sources). A robots.txt refusal (a bot challenge) is now stored with its "robots.txt at <host>:"
+  wording, so that ambiguity does not arise again. A stored entry stays with the institution that met it:
   the same host seen again while another institution runs is not rewritten. Documents an older run
   marked refused for those reasons stay marked until a new search stores them again.
   - Only the **home host** speaks for the institution (`homeHosts`: the configured home page's
