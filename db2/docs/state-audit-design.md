@@ -159,8 +159,10 @@ Each step names who does it. "Claude" means a session that does not build or tun
    machine that can reach bank websites (James's Mac; the 2026-11-21 key was built where that was
    not possible, from DB1's stored copies). The first step of the run confirms it can fetch; if it
    cannot, the audit stops rather than falling back to DB1's older files. Blocked institutions go on
-   the review list; James may supply their PDFs by hand (`--supplied-files`) or leave them "not
-   covered".
+   the review list. Their sources come, in order, from the institution's own document on a host
+   that does not block us, then from a person (`--supplied-files`; a person's own browser through
+   Claude in Chrome counts, method in `docs/project/findings/2026-12-08-blocked-sites-readable-in-a-browser.md`),
+   and only then is an institution "not covered", when it publishes no fee document.
 2. **Standard text** (Rosetta), including scanned pages.
 3. **Build the state key** (Claude key builders, as for the rebuilt practice key of 2026-12-07).
    Each builder transcribes every fee line on every current fee document of the institution (consumer and business schedules, fee pages), from the document itself, not Rosetta's

@@ -829,8 +829,21 @@ pipeline step's output against something that step did not make, then the final 
   Findings for the step-by-step report: Zions' FDIC address is the holding company (a CRA page
   was stored; run 2 found nothing at tcboregon.com, not yet looked at); Bank of America stored
   only product pages, missing its fee schedule.
-- **Next:** James saves PDFs for sites that refuse on their pages (`--supplied-files`, layout in
-  `src/atlas/supplied.ts`); step 2 Rosetta; step 3 the Oregon key by independent Claude builders
+- **Supplied (2026-12-08):** run 3 (#3093; $1.4) recovered none. At James's request Claude in
+  Chrome opened every gap site in his own browser and saved 28 files for 19 institutions to
+  `oregon/supplied/` (manifest with source address and date; `loadSuppliedFiles` reads all 28,
+  0 failures, 4 flagged because the source is the institution's newer domain: Sunset ->
+  sunsetcu.com, Zions -> tcbnw.com, where it trades as The Commerce Bank Northwest). Saved: Columbia
+  Bank, KeyBank (page), Inroads, South Coast ILWU (2022 file), Castparts, Sunset, Machinists-
+  Boilermakers (page), Gateway (2023), MAPS (page, effective 2026-12-01), Valley (2023), Oregon
+  State (page), 44 North, Teamsters #37 (rates page: card fees and CD penalties only), Zions, BMO
+  (3 product disclosures), PenFed, First Tech, Columbia Community, Umatilla (schedule is an image).
+  Publish no fee document: Bank of Eastern Oregon, Northwest Adventist, OE Federal, Ironworkers
+  USA ("not covered" unless a person gets one by phone). Policy and method: DECISIONS 2026-12-08,
+  `docs/project/findings/2026-12-08-blocked-sites-readable-in-a-browser.md`.
+- **Next:** run 4 with `--supplied-files` (desktop-d0); Hoovie corrections for Sunset's and Zions'
+  current domains; Magellan: embedded viewers, image schedules, nameless download links,
+  unnumbered menu links, rebranded home domains (finding 2026-12-08); step 2 Rosetta; step 3 the Oregon key by independent Claude builders
   who search each site themselves and key from the original documents; the step audit accepts
   `state` keys (not yet built); step 4 the frozen first run (about $45) is the baseline.
 - **Open for James:** key as publish gate or not (design decision 1); how many institutions a
