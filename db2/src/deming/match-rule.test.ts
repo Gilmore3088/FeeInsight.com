@@ -87,6 +87,25 @@ test('should_never_pair_across_units_on_the_new_exemptions_when_the_fees_differ'
   assert.equal(counts([noFamily], [claimsIra]).matched, 0);
 });
 
+test('should_match_a_reader_row_named_by_its_label_inside_a_key_tier_quote', () => {
+  const tiers = 'Overdraft Item Fee: based on item amount\n$0 - $10.00: $0 fee\n$10.01 - $20.00: $10.00 fee\n$20.01 - $30.00: $20.00 fee';
+  const key = keyLine({ family: 'overdraft', feeName: 'Overdraft Item Fee', quote: tiers, amountUsd: 10, unit: 'per_item' });
+  const row = readerFee({ family: 'overdraft', feeName: '$10.01 - $20.00', quote: '$10.01 - $20.00: $10.00 fee', amountUsd: 10 });
+  assert.equal(counts([key], [row]).matched, 1);
+});
+
+test('should_never_match_a_row_inside_a_key_quote_on_another_family_price_or_a_mid_row_start', () => {
+  const tiers = 'Overdraft Item Fee: based on item amount\n$10.01 - $20.00: $10.00 fee\n$20.01 - $30.00: $20.00 fee';
+  const key = keyLine({ family: 'overdraft', feeName: 'Overdraft Item Fee', quote: tiers, amountUsd: 10, unit: 'per_item' });
+  const row = { family: 'overdraft', feeName: '$20.01 - $30.00', quote: '$20.01 - $30.00: $20.00 fee', amountUsd: 20 };
+  assert.equal(counts([key], [readerFee(row)]).matched, 0, 'another tier\'s price');
+  assert.equal(counts([key], [readerFee({ ...row, family: 'nsf', amountUsd: 10, quote: '$10.01 - $20.00: $10.00 fee' })]).matched, 0, 'another family');
+  const extended = keyLine({ family: 'overdraft', feeName: 'Extended Overdraft Fee', amountUsd: 30,
+    quote: 'Return Item Fee: $30 | Paid Item Fee: $30 | Extended Overdraft Fee $30 after five days overdrawn' });
+  assert.equal(counts([extended], [readerFee({ family: 'overdraft', feeName: 'Item', quote: 'Overdraft Fee $30', amountUsd: 30 })]).matched, 0,
+    'a quote that starts inside another fee\'s name is not a row of it');
+});
+
 test('should_never_trade_an_exact_pair_for_two_looser_ones', () => {
   // Pairing to raise the count would give A to b and B to a (each 67% alike) instead of A to a
   // (identical). The most alike pair is made first; b and B are different fees and stay apart.

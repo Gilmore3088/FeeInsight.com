@@ -4,7 +4,7 @@
 
 import { isFamily, type Family } from '../fees/families.ts';
 import { familyOfKeyName, KEY_NAMES_BY_FAMILY } from './narrow.ts';
-import { innerQuote } from './same-line.ts';
+import { innerQuote, quoteWithin } from './same-line.ts';
 
 export type PriceKind = 'flat' | 'rate' | 'range' | 'free' | 'varies';
 
@@ -208,8 +208,9 @@ export function samePrice(a: FeeLine, b: FeeLine): boolean {
 /** Whether a key line and a reader fee may be paired, and how alike they are. Two known families
  * or two stated units that differ never pair. At the same price, either the descriptions are alike
  * (SAME_FEE) or one line's printed fee name sits in the other's quote and singles the fee out, or
- * a generic reader name's quote is the same printed line as the key's (`named`), with both families
- * known and equal and the products not different. At a different price, only alike descriptions
+ * a generic reader name's quote is the same printed line as the key's, or the reader's whole quote
+ * is one row or cell of the key's quote whatever its name (`named`), with both families known and
+ * equal and the products not different. At a different price, only alike descriptions
  * pair (a wrong price). Null when nothing ties them. */
 export type Judgement = { like: number; price: boolean; named: boolean } | null;
 
@@ -219,7 +220,9 @@ export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   const like = sameFee(k, r), price = samePrice(k, r);
   const named = price && kf != null && kf === rf && !productsDiffer(k, r)
     && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like) || (genericName(r, kf) && quotedSameLine(r, k)));
-  return like >= SAME_FEE || named ? { like, price, named } : null;
+  const rowOfKey = price && kf != null && kf === rf && !productsDiffer(k, r)
+    && !isLabel(r.quote) && quoteWithin(r.quote, k.quote);
+  return like >= SAME_FEE || named || rowOfKey ? { like, price, named: named || rowOfKey } : null;
 }
 
 function wilson(hits: number, n: number): [number, number] | null {

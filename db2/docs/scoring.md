@@ -60,7 +60,13 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
      such as "Club Fee" that only happens to sit in a long quote for another fee does not pass; or
    - the reader's fee name is generic (only its family's words and filler: "NSF Fee", "Maintenance
      Fee", "Stop Payment") and the two quotes are the same printed line (below). This also needs
-     both families stated and equal and the products not different.
+     both families stated and equal and the products not different; or
+   - the reader's whole quote is one row or cell of the key line's quote (it sits inside it,
+     starting where a row or cell starts: "Same printed line" below), whatever the reader named
+     the fee. A key line that quotes a tier table or a heading with its rows ("Overdraft Item Fee:
+     based on item amount ... $10.01 - $20.00: $10.00 fee") and a reader fee that quotes only its
+     row ("$10.01 - $20.00: $10.00 fee") are one printed fee. This also needs both families stated
+     and equal, the products not different, and a reader quote that is not only a family label.
 3. **Different price.** The pair is a wrong price only when the descriptions are alike (60%). The
    fee-name test never pairs a different price: a different price is never a match.
 4. **One to one, closest first.** Each key line pairs with at most one reader fee and the other
