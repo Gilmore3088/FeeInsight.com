@@ -72,7 +72,8 @@ export function choosePublishSources(verdicts: Verdict[], docs: Record<string, D
   const setAside: SetAsideFee[] = [];
   for (const v of verdicts) {
     const { institutionId, sourceDocumentId } = v.record;
-    if (v.verdict === 'kept' && known.has(institutionId) && !publishing.has(sourceDocumentId)) {
+    const isCase = docs[String(sourceDocumentId)]?.origin === 'casebook';
+    if (v.verdict === 'kept' && !isCase && known.has(institutionId) && !publishing.has(sourceDocumentId)) {
       setAside.push({ reason: 'not_a_schedule', verdict: v });
     } else stay.push(v);
   }

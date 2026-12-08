@@ -188,12 +188,12 @@ test('a new business schedule demotes only the old business primary, not the con
   const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
   const row = (kind: 'business_fee_schedule', sha: string) => ({ ...state.documents[0], contentKind: kind, contentSha256: sha, url: `${SITE}/${sha}.pdf` });
   upsertDocument(state, row('business_fee_schedule', 'b1'));
-  upsertDocument(state, row('business_fee_schedule', 'b2'));
+  upsertDocument(state, { ...row('business_fee_schedule', 'b2'), labelledBy: 'magellan later run' });
   assert.deepEqual(state.documents.map((d) => [d.contentKind, d.role]),
     [['consumer_fee_schedule', 'primary'], ['business_fee_schedule', 'superseded'], ['business_fee_schedule', 'primary']]);
 });
 
-test('a combined schedule stored after a consumer one is primary for business, and replaces the consumer one', async () => {
+test('a combined schedule stored after a consumer one in the same run: both stay primary, both current', async () => {
   const home = '<a href="/a/consumer-fees.pdf">Consumer Fees</a><a href="/b/fee-schedule.pdf">All Fees</a>';
   const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/a/consumer-fees.pdf`]: SCHEDULE, [`${SITE}/b/fee-schedule.pdf`]: PDF_WITH_TEXT('all') }, [
     store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'combined_fee_schedule', role: 'primary' }),
@@ -201,7 +201,7 @@ test('a combined schedule stored after a consumer one is primary for business, a
   ]);
   await findSources(ctx, INST);
   assert.deepEqual(ctx.state.documents.map((d) => [d.contentKind, d.role]),
-    [['consumer_fee_schedule', 'superseded'], ['combined_fee_schedule', 'primary']]);
+    [['consumer_fee_schedule', 'primary'], ['combined_fee_schedule', 'primary']]);
 });
 
 test('a new consumer schedule does not demote a combined one, which still covers business', () => {

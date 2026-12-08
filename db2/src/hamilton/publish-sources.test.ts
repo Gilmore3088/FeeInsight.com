@@ -115,6 +115,12 @@ test('should_leave_case_texts_untouched_and_choose_nothing_for_them', () => {
   assert.equal(r.published.length, 2);
 });
 
+test('should_leave_case_text_fees_alone_when_their_institution_is_in_the_run', () => {
+  const r = choosePublishSources([v(1, 10, 'nsf'), v(1, 90, 'atm')], { 10: doc(1, SCHEDULE), 90: doc(1, { origin: 'casebook' }) });
+  assert.deepEqual(r.setAside, []);
+  assert.equal(r.published.length, 2);
+});
+
 test('should_give_the_same_choice_whatever_order_the_verdicts_come_in', () => {
   const vs = [v(1, 10, 'overdraft'), v(1, 20, 'nsf'), v(2, 30, 'atm'), v(1, 30 + 1, 'wire')];
   const extra = { 20: SCHEDULE };

@@ -132,12 +132,14 @@ export function saveFile(dir: string, body: Buffer, extension: string): string {
 /** Adds a document row, or, when the same bytes are already stored for the institution (the
  * database's unique key), moves its fetch date forward. A new primary demotes an old primary whose
  * audiences it covers (a new consumer schedule replaces the old consumer one; the business one, and a
- * combined one, which still covers business, stay). */
+ * combined one, which still covers business, stay). Rows labelled in the same run are never demoted:
+ * superseded means an older version, not another current document found alongside it. */
 export function upsertDocument(state: MagellanState, row: DocumentRow): DocumentRow {
   const same = state.documents.find((d) => d.institutionId === row.institutionId && d.contentSha256 === row.contentSha256);
   if (row.role === 'primary') {
     for (const d of state.documents) {
-      if (d.institutionId === row.institutionId && d.role === 'primary' && d !== same && replaces(d.contentKind, row.contentKind)) {
+      if (d.institutionId === row.institutionId && d.role === 'primary' && d !== same && d.labelledBy !== row.labelledBy
+        && replaces(d.contentKind, row.contentKind)) {
         d.role = 'superseded';
         d.notes = [d.notes, `superseded by a new primary fetched ${row.fetchedAt}`].filter(Boolean).join('; ');
       }

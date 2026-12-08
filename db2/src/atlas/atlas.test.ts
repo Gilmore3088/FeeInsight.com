@@ -498,7 +498,7 @@ test('should_run_magellan_on_an_institution_list_and_hand_its_stored_files_to_ro
   assert.ok(existsSync(m.outputs.state) && existsSync(m.outputs.run));
   const [file] = JSON.parse(readFileSync(m.outputs.files, 'utf8'));
   assert.equal(file.sourceDocumentId, fileIdOf(100, sha256(Buffer.from(FEES_PAGE))));
-  // Magellan's label rides along, so Hamilton's one-source rule can break a tie with it.
+  // Magellan's label rides along, so Hamilton's schedules rule can tell a schedule from a page.
   assert.equal(file.role, 'primary');
   const documents = JSON.parse(readFileSync(stage(record, 'rosetta').outputs.documents, 'utf8'));
   assert.equal(documents[file.sourceDocumentId].role, 'primary');
