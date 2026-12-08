@@ -6,9 +6,11 @@ to whoever builds the reader.
 ## The draw
 - 30 institutions: 15 banks and 15 credit unions, picked at random from active institutions that
   have a stored fee document.
-- Excluded: Frost Bank, Space Coast Credit Union, and every institution that was used to tune or
+- Excluded: every institution that was used to tune or
   check today's system (the 62-bank answer key, the 8-bank cohort, weekly live-check banks and
   banks audited by hand).
+- Frost Bank and Space Coast Credit Union were excluded until 2026-12-07 (see the 2026-11-21 draw);
+  from then on no institution is left out for its name (James, 2026-12-07).
 - The random seed and the rule are stored in `sealed.key_sets`, so anyone can repeat the draw.
 
 ## Recording
