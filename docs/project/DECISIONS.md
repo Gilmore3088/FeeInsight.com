@@ -5,6 +5,22 @@ Seeded 2026-10-05 from the project's working memory; earlier decisions were not 
 
 ## 2026-12-08
 
+**A blocked institution's fee document: its own copy first, then a person, "not covered" last
+(DB2).** James, 2026-12-08. When Magellan cannot fetch an institution, its sources are taken in
+this order:
+1. The institution's own document on a host that does not block us (another of its domains, its
+   document host, a merged bank's former domain).
+2. Otherwise a person supplies it (Atlas `--supplied-files`). A person may do that through their
+   own browser with Claude in Chrome, at James's request: it opens the site as that person would,
+   saves the file or the rendered page, and records where and when it got it. That is the person
+   supplying the source, not an agent fetching it; agent code still never fetches a blocked
+   site, signs in, or gets past a block. If a bot check appears, the person handles it; Claude
+   does not solve it. Non-essential cookies are declined.
+3. "Not covered" with its reason, only when the institution publishes no fee document anywhere
+   (Oregon, 2026-12-08: Bank of Eastern Oregon, Northwest Adventist, OE Federal, Ironworkers USA).
+Why: in Oregon, 23 institutions had no document after three fetch runs; a person's browser
+found the fee documents of 19 of them in about an hour (`findings/2026-12-08-blocked-sites-readable-in-a-browser.md`).
+
 **A 401 or 403 on robots.txt means no rules; the page decides (DB2's Magellan).** James,
 2026-12-08: 11 of the 18 Oregon sites recorded as blocked had only answered 403 on robots.txt.
 Under RFC 9309 that means the file could not be read, so no rules apply. Magellan now asks the
