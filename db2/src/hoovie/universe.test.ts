@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  banksInState, creditUnionsInState, CU_ID_BASE, homeUrl, parseCsv, stateUniverse,
+  applyCorrections, banksInState, creditUnionsInState, CU_ID_BASE, homeUrl, parseCsv, stateUniverse,
   type FdicInstitution, type FdicLocation,
 } from './universe.ts';
 
@@ -79,4 +79,27 @@ test('the state universe holds banks then credit unions, and no id twice', () =>
   const branches = parseCsv('"CU_NUMBER","CU_NAME","PhysicalAddressStateCode","PhysicalAddressCountyName2"\n"1","One CU","OR","Lane"\n');
   const u = stateUniverse('OR', { locations, institutions }, { branches, foicu: [], fs220d: [] });
   assert.deepEqual(u.map((e) => e.id), [1, 2, CU_ID_BASE + 1]);
+});
+
+const fix = { reason: 'r', source: 's', by: 'Claude', at: '2026-12-08' };
+
+test('a correction replaces the home page and keeps the regulator one', () => {
+  const [e] = applyCorrections(banksInState(locations.slice(0, 1), institutions), [{ id: 1, homeUrl: 'other.example', ...fix }]);
+  assert.equal(e.homeUrl, 'https://other.example/');
+  assert.equal(e.regulatorHomeUrl, 'https://www.first.example/');
+  assert.equal(e.correction?.source, 's');
+});
+
+test('not covered keeps the institution on the list with its reason', () => {
+  const u = applyCorrections(banksInState(locations, institutions), [{ id: 2, notCovered: 'no_website', ...fix }]);
+  assert.equal(u.length, 2);
+  assert.equal(u[1].correction?.notCovered, 'no_website');
+});
+
+test('a correction for an unknown id, twice for one id, or changing nothing is an error', () => {
+  const u = banksInState(locations, institutions);
+  assert.throws(() => applyCorrections(u, [{ id: 99, homeUrl: 'x.example', ...fix }]), /99/);
+  assert.throws(() => applyCorrections(u, [{ id: 1, homeUrl: 'x.example', ...fix }, { id: 1, homeUrl: 'y.example', ...fix }]), /two/);
+  assert.throws(() => applyCorrections(u, [{ id: 1, ...fix }]), /changes nothing/);
+  assert.throws(() => applyCorrections(u, [{ id: 1, homeUrl: 'not a url', ...fix }]), /not a web address/);
 });
