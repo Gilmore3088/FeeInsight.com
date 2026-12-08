@@ -188,7 +188,7 @@ test('a new business schedule demotes only the old business primary, not the con
   const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
   const row = (kind: 'business_fee_schedule', sha: string) => ({ ...state.documents[0], contentKind: kind, contentSha256: sha, url: `${SITE}/${sha}.pdf` });
   upsertDocument(state, row('business_fee_schedule', 'b1'));
-  upsertDocument(state, { ...row('business_fee_schedule', 'b2'), labelledBy: 'magellan later run' });
+  upsertDocument(state, { ...row('business_fee_schedule', 'b2'), storedInRun: 'later run' });
   assert.deepEqual(state.documents.map((d) => [d.contentKind, d.role]),
     [['consumer_fee_schedule', 'primary'], ['business_fee_schedule', 'superseded'], ['business_fee_schedule', 'primary']]);
 });
@@ -209,6 +209,14 @@ test('a new consumer schedule does not demote a combined one, which still covers
   state.documents[0].contentKind = 'combined_fee_schedule';
   upsertDocument(state, { ...state.documents[0], contentKind: 'consumer_fee_schedule', contentSha256: 'c2', url: `${SITE}/c2.pdf` });
   assert.deepEqual(state.documents.map((d) => d.role), ['primary', 'primary']);
+});
+
+test('rows stored in the same run never supersede each other, whatever their labels', () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  // A refresh run re-fetches a changed consumer schedule, then a changed combined one: both are current.
+  upsertDocument(state, { ...state.documents[0], contentSha256: 'c2', labelledBy: 'carried from A', storedInRun: 'R' });
+  upsertDocument(state, { ...state.documents[0], contentKind: 'combined_fee_schedule', role: 'primary', contentSha256: 'm2', labelledBy: 'carried from B', storedInRun: 'R' });
+  assert.deepEqual(state.documents.map((d) => d.role), ['superseded', 'primary', 'primary']);
 });
 
 test('a search again relabels a file it stores again', () => {

@@ -308,6 +308,7 @@ class Session {
       format, contentKind: kind, role, linkStatus: c.foundOn === 'site map' ? 'unknown' : 'linked', fetchedVia: 'plain',
       printedDate: typeof d?.printedDate === 'string' && d.printedDate.trim() ? d.printedDate.trim() : null,
       clickPath: c.path.join(' > '), labelledBy: `magellan ${this.ctx.runId}`, notes: notes.join('; ') || null,
+      storedInRun: this.ctx.runId,
     });
     this.stored.push(row);
     this.depthOf.set(row, c.depth);
@@ -519,7 +520,7 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       ...d, role, url: r.url, fetchedAt: now, contentSha256: hash, mimeType: r.contentType || d.mimeType, format,
       storagePath: changed ? saveFile(ctx.outDir, r.body, EXTENSION[format]) : d.storagePath,
       labelledBy: changed ? `magellan ${ctx.runId} (labels carried from the version fetched ${d.fetchedAt})` : d.labelledBy,
-      notes: changed ? null : d.notes,
+      notes: changed ? null : d.notes, storedInRun: ctx.runId,
     });
     refreshed++;
     s.report.stored.push({ url: row.url, contentKind: row.contentKind, role: row.role, format: row.format });

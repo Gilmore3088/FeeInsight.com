@@ -54,6 +54,9 @@ export interface DocumentRow {
   // Runs in a row a re-fetch found this source's host busy (another site) or robots.txt forbidding
   // it. At three it is no longer retried and the institution goes on the review list.
   unavailableRuns?: number;
+  // The run that last stored or re-fetched this row: a row of the same run is never superseded by
+  // another row of it, since superseded means an older version.
+  storedInRun?: string;
 }
 
 /** The source columns of an `institutions` row. */
@@ -138,7 +141,7 @@ export function upsertDocument(state: MagellanState, row: DocumentRow): Document
   const same = state.documents.find((d) => d.institutionId === row.institutionId && d.contentSha256 === row.contentSha256);
   if (row.role === 'primary') {
     for (const d of state.documents) {
-      if (d.institutionId === row.institutionId && d.role === 'primary' && d !== same && d.labelledBy !== row.labelledBy
+      if (d.institutionId === row.institutionId && d.role === 'primary' && d !== same && !(row.storedInRun && d.storedInRun === row.storedInRun)
         && replaces(d.contentKind, row.contentKind)) {
         d.role = 'superseded';
         d.notes = [d.notes, `superseded by a new primary fetched ${row.fetchedAt}`].filter(Boolean).join('; ');
@@ -153,6 +156,7 @@ export function upsertDocument(state: MagellanState, row: DocumentRow): Document
   same.role = row.role;
   same.contentKind = row.contentKind;
   same.labelledBy = row.labelledBy;
+  same.storedInRun = row.storedInRun;
   return same;
 }
 
