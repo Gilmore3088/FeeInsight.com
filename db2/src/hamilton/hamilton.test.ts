@@ -61,7 +61,7 @@ test('should_sort_every_fee_into_dollar_rate_held_rejected_or_case_and_lose_none
 });
 
 test('should_hold_disputed_type_until_james_decides_and_publish_incomplete_audience', () => {
-  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'ocr_unconfirmed']);
+  assert.deepEqual([...HELD_FLAGS], ['disputed_type', 'ocr_unconfirmed', 'not_a_fee_name']);
   const disputed = decide(named('Paid NSF Fee'), DOCUMENTS['8'], NOW);
   assert.equal(disputed.kind, 'held');
   if (disputed.kind === 'held') {
@@ -180,7 +180,7 @@ test('should_write_a_whole_version_with_catalogs_held_diff_summary_and_a_latest_
   const summary = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
   assert.deepEqual(summary.counts, {
     verdicts: 13, keptByDarwin: 11, rejectedByDarwin: 1, caseTextFees: 1, published: 6,
-    publishedDollar: 5, publishedRate: 1, held: 5, heldOnOtherSource: 0, coveredInstitutions: 4, carriedForward: 0,
+    publishedDollar: 5, publishedRate: 1, held: 5, coveredInstitutions: 4, carriedForward: 0,
     expired: 0, catalogRows: 6, catalogInstitutions: 2,
   });
   assert.deepEqual(summary.heldByReason, {

@@ -725,7 +725,7 @@ CRA page surfaced; 61's "Schedule of Fees" link was still not found (its forms p
 fee-document link; why is not yet known, possibly a script-built list, tier 3). The real model's choice and the score change wait on a paid run.
 Not changed: noindex handling (needs James), the quote check, Deming.
 
-## One source per institution (2026-12-06, branch db2/one-source-per-institution)
+## One source per institution (2026-12-06, branch db2/one-source-per-institution; replaced 2026-12-08 by schedules first, below)
 James's decision of 2026-12-06: publish fees from one source per institution, "but not all
 institutions have a fee schedule. some just have a fee web page". Hamilton's `main-source.ts`,
 plain code after Darwin: the document that would publish the most fees today (held fees do not
@@ -793,3 +793,74 @@ key and Knox (knox-prompt-12): a fee at one price and unit for both personal and
 line, audience "both"; a number of free uses of a priced fee is that fee's condition. Today's run
 (atlas-2026-12-07T14-32-58-455Z) against the rebuilt key, before the two rules: P 91.2% R 84.5%
 C 98.3%. Ameris (80) and Liberty (1175) still need their PDFs saved by hand.
+
+## Oregon state audit (2026-12-07 to 08; design `docs/state-audit-design.md`, #3084)
+James: narrow to one state, make it completely true, then sell there. Texas (928 institutions) was
+dropped for cost; Oregon first. Cap and pause raised to $500 for Oregon's two baseline runs (#3084).
+No institution is left out (Frost and Space Coast exclusion lifted). The audit checks every
+pipeline step's output against something that step did not make, then the final data.
+
+- **Step 0, done:** `state-audits/or/universe.json` (Hoovie's first piece, #3085): 33 banks with an
+  Oregon branch (FDIC BankFind, 2026-12-08) and 60 credit unions (NCUA call report, June 2026).
+  Ids: FDIC cert; NCUA charter + 10,000,000 (not DB1 ids). Person corrections with source in
+  `state-audits/or/corrections.json` (#3089): Zions -> tcboregon.com (unconfirmed); OPC FCU and
+  Radio Cab CU not covered (no website); Davidson Trust not covered (trust, out of scope).
+  Still to do: the Deming scoring session marks which institutions are in the sealed key.
+- **Step 1, fetch:** run folder `~/code/active/feeinsight-db2-runs/oregon/` (institutions.json,
+  magellan/, magellan-run-*.log). Run 1 ($2.63): 66 of 93 with documents (317: 115 PDF, 202 pages;
+  38 with a real fee schedule as main source), 18 blocked, 4 down, 2 none found. Fixes from it
+  (#3088): 429 is busy; a 401/403 on robots.txt means no rules (RFC 9309, James 2026-12-08), the
+  page decides. Run 2 (after #3088, #3089; $1.47): 68 of 93 with documents (372: 120 PDF, 252
+  pages; 38 with a fee schedule as main source), but Zions' only one is a CRA page, so 67 really.
+  Gaps (22 + Zions): 17 blocked (Bank of Eastern Oregon, Columbia Bank, KeyBank, Inroads, South
+  Coast ILWU, Castparts, Sunset, Ironworkers, Machinists-Boilermakers, Northwest Adventist, OE
+  Federal, Gateway, MAPS, Valley, Oregon State, 44 North, Teamsters #37); 4 busy (BMO, PenFed,
+  First Tech: robots.txt timed out; Columbia Community); 1 none found (Umatilla: its menu links
+  were not offered as numbered links). None of run 1's 11 robots-only sites became readable: 6
+  got past robots.txt and then the home page answered 403; OE Federal, MAPS and Valley serve a
+  bot challenge on robots.txt; Castparts and Sunset were not asked again (below).
+  Defects found in run 2: `refusedHosts` keeps refusals made under the old rules
+  (castpartsfcu.org, sunsetcu.com, cdn.prod.website-files.com for Willamette Valley Bank, and
+  columbiacu.org's 429), because `standingRefusal` does not re-check an entry against today's
+  rules; and the run-wide `fetcher.refusedHosts` records a refusal against whichever institution
+  is running at the time (www.castpartsfcu.org, www.sspfcu.com under Teamsters #37). Zions:
+  tcboregon.com redirects to tcbnw.com, which returns an Incapsula block page with no links.
+  The other coverage session (desktop-d0, 2026-12-08) took the gaps from here.
+  Findings for the step-by-step report: Zions' FDIC address is the holding company (a CRA page
+  was stored; run 2 found nothing at tcboregon.com, not yet looked at); Bank of America stored
+  only product pages, missing its fee schedule.
+- **Supplied (2026-12-08):** run 3 (#3093; $1.4) recovered none. At James's request Claude in
+  Chrome opened every gap site in his own browser and saved 28 files for 19 institutions to
+  `oregon/supplied/` (manifest with source address and date; `loadSuppliedFiles` reads all 28,
+  0 failures, 4 flagged because the source is the institution's newer domain: Sunset ->
+  sunsetcu.com, Zions -> tcbnw.com, where it trades as The Commerce Bank Northwest). Saved: Columbia
+  Bank, KeyBank (page), Inroads, South Coast ILWU (2022 file), Castparts, Sunset, Machinists-
+  Boilermakers (page), Gateway (2023), MAPS (page, effective 2026-12-01), Valley (2023), Oregon
+  State (page), 44 North, Teamsters #37 (rates page: card fees and CD penalties only), Zions, BMO
+  (3 product disclosures), PenFed, First Tech, Columbia Community, Umatilla (schedule is an image).
+  Publish no fee document: Bank of Eastern Oregon, Northwest Adventist, OE Federal, Ironworkers
+  USA ("not covered" unless a person gets one by phone). Policy and method: DECISIONS 2026-12-08,
+  `docs/project/findings/2026-12-08-blocked-sites-readable-in-a-browser.md`.
+- **First full run (2026-12-08, `atlas-2026-12-08T06-21-34-660Z`, $40.39):** gates failed.
+  Final precision 94.5%, recall 57.3%, coverage 95.3%; all sources 84.6% / 72.6%. The one-source
+  rule set aside 800 kept fees: 65 of 82 institutions have fees on more than one document
+  (business schedules, a second consumer schedule or page, product pages, rate sheets, other
+  supplied files), and the rule chose by fee count where Magellan had no primary (Consolidated
+  Community: a rate sheet; Red Canoe: the business schedule).
+- **Schedules first (2026-12-08, James; branch feat/db2-schedule-sources):** Magellan looks for
+  every fee source and labels one primary per audience (consumer and business schedule, or one
+  combined); Hamilton publishes from the schedules, or from every page when there is none, chosen
+  from labels alone; the final score uses the key cut to the same documents; supplied files take a
+  `contentKind`. Re-scored on the run above with its old labels (`scripts/schedules-rescore.ts`):
+  final precision 91.1%, recall 76.3%, coverage 89.5% on the key as of 2026-12-08 evening (coverage falls where the old primary was
+  not a fee schedule; the relabelling run fixes the labels). Decision in DECISIONS 2026-12-08.
+- **Next:** Magellan run under the new method (re-finds and relabels all 90, about $1); label the
+  supplied manifest; Atlas run 2 and its scores; a real browser for pages built by scripts
+  (`js_page`, tier 3, not built: 15 Oregon files); Hoovie corrections for Sunset's and Zions'
+  current domains; Magellan: embedded viewers, image schedules, nameless download links,
+  unnumbered menu links, rebranded home domains (finding 2026-12-08); the step audit accepts
+  `state` keys (not yet built).
+- **Open for James:** key as publish gate or not (design decision 1); how many institutions a
+  person confirms (decision 2); median tolerance.
+- **Parked (outreach):** James, 2026-12-08: once production ready, a campaign to institutions
+  without a fetchable schedule: submit your fee schedule PDF, get a free report and 7 days' access.

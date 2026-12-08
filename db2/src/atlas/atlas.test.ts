@@ -148,17 +148,17 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   // The split by source document is measured beside the score; the gates read only the headline.
   const split = record.score.allSources!.bySource!;
   assert.equal(split.url.own.fees + split.url.other.fees, record.score.allSources!.readerFees);
-  // One source per institution: each has one document here, so nothing is set aside.
-  assert.equal(record.versions.mainSource, 'main-source-3');
-  assert.equal(record.mainSource!.institutions, 2);
-  assert.equal(record.mainSource!.setAside, 0);
-  assert.equal(record.mainSource!.waiting, 0);
-  assert.equal(record.mainSource!.basis.ocrConfirmations, 0);
-  assert.match(record.mainSource!.basis.at, /^2026-11-30T/);
+  // Schedules first: each institution has one unlabelled text here, so it publishes from it as a
+  // fee page; nothing is set aside and no key line is left out.
+  assert.equal(record.versions.publishSources, 'publish-sources-1');
+  assert.equal(record.publishSources!.institutions, 2);
+  assert.equal(record.publishSources!.fromPages, 2);
+  assert.equal(record.publishSources!.setAside, 0);
+  assert.equal(record.publishSources!.keyLinesLeftOut, 0);
   assert.equal(record.score.allSources!.readerFees, record.score.final!.readerFees);
-  const chosen = JSON.parse(readFileSync(record.mainSource!.chosen, 'utf8'));
-  assert.deepEqual(chosen.map((m: { sourceDocumentId: number }) => m.sourceDocumentId), [7, 8]);
-  assert.deepEqual(JSON.parse(readFileSync(record.mainSource!.setAsideFile, 'utf8')), []);
+  const chosen = JSON.parse(readFileSync(record.publishSources!.chosen, 'utf8'));
+  assert.deepEqual(chosen.map((m: { documents: number[] }) => m.documents), [[7], [8]]);
+  assert.deepEqual(JSON.parse(readFileSync(record.publishSources!.setAsideFile, 'utf8')), []);
   assert.deepEqual(record.gates.map((g) => g.metric), ['precision', 'recall', 'coverage']);
   assert.ok(Object.keys(record.steps!).every((k) => !/source|own/i.test(k)), 'the split is not a step number');
   assert.ok(record.gatesPassed);
@@ -453,6 +453,7 @@ test('should_compare_step_numbers_only_with_a_run_of_the_same_input_kind', async
   // An earlier complete run on Magellan's files, with much higher step numbers: not compared.
   const magellanRun = {
     runId: 'm', status: 'complete', finishedAt: '2026-11-01', key: { name: 'practice-test' }, score: { knox: null, final: { precision: 1 } },
+    versions: { publishSources: 'publish-sources-1' },
     stages: [{ name: 'magellan', status: 'ok' }], steps: { knoxReadRecallPct: 100, rosettaTextCoveragePct: 100 },
   };
   writeFileSync(join(runs, 'm.json'), JSON.stringify(magellanRun));
@@ -497,7 +498,7 @@ test('should_run_magellan_on_an_institution_list_and_hand_its_stored_files_to_ro
   assert.ok(existsSync(m.outputs.state) && existsSync(m.outputs.run));
   const [file] = JSON.parse(readFileSync(m.outputs.files, 'utf8'));
   assert.equal(file.sourceDocumentId, fileIdOf(100, sha256(Buffer.from(FEES_PAGE))));
-  // Magellan's label rides along, so Hamilton's one-source rule can break a tie with it.
+  // Magellan's label rides along, so Hamilton's schedules rule can tell a schedule from a page.
   assert.equal(file.role, 'primary');
   const documents = JSON.parse(readFileSync(stage(record, 'rosetta').outputs.documents, 'utf8'));
   assert.equal(documents[file.sourceDocumentId].role, 'primary');

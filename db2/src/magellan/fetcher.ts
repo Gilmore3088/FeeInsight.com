@@ -1,8 +1,9 @@
 // Magellan's fetcher: plain code, no model. Every request it makes is a GET of a public address,
 // with an honest User-Agent, no cookies, no forms and no sign-in. Before any page of a host it
 // reads that host's robots.txt and obeys it. Requests to one host are spaced out. A site that
-// says no (401, 403, 429 or a bot challenge) is a refusal: the host is never asked again in this
-// run. A host that is down or busy (5xx, no answer) is left alone for the rest of the run.
+// says no (401, 403 or a bot challenge on a page) is a refusal: the host is never asked again in this
+// run. A host that is down or busy (5xx, 429 "too many requests", no answer) is left alone for the
+// rest of the run and tried again next run: 429 asks us to come back later, it does not say no.
 // Every request is logged, so nothing is dropped silently.
 
 import { ALLOW_ALL, parseRobots, type Robots } from './robots.ts';
@@ -28,7 +29,7 @@ export const MIN_GAP_MS = 2000;          // at least this long between two reque
 export const MAX_CRAWL_DELAY_SEC = 60;   // a longer robots Crawl-delay is a refusal in practice
 export const MAX_REDIRECTS = 5;
 export const MAX_BYTES = 25 * 1024 * 1024;
-const REFUSAL_STATUSES = new Set([401, 403, 429]);
+const REFUSAL_STATUSES = new Set([401, 403]);
 // Generic signs of a bot check. Never site-specific. Strong ones are a refusal on any short page;
 // weak ones only on a page that did not answer 200, since an ordinary page may use the words.
 const STRONG_CHALLENGE = /captcha|are you a (human|robot)|verify (that )?you are (a )?human|enable javascript and cookies to continue/i;
@@ -50,7 +51,7 @@ export function refusalReason(res: HttpResponse): string | null {
   return null;
 }
 
-const busyStatus = (status: number) => status >= 500;
+const busyStatus = (status: number) => status >= 500 || status === 429;
 
 export interface FetcherOptions {
   http: HttpGet;
@@ -106,13 +107,18 @@ export function createFetcher(opts: FetcherOptions) {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const host = new URL(url).host;
       const before = refusedHosts.get(host);
-      if (before) return { refused: `robots.txt at ${host}: ${before} (earlier in this run)` };
+      // A hop to a host that refused earlier: its page refusal is not a robots.txt answer, so it is
+      // not worded as one (a "robots.txt at X: the site answered 403" would read as no refusal).
+      if (before) return { refused: `${before.startsWith('robots.txt at ') ? before : `redirects to ${host}, which refused: ${before}`} (earlier in this run)` };
       const busy = busyHosts.get(host);
       if (busy) return { unreachable: `robots.txt at ${host}: ${busy} (earlier in this run)` };
       const { res, at, error } = await raw(url, MIN_GAP_MS);
       if (!res) { busyHosts.set(host, `no answer (${error})`); return { unreachable: `robots.txt at ${host}: no answer (${error})` }; }
-      const refused = refusalReason(res);
-      if (refused) { refusedHosts.set(host, refused); return { refused: `robots.txt at ${host}: ${refused}` }; }
+      // A 401 or 403 on robots.txt is an error fetching the file, so no rules apply (RFC 9309);
+      // the page itself then answers for the host. A bot challenge still refuses.
+      // The status alone does not refuse there; a challenge header or a captcha page still does.
+      const refused = res.status === 401 || res.status === 403 ? refusalReason({ ...res, status: 200 }) : refusalReason(res);
+      if (refused) { refusedHosts.set(host, `robots.txt at ${host}: ${refused}`); return { refused: `robots.txt at ${host}: ${refused}` }; }
       if (busyStatus(res.status)) {
         busyHosts.set(host, `the site answered ${res.status}`);
         return { unreachable: `robots.txt at ${host}: the site answered ${res.status}` };

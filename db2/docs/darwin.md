@@ -39,11 +39,11 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
    fee in a business and a consumer section, a fee next to another at the same price and a free
    entry are each fees of their own, and a fee is never rejected for looking like another.
 3. **Budget.** Up to 20 fees are checked in one conversation, with at most 3 model calls each.
-   Every call goes through the one model wrapper, with the same $400 cap and $400 pause point as Knox
+   Every call goes through the one model wrapper, with the same $500 cap and $500 pause point as Knox
    and the same ledger file, so the two together stay under the cap. A run also has its own
    budget (`--budget-usd`); fees left when it is spent are rejected as `not_checked`. The run
    budget is compared with the whole ledger total, Knox's spending included, and only when a
-   document starts, so documents already running can take a run a little past it. The $400 cap
+   document starts, so documents already running can take a run a little past it. The $500 cap
    in the wrapper still holds for every call.
 
 ## The reasons
@@ -63,7 +63,9 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
-| `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice, or a fee printed again in another document with the same type, price and name (below). |
+| `twin` | rejected | plain code | The same fee as another kept fee of the institution: one account's monthly maintenance fee at one price, printed twice, a fee printed again in another document with the same type, price and name, or a business row repeating a consumer row of one document (below). |
+| `not_a_fee_name` | kept, held by Hamilton | plain code | The kept fee's name is a price, a percentage or the wrapped tail of a sentence ("$10.01 - $20.00", "2% of the transaction amount", "withdrawal, or other electronic means)"), not a printed fee name, so the record does not say which fee it is. The fee may be right, so it is held until a person names it, not rejected (`plain-rules.ts`). |
+| `free_allowance` | rejected | plain code | A free fee worded as an allowance ("first", "starter", "two per month", "up to $100 in coin") of a fee of the same type and product that the same document prices: a condition of that fee, not a fee (`plain-rules.ts`; docs/scoring.md). |
 | `no_stored_text` | rejected | plain code | There is no stored text for the fee's document, so it could not be checked. |
 | `not_checked` | rejected | plain code | No usable verdict came back within the budget, the run budget was spent, a model call failed, or the document could not be checked. |
 
@@ -129,6 +131,18 @@ Three rules in plain code, applied to every verdict whatever the model said:
   document order, so the result does not depend on which document finished first. Fees on the deposit
   account itself (monthly maintenance, minimum balance, dormant, early closure) are left to the
   twin rule above, since every account prints its own "Maintenance Fee", often at one price.
+- **A consumer row and a business row of one fee in one document are one fee.** After the reprints,
+  a kept business row whose document, type, price, unit, recorded product and name (audience words
+  such as "Business" or "Consumer" left out, in any order) match a kept consumer row is rejected as
+  `twin`: a fee for personal and business customers at one price is one fee for both (James,
+  2026-12-07; the key keeps one "both" line). The conditions must match too. Rows of one audience
+  still never join (two headings may be two fees), nor rows whose names differ by any other word or
+  letter ("Paid", "Returned", "Box A"), nor prices that vary (any two would look alike), nor a row
+  whose audience prints the same name at another price (its own tiers), nor checks and card
+  replacement (where "Business" may name another product), nor fees on the deposit account itself.
+  Left open: when the reprint rule already took the consumer row, its business row stays (a fee
+  counted twice, never one lost). The consumer row is kept when both print the name equally well
+  (`repeatsOf` in `src/fees/twins.ts`).
 
 ## Corrections
 Darwin may suggest the right type, product or audience. A suggestion is kept only when the text

@@ -1,0 +1,1496 @@
+{
+  "state": "OR",
+  "builtAt": "2026-12-08T04:57:47.279Z",
+  "sources": {
+    "banks": {
+      "from": "https://api.fdic.gov/banks/locations and /institutions",
+      "readAt": "2026-12-08T04:57:47.279Z",
+      "branchRows": 718,
+      "banks": 33
+    },
+    "creditUnions": {
+      "from": "NCUA call report: Credit Union Branch Information, FOICU, FS220D",
+      "cycleDate": "6/30/2026 0:00:00"
+    }
+  },
+  "counts": {
+    "banks": 33,
+    "creditUnions": 60,
+    "total": 93,
+    "noHomePage": 3,
+    "noHomeState": 0,
+    "corrected": 4,
+    "notCovered": 3
+  },
+  "institutions": [
+    {
+      "id": 628,
+      "name": "JPMorgan Chase Bank, National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 628",
+      "homeUrl": "https://www.jpmorganchase.com/",
+      "headquartersState": "OH",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Columbia",
+        "Coos",
+        "Crook",
+        "Curry",
+        "Deschutes",
+        "Douglas",
+        "Jackson",
+        "Josephine",
+        "Klamath",
+        "Lane",
+        "Linn",
+        "Malheur",
+        "Marion",
+        "Multnomah",
+        "Polk",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 84
+    },
+    {
+      "id": 1105,
+      "name": "First Interstate Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 1105",
+      "homeUrl": "https://www.firstinterstatebank.com/",
+      "headquartersState": "MT",
+      "counties": [
+        "Clackamas",
+        "Clatsop",
+        "Coos",
+        "Crook",
+        "Deschutes",
+        "Douglas",
+        "Hood River",
+        "Jackson",
+        "Jefferson",
+        "Josephine",
+        "Klamath",
+        "Lane",
+        "Lincoln",
+        "Marion",
+        "Multnomah",
+        "Wasco"
+      ],
+      "branches": 33
+    },
+    {
+      "id": 1281,
+      "name": "Washington Trust Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 1281",
+      "homeUrl": "https://www.watrust.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Deschutes",
+        "Multnomah"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 1768,
+      "name": "Mechanics Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 1768",
+      "homeUrl": "https://www.mechanicsbank.com/",
+      "headquartersState": "CA",
+      "counties": [
+        "Clackamas",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 2270,
+      "name": "Zions Bancorporation, N.A.",
+      "charter": "bank",
+      "regulatorId": "FDIC 2270",
+      "homeUrl": "https://www.tcboregon.com/",
+      "headquartersState": "UT",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 1,
+      "regulatorHomeUrl": "https://www.zionsbancorporation.com/",
+      "correction": {
+        "id": 2270,
+        "homeUrl": "https://www.tcboregon.com/",
+        "reason": "The FDIC lists the holding company's site; Zions' Oregon branch trades as The Commerce Bank of Oregon, a division of Zions Bancorporation, N.A.",
+        "source": "bank directories (xe.com routing number 123006965, bankbranchlocator.com, supermoney.com) and Zions' FY2021 10-K; not yet confirmed on the bank's own site",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
+    },
+    {
+      "id": 3510,
+      "name": "Bank of America, National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 3510",
+      "homeUrl": "https://www.bankofamerica.com/",
+      "headquartersState": "NC",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Deschutes",
+        "Lane",
+        "Marion",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 35
+    },
+    {
+      "id": 3511,
+      "name": "Wells Fargo Bank, National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 3511",
+      "homeUrl": "https://www.wellsfargo.com/",
+      "headquartersState": "SD",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Clatsop",
+        "Coos",
+        "Crook",
+        "Deschutes",
+        "Douglas",
+        "Hood River",
+        "Jackson",
+        "Josephine",
+        "Klamath",
+        "Lane",
+        "Lincoln",
+        "Linn",
+        "Malheur",
+        "Marion",
+        "Multnomah",
+        "Tillamook",
+        "Union",
+        "Wasco",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 71
+    },
+    {
+      "id": 6548,
+      "name": "U.S. Bank National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 6548",
+      "homeUrl": "https://www.usbank.com/",
+      "headquartersState": "OH",
+      "counties": [
+        "Baker",
+        "Benton",
+        "Clackamas",
+        "Clatsop",
+        "Columbia",
+        "Coos",
+        "Crook",
+        "Curry",
+        "Deschutes",
+        "Douglas",
+        "Harney",
+        "Hood River",
+        "Jackson",
+        "Jefferson",
+        "Josephine",
+        "Klamath",
+        "Lane",
+        "Lincoln",
+        "Linn",
+        "Malheur",
+        "Marion",
+        "Multnomah",
+        "Polk",
+        "Tillamook",
+        "Umatilla",
+        "Union",
+        "Wasco",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 114
+    },
+    {
+      "id": 9486,
+      "name": "Clackamas County Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 9486",
+      "homeUrl": "https://www.clackamascountybank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Multnomah"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 11063,
+      "name": "First-Citizens Bank & Trust Company",
+      "charter": "bank",
+      "regulatorId": "FDIC 11063",
+      "homeUrl": "https://www.firstcitizens.com/",
+      "headquartersState": "NC",
+      "counties": [
+        "Clackamas",
+        "Malheur",
+        "Washington"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 13303,
+      "name": "Bank of England",
+      "charter": "bank",
+      "regulatorId": "FDIC 13303",
+      "homeUrl": "https://www.bankofengland-ar.com/",
+      "headquartersState": "AR",
+      "counties": [
+        "Clackamas",
+        "Deschutes",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 5
+    },
+    {
+      "id": 16243,
+      "name": "Bank of Eastern Oregon",
+      "charter": "bank",
+      "regulatorId": "FDIC 16243",
+      "homeUrl": "https://www.beobank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Gilliam",
+        "Grant",
+        "Harney",
+        "Morrow",
+        "Sherman",
+        "Umatilla",
+        "Union",
+        "Wallowa",
+        "Wheeler"
+      ],
+      "branches": 16
+    },
+    {
+      "id": 16571,
+      "name": "BMO Bank National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 16571",
+      "homeUrl": "https://www.bmo.com/",
+      "headquartersState": "IL",
+      "counties": [
+        "Clackamas",
+        "Lincoln",
+        "Multnomah",
+        "Wasco",
+        "Washington"
+      ],
+      "branches": 15
+    },
+    {
+      "id": 17266,
+      "name": "Columbia Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 17266",
+      "homeUrl": "https://www.columbiabank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Baker",
+        "Benton",
+        "Clackamas",
+        "Clatsop",
+        "Columbia",
+        "Coos",
+        "Curry",
+        "Deschutes",
+        "Douglas",
+        "Hood River",
+        "Jackson",
+        "Jefferson",
+        "Josephine",
+        "Klamath",
+        "Lane",
+        "Lincoln",
+        "Linn",
+        "Malheur",
+        "Marion",
+        "Multnomah",
+        "Polk",
+        "Tillamook",
+        "Umatilla",
+        "Union",
+        "Wallowa",
+        "Wasco",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 109
+    },
+    {
+      "id": 17534,
+      "name": "KeyBank National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 17534",
+      "homeUrl": "https://www.key.com/",
+      "headquartersState": "OH",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Hood River",
+        "Jackson",
+        "Josephine",
+        "Lane",
+        "Linn",
+        "Marion",
+        "Multnomah",
+        "Polk",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 61
+    },
+    {
+      "id": 17809,
+      "name": "Citizens Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 17809",
+      "homeUrl": "https://www.citizensebank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Lane",
+        "Linn",
+        "Marion",
+        "Polk",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 14
+    },
+    {
+      "id": 19827,
+      "name": "Pioneer Trust Bank, National Association",
+      "charter": "bank",
+      "regulatorId": "FDIC 19827",
+      "homeUrl": "https://www.pioneertrustbank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Marion"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 23007,
+      "name": "Oregon Pacific Banking Company dba Oregon Pacific Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 23007",
+      "homeUrl": "https://www.oregonpacificbank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Coos",
+        "Douglas",
+        "Jackson",
+        "Lane",
+        "Washington"
+      ],
+      "branches": 7
+    },
+    {
+      "id": 28088,
+      "name": "WaFd Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 28088",
+      "homeUrl": "https://www.wafdbank.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Crook",
+        "Deschutes",
+        "Hood River",
+        "Jackson",
+        "Josephine",
+        "Klamath",
+        "Lake",
+        "Lane",
+        "Lincoln",
+        "Linn",
+        "Malheur",
+        "Marion",
+        "Multnomah",
+        "Polk",
+        "Umatilla",
+        "Union",
+        "Wasco",
+        "Washington"
+      ],
+      "branches": 36
+    },
+    {
+      "id": 28489,
+      "name": "Banner Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 28489",
+      "homeUrl": "https://www.bannerbank.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Baker",
+        "Clackamas",
+        "Clatsop",
+        "Coos",
+        "Douglas",
+        "Jackson",
+        "Josephine",
+        "Lane",
+        "Morrow",
+        "Multnomah",
+        "Umatilla",
+        "Union",
+        "Washington"
+      ],
+      "branches": 36
+    },
+    {
+      "id": 28914,
+      "name": "Evergreen Federal Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 28914",
+      "homeUrl": "https://www.evergreenfederal.bank/",
+      "headquartersState": "OR",
+      "counties": [
+        "Curry",
+        "Jackson",
+        "Josephine"
+      ],
+      "branches": 6
+    },
+    {
+      "id": 29012,
+      "name": "Heritage Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 29012",
+      "homeUrl": "https://www.heritagebanknw.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Lane",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 6
+    },
+    {
+      "id": 29624,
+      "name": "First Federal Savings and Loan Association of McMinnville",
+      "charter": "bank",
+      "regulatorId": "FDIC 29624",
+      "homeUrl": "https://www.firstfedweb.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Yamhill"
+      ],
+      "branches": 6
+    },
+    {
+      "id": 29922,
+      "name": "Riverview Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 29922",
+      "homeUrl": "https://www.riverviewbank.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Clackamas",
+        "Marion",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 5
+    },
+    {
+      "id": 34685,
+      "name": "People's Bank of Commerce",
+      "charter": "bank",
+      "regulatorId": "FDIC 34685",
+      "homeUrl": "https://www.peoplesbank.bank/",
+      "headquartersState": "OR",
+      "counties": [
+        "Jackson",
+        "Josephine",
+        "Klamath",
+        "Lane",
+        "Linn",
+        "Marion"
+      ],
+      "branches": 11
+    },
+    {
+      "id": 35510,
+      "name": "Davidson Trust Co.",
+      "charter": "bank",
+      "regulatorId": "FDIC 35510",
+      "homeUrl": null,
+      "headquartersState": "MT",
+      "counties": [
+        "Jackson",
+        "Multnomah"
+      ],
+      "branches": 2,
+      "correction": {
+        "id": 35510,
+        "notCovered": "out_of_scope",
+        "reason": "A trust company: limited-service trust offices in Portland and Medford with no deposits; trust material is out of scope (db2/CLAUDE.md)",
+        "source": "FDIC BankFind; bankbranchlocator.com and visbanking.com (call report, June 2022: $0 branch deposits)",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
+    },
+    {
+      "id": 57033,
+      "name": "Willamette Valley Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 57033",
+      "homeUrl": "https://www.willamettevalleybank.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Linn",
+        "Marion"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 57373,
+      "name": "Oregon Coast Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 57373",
+      "homeUrl": "https://oregoncoast.bank/",
+      "headquartersState": "OR",
+      "counties": [
+        "Coos",
+        "Lincoln",
+        "Tillamook"
+      ],
+      "branches": 7
+    },
+    {
+      "id": 57633,
+      "name": "1st Security Bank of Washington",
+      "charter": "bank",
+      "regulatorId": "FDIC 57633",
+      "homeUrl": "https://www.fsbwa.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Clackamas",
+        "Lincoln",
+        "Malheur",
+        "Multnomah",
+        "Tillamook"
+      ],
+      "branches": 8
+    },
+    {
+      "id": 57706,
+      "name": "Summit Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 57706",
+      "homeUrl": "https://sbko.bank/",
+      "headquartersState": "OR",
+      "counties": [
+        "Deschutes",
+        "Lane",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 5
+    },
+    {
+      "id": 58095,
+      "name": "Idaho First Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 58095",
+      "homeUrl": "http://www.idahofirstbank.com/",
+      "headquartersState": "ID",
+      "counties": [
+        "Deschutes"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 58490,
+      "name": "Beneficial State Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 58490",
+      "homeUrl": "https://www.beneficialstatebank.com/",
+      "headquartersState": "CA",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 58752,
+      "name": "Northwest Bank",
+      "charter": "bank",
+      "regulatorId": "FDIC 58752",
+      "homeUrl": "https://northwest-bank.com/",
+      "headquartersState": "ID",
+      "counties": [
+        "Clackamas"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10000227,
+      "name": "PENTAGON",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 227",
+      "homeUrl": "http://www.penfed.org/",
+      "headquartersState": "VA",
+      "counties": [
+        "Lane"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10000644,
+      "name": "TRAILHEAD",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 644",
+      "homeUrl": "http://www.trailheadcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 10000960,
+      "name": "SAGE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 960",
+      "homeUrl": "https://www.sagecu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Klamath",
+        "Lake"
+      ],
+      "branches": 5
+    },
+    {
+      "id": 10002191,
+      "name": "FIBRE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 2191",
+      "homeUrl": "http://www.fibrecu.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Clatsop",
+        "Columbia",
+        "Lincoln",
+        "Tillamook"
+      ],
+      "branches": 7
+    },
+    {
+      "id": 10002730,
+      "name": "INROADS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 2730",
+      "homeUrl": "http://www.inroadscu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Columbia",
+        "Washington"
+      ],
+      "branches": 5
+    },
+    {
+      "id": 10003853,
+      "name": "NW PREFERRED",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 3853",
+      "homeUrl": "http://www.nwpreferredfcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Marion",
+        "Washington"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10004878,
+      "name": "PACIFIC N W",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 4878",
+      "homeUrl": "http://www.pnwfcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Hood River",
+        "Multnomah"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10005652,
+      "name": "CASCADE COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 5652",
+      "homeUrl": "http://www.cascadecu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Douglas"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 10008317,
+      "name": "CUTTING EDGE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 8317",
+      "homeUrl": "http://www.cuttingedgefcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10008854,
+      "name": "UKRAINIAN",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 8854",
+      "homeUrl": "https://www.ukrainianfcu.org/",
+      "headquartersState": "NY",
+      "counties": [
+        "Clackamas"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10009292,
+      "name": "CONSOLIDATED",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 9292",
+      "homeUrl": "https://www.consolidatedccu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Hood River",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 5
+    },
+    {
+      "id": 10009376,
+      "name": "SOUTH COAST ILWU",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 9376",
+      "homeUrl": "http://www.southcoastilwufcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Coos"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10009483,
+      "name": "IBEW & UNITED WORKERS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 9483",
+      "homeUrl": "http://www.ibewuwfcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10009777,
+      "name": "EWEB EMPLOYEES",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 9777",
+      "homeUrl": "http://www.myewebcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Lane"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10009877,
+      "name": "EMERALD EMPIRE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 9877",
+      "homeUrl": "http://www.youreecu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Lane"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10010442,
+      "name": "UNITED TRADES",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 10442",
+      "homeUrl": "http://www.unitedtradesfcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Washington"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10011793,
+      "name": "EMBOLD",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 11793",
+      "homeUrl": "http://www.emboldcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Yamhill"
+      ],
+      "branches": 9
+    },
+    {
+      "id": 10011905,
+      "name": "CASTPARTS EMPLOYEES",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 11905",
+      "homeUrl": "http://www.castpartsfcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10012012,
+      "name": "OLD WEST",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 12012",
+      "homeUrl": "https://www.oldwestfcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Baker",
+        "Grant",
+        "Harney",
+        "Umatilla",
+        "Union",
+        "Wallowa"
+      ],
+      "branches": 9
+    },
+    {
+      "id": 10013416,
+      "name": "SUNSET",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 13416",
+      "homeUrl": "http://www.sspfcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Washington"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10013649,
+      "name": "IRONWORKERS USA",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 13649",
+      "homeUrl": "http://www.ironworkersfcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10014402,
+      "name": "IBEW/SJ CASCADE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 14402",
+      "homeUrl": "https://www.ibewsjcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Marion"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10014545,
+      "name": "PACIFIC CASCADE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 14545",
+      "homeUrl": "https://www.wesaveyou.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Douglas",
+        "Lane"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 10014708,
+      "name": "MACHINISTS - BOILERMAKERS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 14708",
+      "homeUrl": "http://www.mbfcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Multnomah"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10014786,
+      "name": "NORTHWEST ADVENTIST",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 14786",
+      "homeUrl": "http://www.mynwcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10016113,
+      "name": "HERITAGE GROVE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 16113",
+      "homeUrl": "http://www.ourgrovecu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Marion"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10017990,
+      "name": "WAUNA",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 17990",
+      "homeUrl": "http://www.waunafcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clatsop",
+        "Columbia",
+        "Washington"
+      ],
+      "branches": 8
+    },
+    {
+      "id": 10020951,
+      "name": "OPC",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 20951",
+      "homeUrl": null,
+      "headquartersState": "OR",
+      "counties": [
+        "Baker"
+      ],
+      "branches": 1,
+      "correction": {
+        "id": 10020951,
+        "notCovered": "no_website",
+        "reason": "No website in NCUA data or in a web search on 2026-12-08; about 310 members, one office in Durkee",
+        "source": "NCUA call report June 2026 (no FS220D web address); web search 2026-12-08",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
+    },
+    {
+      "id": 10023521,
+      "name": "FIRST TECHNOLOGY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 23521",
+      "homeUrl": "http://www.firsttechfed.com/",
+      "headquartersState": "CA",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Lane",
+        "Marion",
+        "Washington"
+      ],
+      "branches": 13
+    },
+    {
+      "id": 10023986,
+      "name": "UMATILLA COUNTY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 23986",
+      "homeUrl": "http://www.umatillacfcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Umatilla"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10024235,
+      "name": "OPERATING ENGINEERS LOCAL UNION #3",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 24235",
+      "homeUrl": "https://www.oefederal.org/",
+      "headquartersState": "CA",
+      "counties": [
+        "Clackamas"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10024916,
+      "name": "I.L.W.U.",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 24916",
+      "homeUrl": "http://www.ilwucu.org/",
+      "headquartersState": "CA",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10060438,
+      "name": "IQ",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 60438",
+      "homeUrl": "http://www.iqcu.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Clackamas",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 10062665,
+      "name": "CENTRAL WILLAMETTE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 62665",
+      "homeUrl": "http://www.centralwcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Benton",
+        "Deschutes",
+        "Lane",
+        "Lincoln",
+        "Linn",
+        "Marion"
+      ],
+      "branches": 11
+    },
+    {
+      "id": 10062745,
+      "name": "ONPOINT COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 62745",
+      "homeUrl": "http://www.onpointcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Benton",
+        "Clackamas",
+        "Columbia",
+        "Deschutes",
+        "Lane",
+        "Linn",
+        "Marion",
+        "Multnomah",
+        "Polk",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 54
+    },
+    {
+      "id": 10063196,
+      "name": "SELCO COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 63196",
+      "homeUrl": "http://www.selco.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Deschutes",
+        "Harney",
+        "Lane",
+        "Linn",
+        "Marion",
+        "Multnomah"
+      ],
+      "branches": 16
+    },
+    {
+      "id": 10063315,
+      "name": "NW PRIORITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 63315",
+      "homeUrl": "http://www.nwprioritycu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 10063440,
+      "name": "UNITUS COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 63440",
+      "homeUrl": "http://www.unitusccu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Marion",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 11
+    },
+    {
+      "id": 10063476,
+      "name": "GATEWAY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 63476",
+      "homeUrl": "http://www.yourgcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Lane"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10063903,
+      "name": "RADIO CAB",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 63903",
+      "homeUrl": null,
+      "headquartersState": "OR",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 1,
+      "correction": {
+        "id": 10063903,
+        "notCovered": "no_website",
+        "reason": "No website in NCUA data or in a web search on 2026-12-08; about 200 members, one office in Portland",
+        "source": "NCUA call report June 2026 (no FS220D web address); web search 2026-12-08",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
+    },
+    {
+      "id": 10063971,
+      "name": "POINT WEST",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 63971",
+      "homeUrl": "http://www.pointwestcu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 10064059,
+      "name": "BENTON COUNTY SCHOOLS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 64059",
+      "homeUrl": "http://www.bcscu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Benton"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10064103,
+      "name": "FORRIT",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 64103",
+      "homeUrl": "https://www.forritcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 3
+    },
+    {
+      "id": 10064166,
+      "name": "MARION AND POLK SCHOOLS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 64166",
+      "homeUrl": "http://www.mapscu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Clatsop",
+        "Lane",
+        "Marion",
+        "Polk"
+      ],
+      "branches": 17
+    },
+    {
+      "id": 10064169,
+      "name": "VALLEY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 64169",
+      "homeUrl": "https://www.valleycu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Marion"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10065644,
+      "name": "RIVERMARK COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 65644",
+      "homeUrl": "http://www.rivermarkcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Multnomah",
+        "Wasco",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 19
+    },
+    {
+      "id": 10065856,
+      "name": "OREGON COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 65856",
+      "homeUrl": "http://www.myoccu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Benton",
+        "Deschutes",
+        "Douglas",
+        "Lane",
+        "Marion"
+      ],
+      "branches": 17
+    },
+    {
+      "id": 10067264,
+      "name": "HORIZON",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 67264",
+      "homeUrl": "http://www.hzcu.org/",
+      "headquartersState": "WA",
+      "counties": [
+        "Union"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10068186,
+      "name": "COLUMBIA COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68186",
+      "homeUrl": "http://www.columbiacu.org/",
+      "headquartersState": "WA",
+      "counties": [
+        "Multnomah"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10068196,
+      "name": "RED CANOE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68196",
+      "homeUrl": "http://www.redcanoecu.com/",
+      "headquartersState": "WA",
+      "counties": [
+        "Linn"
+      ],
+      "branches": 1
+    },
+    {
+      "id": 10068203,
+      "name": "SPOKANE TEACHERS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68203",
+      "homeUrl": "http://www.stcu.org/",
+      "headquartersState": "WA",
+      "counties": [
+        "Baker",
+        "Umatilla",
+        "Union",
+        "Wallowa"
+      ],
+      "branches": 7
+    },
+    {
+      "id": 10068239,
+      "name": "HAPO COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68239",
+      "homeUrl": "http://www.hapo.org/",
+      "headquartersState": "WA",
+      "counties": [
+        "Clackamas",
+        "Umatilla"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 10068271,
+      "name": "PEAK",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68271",
+      "homeUrl": "http://www.peakcu.org/",
+      "headquartersState": "WA",
+      "counties": [
+        "Coos",
+        "Deschutes",
+        "Douglas",
+        "Jackson",
+        "Josephine",
+        "Lane",
+        "Linn",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 14
+    },
+    {
+      "id": 10068530,
+      "name": "FIRST COMMUNITY",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68530",
+      "homeUrl": "http://www.myfirstccu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Coos",
+        "Deschutes",
+        "Douglas",
+        "Grant",
+        "Harney",
+        "Jackson",
+        "Josephine",
+        "Klamath",
+        "Lake",
+        "Lane",
+        "Multnomah",
+        "Polk",
+        "Umatilla",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 29
+    },
+    {
+      "id": 10068656,
+      "name": "OREGON STATE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68656",
+      "homeUrl": "http://www.oregonstatecu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Benton",
+        "Lincoln",
+        "Linn",
+        "Marion",
+        "Polk",
+        "Washington",
+        "Yamhill"
+      ],
+      "branches": 16
+    },
+    {
+      "id": 10068660,
+      "name": "ROGUE",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68660",
+      "homeUrl": "http://www.roguecu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Coos",
+        "Curry",
+        "Douglas",
+        "Jackson",
+        "Josephine",
+        "Klamath",
+        "Malheur"
+      ],
+      "branches": 27
+    },
+    {
+      "id": 10068669,
+      "name": "OREGONIANS",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68669",
+      "homeUrl": "http://www.oregonianscu.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Clackamas",
+        "Crook",
+        "Multnomah",
+        "Washington"
+      ],
+      "branches": 7
+    },
+    {
+      "id": 10068739,
+      "name": "44 NORTH",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68739",
+      "homeUrl": "http://www.44northcu.org/",
+      "headquartersState": "OR",
+      "counties": [
+        "Linn"
+      ],
+      "branches": 4
+    },
+    {
+      "id": 10068742,
+      "name": "TEAMSTERS COUNCIL #37",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68742",
+      "homeUrl": "http://www.tcu37.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Marion",
+        "Multnomah"
+      ],
+      "branches": 2
+    },
+    {
+      "id": 10068748,
+      "name": "MID OREGON",
+      "charter": "credit_union",
+      "regulatorId": "NCUA 68748",
+      "homeUrl": "http://www.midoregon.com/",
+      "headquartersState": "OR",
+      "counties": [
+        "Crook",
+        "Deschutes",
+        "Jefferson"
+      ],
+      "branches": 9
+    }
+  ]
+}

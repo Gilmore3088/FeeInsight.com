@@ -22,7 +22,9 @@ what is next, is in `PLAN.md`: read it first and update it at the end of every m
 - A site that says no to automated visitors is not fetched. Agents read public pages only; they
   never sign in, submit forms or get past a block. The institution is marked blocked for
   automation and goes on the review list, where a person can supply the source by hand. Nothing
-  is dropped silently.
+  is dropped silently. Order for a blocked institution: its own document on a host that does not
+  block us, then a person (their own browser through Claude in Chrome, at James's request,
+  counts), and "not covered" only when it publishes none (DECISIONS 2026-12-08).
 - No on/off switches. A change either passes the frozen test cases and goes live, or it does not
   merge. No `*_LIVE` flags, no dry-run modes left behind.
 - The answer key is sealed. Tables in the `sealed` schema are read only by the scorer. Reader code,
@@ -30,7 +32,8 @@ what is next, is in `PLAN.md`: read it first and update it at the end of every m
 - Every number has a source. A fee is kept only if its exact quote appears in the stored
   document text and its amount appears in that quote. Plain code checks this, not a model.
 - Never fake records, counts or results. If a number is unknown, say so.
-- Never feature or audit Frost Bank or Space Coast Credit Union.
+- No institution is left out of an audit. Frost Bank and Space Coast Credit Union, once excluded,
+  are audited like any other (James, 2026-12-07).
 - One model wrapper with a hard spend cap. Spend above the cap needs James's yes.
 
 ## How work runs

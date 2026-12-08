@@ -1,16 +1,23 @@
 # DB2 (db2/) is an independent system on Node's own test runner; see db2/CLAUDE.md.
-# It runs only when db2/ changes, so app PRs spend no minutes on it.
+# It runs only when db2/ changes, so app PRs spend no minutes on it. A draft PR runs nothing until
+# it is marked ready for review, and a newer push to a PR cancels the older run (Dec 8,
+# docs/project/ci-lifecycle.md). Main runs are never cancelled.
 name: db2
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["db2/**", ".github/workflows/db2.yml"]
   push:
     branches: [main]
     paths: ["db2/**", ".github/workflows/db2.yml"]
 permissions:
   contents: read
+concurrency:
+  group: db2-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     defaults:
       run:

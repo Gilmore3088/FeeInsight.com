@@ -3,6 +3,46 @@
 Newest first. Each entry: date, what was decided, who, why, and what it means for the work.
 Seeded 2026-10-05 from the project's working memory; earlier decisions were not recorded here.
 
+## 2026-12-08
+
+**Fees come from the fee schedules: consumer and business; pages when there is no schedule
+(DB2).** James, 2026-12-08: "our system should be looking at the fee schedules. consumer fee
+schedule + business fee schedule" and "magellan should be LOOKING and recording for ALL options.
+if its just a page, we should know that and grab the info from the page. same with the javascript
+pages." So:
+- Magellan looks for and records every fee source, labelled. The current consumer schedule and the
+  current business schedule are each a primary (a combined schedule is primary for both).
+- Hamilton publishes an institution's fees from its schedules. With no schedule, it publishes from
+  every page that states a fee, and the run says the institution is published from pages. Pages
+  built by scripts are read in a real browser (Magellan tier 3, to be built).
+- The choice reads only the documents' labels, never the fees read, and the final score uses the
+  answer key cut to the same documents, so recall measures what publishing promises.
+This replaces the one-source rule of 2026-12-06 (publish from one document, chosen by fee count),
+which on Oregon set aside 800 kept fees, including whole business schedules.
+
+**A blocked institution's fee document: its own copy first, then a person, "not covered" last
+(DB2).** James, 2026-12-08. When Magellan cannot fetch an institution, its sources are taken in
+this order:
+1. The institution's own document on a host that does not block us (another of its domains, its
+   document host, a merged bank's former domain).
+2. Otherwise a person supplies it (Atlas `--supplied-files`). A person may do that through their
+   own browser with Claude in Chrome, at James's request: it opens the site as that person would,
+   saves the file or the rendered page, and records where and when it got it. That is the person
+   supplying the source, not an agent fetching it; agent code still never fetches a blocked
+   site, signs in, or gets past a block. If a bot check appears, the person handles it; Claude
+   does not solve it. Non-essential cookies are declined.
+3. "Not covered" with its reason, only when the institution publishes no fee document anywhere
+   (Oregon, 2026-12-08: Bank of Eastern Oregon, Northwest Adventist, OE Federal, Ironworkers USA).
+Why: in Oregon, 23 institutions had no document after three fetch runs; a person's browser
+found the fee documents of 19 of them in about an hour (`findings/2026-12-08-blocked-sites-readable-in-a-browser.md`).
+
+**A 401 or 403 on robots.txt means no rules; the page decides (DB2's Magellan).** James,
+2026-12-08: 11 of the 18 Oregon sites recorded as blocked had only answered 403 on robots.txt.
+Under RFC 9309 that means the file could not be read, so no rules apply. Magellan now asks the
+page itself; a 401 or 403 there, a bot challenge or a captcha page still refuses, and the
+institution goes on the review list for a PDF supplied by hand. A 429 is "come back later", so
+the host is retried next run. Nothing gets past a site that says no on its pages.
+
 ## 2026-11-30
 
 **No prices or plans on any page a visitor sees; locked features ask for access.** James, 2026-11-30:

@@ -179,3 +179,54 @@ test('should_pin_the_limit_that_a_run_on_key_quote_can_take_the_fee_printed_befo
   const reader = readerFee({ family: 'overdraft', feeName: 'Overdraft Fee', quote: 'Overdraft Fee $30' });
   assert.equal(counts([key], [reader]).matched, 1);
 });
+
+// 3. Any printed name on the same line, and rows of two columns read across (same-line-2).
+
+test('should_find_a_row_that_starts_right_after_the_other_columns_price', () => {
+  const outer = 'Box size Annual fee • Phone originated (each) (business accounts) ...... $100.00 4x2 $50.00';
+  assert.equal(quoteWithin('4x2 $50.00', outer, true), true);
+  assert.equal(quoteWithin('4x2 $50.00', outer), false);
+  assert.equal(quoteWithin('Activity. $10.00Per Month', 'Inactive Fee – Accounts with No 24. Check Cashing Non-Member - $7.00 Activity. $10.00Per Month', true), true);
+});
+
+test('should_still_not_find_a_row_that_starts_after_a_word', () => {
+  assert.equal(quoteWithin('Overdraft Fee $30', 'Stop Payment $25.00 Extended Overdraft Fee $30'), false);
+  assert.equal(quoteWithin('Fee $30', 'Stop Payment $25.00 Extended Overdraft Fee $30'), false);
+});
+
+test('should_match_a_short_printed_name_on_the_same_line_at_the_same_price_and_family', () => {
+  const key = keyLine({ feeName: 'Safe Deposit Box size 4x2 Annual fee', family: 'safe_deposit_box', amountUsd: 50, unit: 'per_year',
+    quote: 'Box size Annual fee • Phone originated (each) (business accounts) ...... $100.00 4x2 $50.00' });
+  const reader = readerFee({ feeName: '4x2', family: 'safe_deposit_box', amountUsd: 50, unit: 'per_year', quote: '4x2 $50.00' });
+  assert.equal(counts([key], [reader]).matched, 1);
+  assert.equal(counts([key], [{ ...reader, amountUsd: 60, quote: '4x2 $60.00' }]).matched, 0);
+  assert.equal(counts([key], [{ ...reader, family: 'atm' }]).matched, 0);
+});
+
+test('should_not_match_a_fragment_of_a_different_fee_at_the_same_price', () => {
+  const cases: [Partial<FeeLine>, Partial<FeeLine>][] = [
+    [{ feeName: 'Overdraft Item Paid Fee', family: 'overdraft', quote: 'Overdraft Item Paid Fee, charged for each item we pay into overdraft $30.00 Returned $30.00' },
+      { feeName: 'Returned', family: 'overdraft', quote: 'Returned $30.00' }],
+    [{ feeName: 'Incoming Domestic Wire', family: 'wire', amountUsd: 15, quote: 'Incoming Domestic Wire transfer received to your account $15.00 Outgoing $15.00' },
+      { feeName: 'Outgoing', family: 'wire', amountUsd: 15, quote: 'Outgoing $15.00' }],
+    [{ feeName: 'Overdraft Fee Consumer', family: 'overdraft', quote: 'Overdraft Fee charged per item paid, Consumer accounts $30.00 Business $30.00' },
+      { feeName: 'Business', family: 'overdraft', quote: 'Business $30.00' }],
+    [{ feeName: 'Overdraft Paid Item', family: 'overdraft', quote: 'Overdraft Paid Item, each item paid into a negative balance $30.00 Extended $30.00' },
+      { feeName: 'Extended', family: 'overdraft', quote: 'Extended $30.00' }],
+    [{ feeName: 'Foreign ATM Withdrawal', family: 'atm', amountUsd: 2, quote: 'Foreign ATM Withdrawal International Purchase 1% Balance Inquiry $2.00' },
+      { feeName: 'Balance Inquiry', family: 'atm', amountUsd: 2, quote: 'Balance Inquiry $2.00' }],
+    [{ feeName: 'Safe Deposit Box 3x5', family: 'safe_deposit_box', amountUsd: 40, unit: 'per_year', quote: 'Box sizes and annual rent, paid in advance: 3x5 $40.00 5x5 $40.00' },
+      { feeName: 'Box 5x5', family: 'safe_deposit_box', amountUsd: 40, unit: 'per_year', quote: '5x5 $40.00' }],
+  ];
+  for (const [k, r] of cases) assert.equal(counts([keyLine({ unit: 'per_item', ...k })], [readerFee(r)]).matched, 0, String(r.feeName));
+});
+
+test('should_not_let_a_duplicate_fragment_take_another_key_line', () => {
+  const key = [
+    keyLine({ feeName: 'Incoming Domestic Wire', family: 'wire', amountUsd: 15, unit: 'per_item', quote: 'Incoming Domestic Wire transfer received to your account $15.00 Outgoing $15.00' }),
+    keyLine({ feeName: 'Outgoing Domestic Wire', family: 'wire', amountUsd: 15, unit: 'per_item', quote: 'Outgoing Domestic Wire $15.00' }),
+  ];
+  const reader = [readerFee({ feeName: 'Outgoing Domestic Wire', family: 'wire', amountUsd: 15, quote: 'Outgoing Domestic Wire $15.00' }),
+    readerFee({ feeName: 'Outgoing', family: 'wire', amountUsd: 15, quote: 'Outgoing $15.00' })];
+  assert.deepEqual({ m: counts(key, reader).matched, e: counts(key, reader).extra }, { m: 1, e: 1 });
+});

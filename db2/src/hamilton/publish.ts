@@ -11,7 +11,7 @@ import type { Verdict } from '../darwin/check.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { diffCatalogs, type Diff } from './diff.ts';
 import {
-  FRESH_DAYS, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo, type HeldFee, type RunGate, type Sorted,
+  FRESH_DAYS, HELD_FLAGS, runBlock, sortVerdicts, type DocumentInfo, type RunGate, type Sorted,
 } from './rule.ts';
 import { freshAt, loadVersion, readLatest, type Latest } from './read.ts';
 import { approvalOf, approvalsFor, ocrConfirmationsFor, removalsHash } from './approvals.ts';
@@ -34,9 +34,6 @@ export const CUTOVER_NOTE = 'The live site does not read these files. Switching 
 export interface PublishInput {
   run: RunGate & { key?: { name: string } | null };
   verdicts: Verdict[];
-  /** Held fees on a document that would be the main source once confirmed (main-source.ts): listed
-   * in held.json so a person is asked about them, never published. */
-  waiting?: HeldFee[];
   documents: Record<string, DocumentInfo>;
   outDir: string;                 // out/hamilton
   now: Date;
@@ -51,7 +48,6 @@ export interface Summary {
   counts: {
     verdicts: number; keptByDarwin: number; rejectedByDarwin: number; caseTextFees: number;
     published: number; publishedDollar: number; publishedRate: number; held: number;
-    heldOnOtherSource: number;      // of held: fees waiting on a document that would be the main source
     coveredInstitutions: number; carriedForward: number; expired: number;
     catalogRows: number; catalogInstitutions: number;
   };
@@ -107,7 +103,6 @@ export function summarize(
       rejectedByDarwin: rejected, caseTextFees: sorted.caseTextFees,
       published: sorted.fees.length + sorted.rates.length,
       publishedDollar: sorted.fees.length, publishedRate: sorted.rates.length, held: sorted.held.length,
-      heldOnOtherSource: input.waiting?.length ?? 0,
       coveredInstitutions: covered.size, carriedForward: next.carried, expired: diff.expired.length,
       catalogRows: rows.length, catalogInstitutions: new Set(rows.map((r) => r.institutionId)).size,
     },
@@ -189,7 +184,6 @@ function writeVersion(input: PublishInput, next: Carried, sorted: Sorted, diff: 
 function build(input: PublishInput, latest: Latest | null): PublishResult {
   const ocr = ocrConfirmationsFor(input.outDir);
   const sorted = sortVerdicts(input.verdicts, input.documents, input.now, ocr.confirmed);
-  sorted.held.push(...(input.waiting ?? []));
   if (sorted.fees.length + sorted.rates.length === 0) {
     const rejected = Object.values(sorted.rejectedByReason).reduce((s, n) => s + n, 0);
     const why = `no fee of run ${input.run.runId} may be published (${sorted.held.length} held, `

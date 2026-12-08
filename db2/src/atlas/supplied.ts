@@ -3,25 +3,28 @@
 // files, labelled `person_supplied`. Nothing here trusts them more: Knox, the quote check, Darwin
 // and Hamilton treat them as any fetched document. Plain code, no model, no network.
 //
-// Layout:  <dir>/manifest.json            [{ institutionId, file, sourceUrl, obtainedAt, note? }]
+// Layout:  <dir>/manifest.json            [{ institutionId, file, sourceUrl, obtainedAt, contentKind?, note? }]
 //          <dir>/<institutionId>/<file>   the file as the person saved it
 // `sourceUrl` is where the person got it; `obtainedAt` is when (an ISO date), and stands as the
 // fetch date, so Hamilton's 90-day rule holds for it too. A file with no manifest entry, an entry
 // with no file, an institution not on the list, a link, or anything else in the folder is a
 // named failure: nothing is read that cannot be traced, and nothing is skipped silently.
+// `contentKind` is what the person saw the file is, on Magellan's list (docs/sources.md): a fee
+// schedule kind makes it a primary source, as Magellan labels one; anything else is supporting.
+// Left out, the file is unlabelled, and counts as a fee page (src/hamilton/publish-sources.ts).
 
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { formatOf } from '../magellan/links.ts';
 import { onSite, registrableDomain, siteOf } from '../magellan/site.ts';
-import { sha256, type InstitutionInput } from '../magellan/store.ts';
+import { CONTENT_KINDS, scheduleAudiences, sha256, type ContentKind, type InstitutionInput } from '../magellan/store.ts';
 import { fileIdOf } from './fetch.ts';
 import type { Failure, FileDocument } from './record.ts';
 
 export const MANIFEST = 'manifest.json';
 
 export interface SuppliedEntry {
-  institutionId: number; file: string; sourceUrl: string; obtainedAt: string; note?: string;
+  institutionId: number; file: string; sourceUrl: string; obtainedAt: string; contentKind?: ContentKind; note?: string;
 }
 /** `mismatches`: files read whose source address is not on the institution's own site. They are
  * read (a fee schedule may sit on a document host) but listed in the run record for a person. */
@@ -51,6 +54,9 @@ export function entryProblem(e: Partial<SuppliedEntry>, now: Date): string | nul
     ? Date.parse(e.obtainedAt) : NaN;
   if (Number.isNaN(at)) return 'needs the date the person got the file (obtainedAt), as an ISO date such as 2026-12-01';
   if (at > now.getTime()) return 'obtainedAt is in the future';
+  if (e.contentKind !== undefined && !CONTENT_KINDS.includes(e.contentKind)) {
+    return `contentKind ${String(e.contentKind)} is not one of ${CONTENT_KINDS.join(', ')}`;
+  }
   return null;
 }
 
@@ -140,6 +146,8 @@ export function loadSuppliedFiles(dir: string, now: Date, institutions: Institut
       fetchedAt: new Date(Date.parse(e.obtainedAt!)).toISOString(),
       // The address goes where Magellan's does (url), so Deming's by-source split treats it alike.
       url: e.sourceUrl!, origin: 'person_supplied', sourceUrl: e.sourceUrl!,
+      ...(e.contentKind ? { role: e.contentKind === 'out_of_scope' ? 'out_of_scope'
+        : scheduleAudiences(e.contentKind).length ? 'primary' : 'supporting' } : {}),
     });
   }
   checkLayout(dir, listed, fail);

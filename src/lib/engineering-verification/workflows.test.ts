@@ -97,6 +97,47 @@ describe('engineering verification workflow trust boundary', () => {
       expect(readFileSync(output, 'utf8')).toBe('code=true\n');
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
+  it('skips the app suite only when every changed path is under db2/', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'feeinsight-db2-only-'));
+    const git = (...args: string[]) => {
+      const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout.trim();
+    };
+    try {
+      git('init', '--quiet'); git('config', 'user.name', 'Offline fixture'); git('config', 'user.email', 'fixture@example.invalid');
+      mkdirSync(join(directory, 'src/lib/engineering-verification'), { recursive: true });
+      mkdirSync(join(directory, 'db2'));
+      writeFileSync(join(directory, 'src/lib/engineering-verification/contract.mjs'), readFileSync(new URL('./contract.mjs', import.meta.url)));
+      writeFileSync(join(directory, 'db2/reader.mjs'), 'export const a = 1;\n');
+      writeFileSync(join(directory, 'src/app.ts'), 'export const b = 1;\n');
+      git('add', '.'); git('commit', '--quiet', '-m', 'Base');
+      const base = git('rev-parse', 'HEAD');
+      writeFileSync(join(directory, 'db2/reader.mjs'), 'export const a = 2;\n');
+      git('commit', '--quiet', '-am', 'DB2 only');
+      const db2Only = git('rev-parse', 'HEAD');
+      writeFileSync(join(directory, 'src/app.ts'), 'export const b = 2;\n');
+      git('commit', '--quiet', '-am', 'DB2 and app');
+      const mixed = git('rev-parse', 'HEAD');
+      const classifier = workflow('test.yml').jobs.changes.steps.find(step => step.id === 'diff');
+      for (const [head, expected] of [[db2Only, 'code=false\n'], [mixed, 'code=true\n']] as const) {
+        const output = join(directory, `classification-${head}.txt`);
+        const result = spawnSync('bash', ['-c', classifier?.run ?? 'exit 90'], { cwd: directory, encoding: 'utf8',
+          env: { ...process.env, EVENT_NAME: 'pull_request', DIFF_BASE: base, DIFF_HEAD: head, RUNNER_TEMP: directory, GITHUB_OUTPUT: output } });
+        expect(result.status, result.stderr).toBe(0);
+        expect(readFileSync(output, 'utf8')).toBe(expected);
+      }
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+  it('runs nothing on a draft and keeps app-tests the one required check', () => {
+    const ci = workflow('test.yml');
+    expect((ci.on.pull_request as { types: string[] }).types).toContain('ready_for_review');
+    expect(ci.jobs.changes.if).toBe('github.event.pull_request.draft != true');
+    expect(ci.jobs['app-tests'].if).toBe('always() && github.event.pull_request.draft != true');
+    const reuse = ci.jobs.changes.steps.find(step => step.id === 'reuse');
+    expect(reuse?.if).toBe("github.event_name == 'push' && steps.diff.outputs.code == 'true'");
+    expect(reuse?.run).toContain('tested=false');
+  });
   it('retains both native required-database reports on failure with run-attempt identity', () => {
     const steps = workflow('test.yml').jobs.e2e.steps;
     const artifact = steps.find(step => step.name === 'Retain required database execution reports');

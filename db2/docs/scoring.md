@@ -43,7 +43,11 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
    - a different **known** family (overdraft, NSF, monthly maintenance): both sides state one and
      they differ;
    - a different unit, when both sides state one (per item against per day, say). A statement
-     cycle and a month are one unit; a unit of "other" or none is not stated.
+     cycle and a month are one unit; a unit of "other" or none is not stated. A unit difference is only a
+     reading of one printed fee, not two fees, when both lines quote the same words and either
+     both are free (no charge is no charge in any period) or the key's family, agreed by the
+     reader, is charged once to an account (early closure, IRA closing or transfer, dormant or
+     escheat) and the units are per item and one time. Any other unit difference never pairs.
 2. **Same price** (the same kind of price and the same numbers to the cent). The pair is the same
    fee when either
    - the descriptions are alike: their fee names, or their quotes, are at least 60% alike; or
@@ -74,7 +78,10 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
 
 **Same printed line.** One quote sits inside the other: its words, in order, appear in the other
 quote starting where a cell or row of it starts (the start of the quote, or after a bar, line
-break, tab, semicolon, colon, run of leader dots, bullet or spaced dash). Words are compared in one
+break, tab, semicolon, colon, run of leader dots, bullet or spaced dash). For a reader name whose
+every word beyond its family's own words is in the key line's name, a row of a two-column
+table read across also starts right after a price of the other column ("... $100.00 4x2 $50.00":
+"4x2 $50.00" starts after "$100.00"); a quote that starts after a word still does not. Words are compared in one
 form: lower case, apostrophes dropped, amounts as printed (`src/deming/same-line.ts`). The quote
 that sits inside must also hold every word of the reader's fee name, so a key quote that is only
 the price ("$30.00") proves nothing. A quote that is only a family label (a DB1 live fee with no
@@ -86,11 +93,13 @@ Likeness is twice the number of shared words, divided by the words in both. Fee 
 only when neither is a family label: a DB1 key line's name ("nsf") is its family, so otherwise every
 reader fee called "NSF Fee" would be 100% alike every NSF key line at the same price. Dollar amounts,
 percentages and words that say nothing about which fee it is ("fee", "charge", "per", "the" and the
-like) are left out; a footnote number stuck to a word is dropped ("Fee6" is "fee") and a plural is
-read as its singular. So "NSF fee" is still not the same fee as "Safe deposit box NSF fee": a short
-name inside a longer, different one is not alike, and the fee-name test does not apply because
-"safe deposit box NSF" is not one of the families. If both name a product and the product names
-share no word, the likeness is halved.
+like) are left out; a footnote number stuck to a word is dropped ("Fee6" is "fee"), two words
+a document's text glued together are split ("KeyMarket Rate" is "key market rate"; "eChecking"
+stays one word) and a plural is read as its singular.
+So "NSF fee" is still not the same fee as "Safe deposit box NSF fee": a short name inside a longer,
+different one is not alike, and the fee-name test does not apply because "safe deposit box NSF" is
+not one of the families. If both name a product and the product names share no word, the likeness is
+halved.
 
 **Families.** The families are the shared list in `src/fees/families.ts` (23 of them; Knox reads
 and Darwin checks the same list). A reader fee's family is its `family` field (Knox's and Darwin's
@@ -125,10 +134,19 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
   counterpart that way is not paired with a near-alike line instead (rule 4). A fee filed under
   the wrong family is wrong; the old rule could pair an overdraft fee with an NSF key line at the
   same price.
-- A different stated unit never matches.
+- A different stated unit never matches (except rule 1's same-words cases: free lines, and per item
+  against one time for a fee charged once to an account).
 - A line with no family, a name made only of filler words, or a name that is only a family name
-  gets no fee-name test. A generic name pairs only when the quotes are the same printed line, and a
-  quote that starts inside another fee's name is not.
+  gets no fee-name test. A generic name pairs only when the quotes are the same printed line (from
+  the start of a cell), and a quote that starts inside another fee's name is not.
+- Open (2026-12-08): the older fee-name test pairs a two-word name found anywhere in a run-on key
+  quote at the same price and family, so "Domestic Outgoing" pairs with a key line "Domestic
+  Incoming Wire" whose quote runs on into the outgoing row. Not changed yet.
+- Same-line-2 (2026-12-08): besides a generic name, a fragment name cut from a two-column row
+  ("4x2", "Overnight") pairs on the same printed line at the same price and family when every word
+  of it beyond the family's own is in the key line's name. A fragment of a different fee at the
+  same price ("Returned" beside "Paid", "Outgoing" beside "Incoming", "Business" beside "Consumer",
+  "5x5" beside "3x5") holds a word the key's name lacks and stays an extra (`sameLineFragment` in `score.ts`).
 - A fee judged against a key line with no scorable price is never a match and never adds to
   recall; it only leaves the precision count.
 - A key quote that holds only the price, with no fee words, cannot be matched by the fee-name test;
