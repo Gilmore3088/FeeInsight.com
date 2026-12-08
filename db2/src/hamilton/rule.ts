@@ -13,9 +13,10 @@ import type { Verdict } from '../darwin/check.ts';
  * say consumer or business applies to every customer, so the fee publishes with its audience
  * unknown; `ocr_unconfirmed` holds a fee quoted from a page read from a scan
  * until a person confirms it against the page image (ocr-confirmations.json). Lifting a hold is a
- * one-line change here (and in docs/hamilton.md). `incomplete_product` is not on it: such a fee is
- * published with its product unknown. */
-export const HELD_FLAGS: readonly string[] = ['disputed_type', 'ocr_unconfirmed'];
+ * one-line change here (and in docs/hamilton.md). `not_a_fee_name` (Darwin's plain rule,
+ * src/darwin/plain-rules.ts) holds a fee whose name is a price or a sentence's tail until a person
+ * names it. `incomplete_product` is not on it: such a fee is published with its product unknown. */
+export const HELD_FLAGS: readonly string[] = ['disputed_type', 'ocr_unconfirmed', 'not_a_fee_name'];
 
 /** How a person's confirmation names one fee from a scanned page: document, page, quote and the
  * price confirmed. The price is part of it, so confirming one price of a quote that prints several

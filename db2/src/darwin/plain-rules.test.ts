@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { FeeRecord } from '../fees/record.ts';
 import { markTwins, type Verdict } from './check.ts';
 import { allowanceWords, notAFeeName } from './plain-rules.ts';
+import { HELD_FLAGS } from '../hamilton/rule.ts';
 
 const T0 = '2026-11-30T00:00:00Z';
 const v = (over: Partial<FeeRecord>, family = 'counter_check'): Verdict => ({
@@ -25,9 +26,10 @@ test('should_call_a_price_a_percentage_or_a_sentence_tail_not_a_fee_name', () =>
   }
 });
 
-test('should_reject_a_kept_fee_named_by_a_price_as_not_a_fee_name_and_keep_the_rest', () => {
+test('should_flag_a_kept_fee_named_by_a_price_as_not_a_fee_name_so_hamilton_holds_it', () => {
   const marked = markTwins([v({ feeName: '$10.01 - $20.00', quote: '$10.01 - $20.00: $10.00 fee', amountUsd: 10 }, 'overdraft'), v({})]);
-  assert.deepEqual(marked.map((x) => [x.verdict, x.reason]), [['rejected', 'not_a_fee_name'], ['kept', 'confirmed']]);
+  assert.deepEqual(marked.map((x) => [x.verdict, x.reason]), [['kept', 'not_a_fee_name'], ['kept', 'confirmed']]);
+  assert.ok(HELD_FLAGS.includes('not_a_fee_name'), 'Hamilton holds it: kept, never published until a person names it');
   assert.equal(marked.length, 2, 'fees in equal fees out');
 });
 
@@ -50,5 +52,11 @@ test('should_keep_a_free_service_that_is_not_worded_as_an_allowance', () => {
   assert.equal(allowanceWords('Cashier\'s Checks', 'Cashier\'s Checks, two per month ($500 minimum)Free'), true);
   assert.equal(allowanceWords('Coin Counter Fee', 'Coin Counter Fee per use – Up to $100 in coin $0.00'), true);
   const marked = markTwins([v({}), free('Counter checks', 'Counter checks Free')]);
+  assert.equal(marked[1].verdict, 'kept');
+});
+
+test('should_keep_a_free_allowance_when_the_priced_fee_is_for_another_product', () => {
+  const marked = markTwins([v({ product: 'Premier Checking' }, 'monthly_maintenance'),
+    v({ feeName: 'Monthly fee', quote: 'Basic Checking: monthly fee waived the first year', priceKind: 'free', amountUsd: null, product: 'Basic Checking' }, 'monthly_maintenance')]);
   assert.equal(marked[1].verdict, 'kept');
 });

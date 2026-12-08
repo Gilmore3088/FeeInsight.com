@@ -84,6 +84,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 | Kept, flag `disputed_type` | `held.json`, until James decides |
 | Kept and held on a set-aside document that would be the main source once confirmed | `held.json`, its holds plus `main_source_once_confirmed`; counted as `heldOnOtherSource` |
 | Kept, quoted from a page read from a scan (OCR) | `held.json`, `ocr_unconfirmed`, until a person confirms it |
+| Kept, flag `not_a_fee_name` (its name is a price or a sentence's tail) | `held.json`, until a person names the fee |
 | Kept, but not passed today's quote check (`canGoLive` in `src/fees/publish.ts`) | `held.json`, `quote_check_not_current` |
 | Kept, document fetched more than 90 days ago | `held.json`, `fetched_over_90_days` |
 | Kept, fetch date unknown (or not a past date) | `held.json`, `fetch_date_unknown` |
@@ -95,7 +96,7 @@ Every fee Darwin gave a verdict to is counted once, in exactly one place:
 A held fee lists every reason that holds it, so lifting one hold shows what still holds it.
 
 **The hold list** is one constant, `HELD_FLAGS` in `src/hamilton/rule.ts`:
-`['disputed_type', 'ocr_unconfirmed']`. When James decides to publish one of
+`['disputed_type', 'ocr_unconfirmed', 'not_a_fee_name']`. When James decides to publish one of
 them, that flag comes off the list in one line (and in this table). `incomplete_audience` came off
 on 2026-12-07 (James: "verify and fix"): the held fees checked in a browser that day were on fee
 schedules that do not split consumer and business, so they apply to every customer and publish
