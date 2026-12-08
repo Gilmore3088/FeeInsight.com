@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-12';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-13';
 
 export { FAMILIES, type Family };
 
@@ -52,9 +52,14 @@ Rules:
    each account's entry is one monthly_maintenance row: "product" is the account, "feeName" is the
    fee as the heading or column names it, and "quote" is that account's own line or row. When a
    row names the fee but its price sits on another line, quote from the name through the price.
-   In a table of sizes or tiers under one fee heading (safe deposit box sizes, tiered prices),
-   each row is one fee: "feeName" is the row's own label as printed, which must be in the quote,
-   and the heading goes in "conditions".
+   In any other table of sizes or tiers under one fee heading (safe deposit box sizes, tiered
+   prices, incoming and outgoing wires), each row is one fee. When the heading is on the same page
+   and at most a few lines above the row, "feeName" is the heading's fee name with the row's own
+   label after it ("Wire Transfers Outgoing", "Safe Deposit Box 3x5"), not the label or a
+   qualifier alone ("Outgoing", "Customer", "per presentment"), and "quote" runs from the heading
+   through that row's price. Otherwise "feeName" is the row's own label as printed, which must be
+   in the quote, and the heading goes in "conditions". A line that prints two prices keeps rule 3's
+   one quote for both.
    "product" is the account the fee belongs to when the text names one, else null.
    Business accounts and business fee sections are read like consumer ones, with audience
    "business". "audience" is consumer, business, both or unknown. "conditions" holds waivers,
