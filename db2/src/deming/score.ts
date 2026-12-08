@@ -115,10 +115,25 @@ export function familyOf(l: FeeLine, isKey: boolean): Family | null {
 const period = (u: string | null | undefined) =>
   (!u || u === 'other' ? null : u === 'per_statement' ? 'per_month' : u);
 
-/** True when both lines state a unit and the units differ (per item against per day, say). */
-export function unitsClash(a: FeeLine, b: FeeLine): boolean {
+/** Families whose fee happens once to an account (closing it early, closing or moving an IRA,
+ * going dormant or being turned over to the state). For them "each time" and "once" name the same
+ * charge, and documents and readers word it either way (docs/fee-record.md, src/fees/units.ts). */
+const ONCE_TO_AN_ACCOUNT: ReadonlySet<Family> = new Set<Family>(['early_closure', 'ira', 'dormant']);
+const EVENT_UNITS = new Set(['per_item', 'one_time']);
+const sameWords = (a: string, b: string) =>
+  a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** True when both lines state a unit and the units differ (per item against per day, say). A unit
+ * difference is only a reading of one printed fee, not two fees, when both lines quote the same
+ * words (`sameWords`) and either both are free (no charge is no charge in any period) or the
+ * pair's agreed family (`family`: the key's family, when the reader's is the same) is charged once
+ * to an account and the units are per item and one time. Any other difference clashes. */
+export function unitsClash(a: FeeLine, b: FeeLine, family: Family | null = null): boolean {
   const x = period(a.unit), y = period(b.unit);
-  return x != null && y != null && x !== y;
+  if (x == null || y == null || x === y) return false;
+  if (!sameWords(a.quote, b.quote)) return true;
+  if (a.priceKind === 'free' && b.priceKind === 'free') return false;
+  return !(family && ONCE_TO_AN_ACCOUNT.has(family) && EVENT_UNITS.has(x) && EVENT_UNITS.has(y));
 }
 
 /** The words that name the fee: its name up to the first note (a bracket, colon, comma, bar or
@@ -200,7 +215,7 @@ export type Judgement = { like: number; price: boolean; named: boolean } | null;
 
 export function judgePair(k: FeeLine, r: FeeLine): Judgement {
   const kf = familyOf(k, true), rf = familyOf(r, false);
-  if ((kf && rf && kf !== rf) || unitsClash(k, r)) return null;
+  if ((kf && rf && kf !== rf) || unitsClash(k, r, kf === rf ? kf : null)) return null;
   const like = sameFee(k, r), price = samePrice(k, r);
   const named = price && kf != null && kf === rf && !productsDiffer(k, r)
     && (namePasses(r, k, kf, like) || namePasses(k, r, kf, like) || (genericName(r, kf) && quotedSameLine(r, k)));
@@ -272,7 +287,7 @@ export function keyCannotScore(k: FeeLine, r: FeeLine): boolean {
  * fee-name test passes. */
 export function judgeUnscored(k: FeeLine, r: FeeLine): number | null {
   const kf = familyOf(k, true), rf = familyOf(r, false);
-  if (kf == null || kf !== rf || unitsClash(k, r) || productsDiffer(k, r) || !keyCannotScore(k, r)) return null;
+  if (kf == null || kf !== rf || unitsClash(k, r, kf) || productsDiffer(k, r) || !keyCannotScore(k, r)) return null;
   const like = sameFee(k, r);
   return quotedSameLine(r, k) || namePasses(r, k, kf, like) || namePasses(k, r, kf, like) ? like : null;
 }

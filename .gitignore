@@ -68,3 +68,4 @@ Reports/*
 Reports/studio/packs/
 Reports/studio/out/*.pdf
 Reports/studio/out/_superseded*/
+**/supabase/.temp/

@@ -45,6 +45,48 @@ test('should_treat_a_statement_cycle_and_a_month_as_one_unit', () => {
   assert.equal(unitsClash({ unit: 'other' } as FeeLine, { unit: 'per_day' } as FeeLine), false);
 });
 
+test('should_not_clash_two_free_lines_on_unit_only_when_they_quote_the_same_words', () => {
+  const free = { priceKind: 'free', amountUsd: null } as const;
+  const q = 'Bill Payer                FREE';
+  assert.equal(unitsClash({ ...free, quote: q, unit: 'per_month' } as FeeLine, { ...free, quote: 'Bill Payer FREE', unit: 'per_item' } as FeeLine), false);
+  assert.equal(unitsClash({ ...free, quote: 'ATM Card Replacement: Free', unit: 'per_item' } as FeeLine,
+    { ...free, quote: 'ATM Card Annual Fee: Free', unit: 'per_year' } as FeeLine), true, 'two free services');
+  assert.equal(unitsClash({ priceKind: 'flat', amountUsd: 2, quote: q, unit: 'per_month' } as FeeLine,
+    { priceKind: 'flat', amountUsd: 2, quote: q, unit: 'per_item' } as FeeLine), true, 'a priced fee keeps its unit');
+});
+
+test('should_treat_per_item_and_one_time_as_one_unit_only_for_one_printed_fee_charged_once_to_an_account', () => {
+  const q = 'IRA Transfer Out: $50.00/transfer';
+  const once = { priceKind: 'flat', amountUsd: 50, quote: q, unit: 'one_time' } as FeeLine;
+  const each = { ...once, unit: 'per_item' } as FeeLine;
+  for (const f of ['ira', 'early_closure', 'dormant'] as const) assert.equal(unitsClash(once, each, f), false, f);
+  for (const f of ['overdraft', 'wire', null] as const) assert.equal(unitsClash(once, each, f), true, String(f));
+  assert.equal(unitsClash(once, { ...each, unit: 'per_month' }, 'ira'), true, 'a monthly IRA fee is another fee');
+  assert.equal(unitsClash(once, { ...each, quote: 'IRA Distribution $50.00 per withdrawal' }, 'ira'), true, 'another printed fee');
+});
+
+test('should_match_an_ira_transfer_read_per_item_with_its_key_line_one_time', () => {
+  const key = keyLine({ family: 'ira', feeName: 'IRA Transfer Out', quote: 'IRA Transfer Out: $50.00/transfer', amountUsd: 50, unit: 'one_time' });
+  const reader = readerFee({ family: 'ira', feeName: 'IRA Transfer Out', quote: 'IRA Transfer Out: $50.00/transfer', amountUsd: 50, unit: 'per_item' });
+  assert.equal(counts([key], [reader]).matched, 1);
+});
+
+test('should_never_pair_across_units_on_the_new_exemptions_when_the_fees_differ', () => {
+  // Free services in one family with different units and different printed lines.
+  const freeKey = keyLine({ family: 'atm', feeName: 'ATM Card Replacement', quote: 'ATM Card Replacement: Free', priceKind: 'free', amountUsd: null, unit: 'per_item' });
+  const freeReader = readerFee({ family: 'atm', feeName: 'ATM Card Annual Fee', quote: 'ATM Card Annual Fee: Free', priceKind: 'free', amountUsd: null, unit: 'per_year' });
+  assert.equal(counts([freeKey], [freeReader]).matched, 0);
+  // A key line quoting a closing fee and a distribution together, against the distribution alone.
+  const iraKey = keyLine({ feeName: 'ira', quote: 'IRA Closing Fee: $25 | IRA Distribution: $25 per withdrawal', amountUsd: 25, unit: 'one_time' });
+  const distribution = readerFee({ family: 'ira', feeName: 'IRA Distribution', quote: 'IRA Distribution: $25 per withdrawal', amountUsd: 25, unit: 'per_item' });
+  assert.equal(counts([iraKey], [distribution]).matched, 0);
+  // A key line with no family: the reader's own family cannot excuse the unit.
+  const closing = 'Account Closing Fee: $25';
+  const noFamily = keyLine({ feeName: 'Account Closing Fee', quote: closing, amountUsd: 25, unit: 'one_time' });
+  const claimsIra = readerFee({ family: 'ira', feeName: 'Account Closing Fee', quote: closing, amountUsd: 25, unit: 'per_item' });
+  assert.equal(counts([noFamily], [claimsIra]).matched, 0);
+});
+
 test('should_never_trade_an_exact_pair_for_two_looser_ones', () => {
   // Pairing to raise the count would give A to b and B to a (each 67% alike) instead of A to a
   // (identical). The most alike pair is made first; b and B are different fees and stay apart.
