@@ -8,7 +8,7 @@ to whoever builds the reader.
   have a stored fee document.
 - Excluded: every institution that was used to tune or
   check today's system (the 62-bank answer key, the 8-bank cohort, weekly live-check banks and
-  banks audited by hand).
+  banks audited by hand, which includes every institution in a state audit's key).
 - Frost Bank and Space Coast Credit Union were excluded until 2026-12-07 (see the 2026-11-21 draw);
   from then on no institution is left out for its name (James, 2026-12-07).
 - The random seed and the rule are stored in `sealed.key_sets`, so anyone can repeat the draw.

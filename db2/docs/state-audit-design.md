@@ -15,8 +15,8 @@ what we find, and how the same method runs again on the next state.
 ## First state: Oregon (James, 2026-12-07)
 Texas was picked first, then dropped the same day for its size: 456 banks and 472 credit unions
 with a branch there, so one full run would cost far more than the spend left under the cap.
-Oregon has 33 banks with an Oregon branch (FDIC, read 2026-12-07) and 60 credit unions (NCUA call
-report, June 2026), 93 in all; the frozen list in step 0 is the count of record. No institution is
+Oregon has 33 banks with an Oregon branch (FDIC BankFind branch data, read 2026-12-07) and 60
+credit unions with an Oregon branch (NCUA call report branch file, June 2026), 93 in all; the frozen list in step 0 is the count of record. No institution is
 left out (James, 2026-12-07): Frost Bank and Space Coast Credit Union, once excluded, are audited
 like any other wherever they have a branch.
 
@@ -135,14 +135,24 @@ Measured by Deming, written in the findings report:
 Each step names who does it. "Claude" means a session that does not build or tune the reader.
 
 0. **Pick the state and freeze its universe** (James picks; Claude builds the list). The universe
-   is every open bank and credit union with at least one branch in the state, from the FDIC and
-   NCUA public lists, dated. Institutions in the sealed key stay in the universe but are never put
+   is every open bank and credit union with at least one branch in the state, dated:
+   - banks: FDIC BankFind branch data (`/banks/locations`, state = the state) for the bank list,
+     and its institution data for name, web address and home state; open means listed on the day
+     it is read;
+   - credit unions: the latest NCUA quarterly call report, its branch file ("Credit Union Branch
+     Information", the branch's physical state), with `FOICU` for the home state and `FS220D`
+     account 891 for the web address; open means in that quarter's report.
+   Ids: a bank's FDIC cert; a credit union's NCUA charter number plus 10,000,000, so the two never
+   meet. These are not DB1's ids; the final-production check maps DB1's institutions to them by
+   cert and charter number. Each home page is opened once in step 0; one that does not answer, or
+   is missing, is listed for a person to fill in before step 1. Institutions in the sealed key stay in the universe but are never put
    in the state key or used for fixes (no one tunes on a sealed institution); the report lists them
    as "judged by the sealed key". The loader is the first piece of Hoovie, in plain code like Atlas
    and Hamilton, and it loads branches by county, which the second phase needs anyway. Branches, not headquarters, because a report compares a bank with the
    competitors in its own counties, national banks included. A national bank is keyed once and
    reused by every later state. Written to `state-audits/<state>/universe.json` (id, name, charter,
-   home page, branch counties).
+   regulator id, home page, home state, branch counties). The repository is public: the universe
+   file and findings reports (which quote only public fee schedules) live there; keys never do.
 1. **Find and fetch** (Magellan, through Atlas with `--institutions`). This is a live run from a
    machine that can reach bank websites (James's Mac; the 2026-11-21 key was built where that was
    not possible, from DB1's stored copies). The first step of the run confirms it can fetch; if it
@@ -161,7 +171,8 @@ Each step names who does it. "Claude" means a session that does not build or tun
    Builders first search the institution's own site for its fee documents without seeing
    Magellan's list, then key what they find, so a document Magellan missed still counts.
 4. **First run, frozen** (Atlas). One full run of the current DB2 on the state before any change,
-   scored once before anyone reads a miss or an extra.
+   scored once before anyone reads a miss or an extra. The step audit is changed here, before the
+   run, to accept `state` keys.
    Deming scores it and runs the step audit (`src/deming-audit`), which puts every lost key line
    at the first step that lost it and every extra fee at the step it came from.
 5. **Review the misses and extras** (independent Claude reviewers, as for the 273 extras of
@@ -240,10 +251,16 @@ report's layout, within the rules above.
    from the key, not from DB2; it needs re-keying whenever a document changes, and it does not
    exist in sampled states. (b) DB2 alone decides: the audit measures precision, every wrong fee
    found is fixed in the agent and re-run, and the bar is a precision number (for example 99%), not
-   100%. Recommended: (a) for the first state only, so the first banker-facing state is fully
-   true, then (b) once a state passes on its own.
+   100%. Recommended: (a), with no switch: the gate is data, applying to an institution exactly
+   when a `state` key exists for its current document. A newer document than the keyed one holds
+   that institution's fees until it is re-keyed. Institutions in the sealed key have no state key,
+   so they fall under (b) and are reported apart from the 100% target. Under (a), sampled states
+   keep the gate only for the institutions drawn.
 2. **How many institutions a person confirms in the state key.** The key rule says a key counts
    only once a person has checked 20% of its institutions: about 19 for Oregon, line by line. A smaller fixed sample (say 10) cuts his hours but makes the key a weaker
    yardstick.
 3. The median tolerance ($1 or 5% proposed).
-4. Spend for Oregon past the current cap.
+4. Spend: James raised the cap to $500 for Oregon (2026-12-07). Past runs cost about $0.50 per
+   institution (62 practice institutions, about $30 a run), which puts two Oregon runs near $90;
+   that is an estimate until step 1 shows how many documents each institution has. The other DB2
+   work spends from the same cap, so the remaining money is shared.
