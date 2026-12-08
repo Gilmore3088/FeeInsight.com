@@ -27,7 +27,8 @@ open issues, PRs and `main` for the same outcome, and reuse or explicitly supers
   local checks pass. Merge `main` into a branch only for a conflict, a change it depends on (a
   version number or a shared check its gates use), or a new migration: a PR that adds one always
   merges `main` and re-runs `migration-version-kill` before merging, since a clashing number shows
-  no conflict.
+  no conflict. A draft PR runs no CI; marking it ready runs the full suite once, and a merge made
+  before `main` moves reuses that result (`docs/project/ci-lifecycle.md`).
 - A review finding the PR can fix is fixed in that PR before merge. Anything else becomes a
   checklist line on the issue for its root cause, or on the tracker if no such issue exists. A new
   issue is opened only for a new root cause (James, 2026-10-19; DECISIONS). There is one tracker
