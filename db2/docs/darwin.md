@@ -135,9 +135,13 @@ Three rules in plain code, applied to every verdict whatever the model said:
   a kept business row whose document, type, price, unit, recorded product and name (audience words
   such as "Business" or "Consumer" left out, in any order) match a kept consumer row is rejected as
   `twin`: a fee for personal and business customers at one price is one fee for both (James,
-  2026-12-07; the key keeps one "both" line). Rows of one audience still never join (two headings
-  may be two fees), nor rows whose names differ by any other word ("Paid", "Returned"), nor fees on
-  the deposit account itself. The consumer row is kept when both print the name equally well
+  2026-12-07; the key keeps one "both" line). The conditions must match too. Rows of one audience
+  still never join (two headings may be two fees), nor rows whose names differ by any other word or
+  letter ("Paid", "Returned", "Box A"), nor prices that vary (any two would look alike), nor a row
+  whose audience prints the same name at another price (its own tiers), nor checks and card
+  replacement (where "Business" may name another product), nor fees on the deposit account itself.
+  Left open: when the reprint rule already took the consumer row, its business row stays (a fee
+  counted twice, never one lost). The consumer row is kept when both print the name equally well
   (`repeatsOf` in `src/fees/twins.ts`).
 
 ## Corrections

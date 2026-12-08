@@ -94,27 +94,54 @@ const AUDIENCE_WORDS = new Set(['business', 'consumer', 'personal', 'commercial'
 // for one audience, and the reader cannot tell a repeat from two fees there.
 const AUDIENCE_PAIR = new Set(['consumer|business', 'business|consumer']);
 
+// Families where "Personal" or "Business" may name the product itself ("Business Checks" are
+// another check order, "Commercial Debit Card" another card), so audience words prove nothing.
+const PRODUCT_AUDIENCE_FAMILIES = new Set(['counter_check', 'card_replacement']);
+
+/** The words of a name for the repeat rule: every word and letter ("Box Size A" is not "Box Size
+ * B"), audience words and filler left out, each once, in any order. */
+const repeatWords = (name: string) =>
+  [...new Set(plain(name).split(' ').filter((w) => w && !FILLER.has(w) && !AUDIENCE_WORDS.has(w)))].sort();
+
 /** The key two repeats in one document share: the document, the type, the price, the unit, the
- * product and the words of the name without audience words, in any order. Null when no word is
- * left, and for a fee on the deposit account itself (monthly maintenance, minimum balance, dormant,
- * early closure): a business account's fee is another account's fee. */
+ * product, the conditions and the words of the name without audience words, in any order. Null
+ * when no word is left; for a price that varies (any two would look alike); for a family where an
+ * audience word may name the product; and for a fee on the deposit account itself (monthly
+ * maintenance, minimum balance, dormant, early closure): a business account's fee is another
+ * account's fee. */
 export function repeatKey(family: string | undefined, record: FeeRecord): string | null {
-  const words = nameWords(record.feeName).filter((w) => !AUDIENCE_WORDS.has(w));
-  if (!family || !words.length || (ACCOUNT_FEE_FAMILIES as readonly string[]).includes(family)) return null;
+  const words = repeatWords(record.feeName);
+  if (!family || !words.length || record.priceKind === 'varies' || PRODUCT_AUDIENCE_FAMILIES.has(family)
+    || (ACCOUNT_FEE_FAMILIES as readonly string[]).includes(family)) return null;
   return [record.institutionId, record.sourceDocumentId, family, priceKey(record), record.unit,
-    plain(record.product ?? ''), words.join(' ')].join('|');
+    plain(record.product ?? ''), plain(record.conditions ?? ''), words.join(' ')].join('|');
 }
+
+/** The name of a row for the tier test: its repeat words, with the document and family. */
+const tierKey = (family: string | undefined, r: FeeRecord) =>
+  [r.institutionId, r.sourceDocumentId, family, r.audience, repeatWords(r.feeName).join(' ')].join('|');
 
 /** Repeats, plain code: one fee printed in one document once for consumers and once for business,
  * with the same type, price, unit, product and name, the name read without audience words and in
  * any order ("Business NSF Fee" and "Consumer NSF Fee"). A fee for personal and business customers
  * at one price is one fee (audience "both", James 2026-12-07), so the second row is a repeat. Rows
- * of one audience, and rows whose names differ by any other word ("Paid" and "Returned"), stay apart.
+ * of one audience, rows whose names or conditions differ ("Paid" and "Returned"), prices that vary,
+ * and a row whose audience prints the same name at another price (its own tiers) stay apart.
  * For each row, the index of the row it repeats, or null; the row kept is the one that prints the
  * fee's own name, then the shorter quote, then the consumer row, so the result does not depend on
  * the order rows came in. */
 export function repeatsOf<T>(items: T[], view: (t: T) => View): (number | null)[] {
-  const groups = grouped(items, view, (v) => repeatKey(v.family, v.record), (member, row) =>
+  // A row whose audience prints the same name at more than one price has its own tiers ("$30 for
+  // the 1st-3rd item, $36 after"): it is not the other audience's fee, so it never joins.
+  const prices = new Map<string, Set<string>>();
+  for (const it of items) {
+    const v = view(it);
+    if (!v) continue;
+    const k = tierKey(v.family, v.record);
+    prices.set(k, (prices.get(k) ?? new Set()).add(priceKey(v.record)));
+  }
+  const tiered = (v: NonNullable<View>) => (prices.get(tierKey(v.family, v.record))?.size ?? 0) > 1;
+  const groups = grouped(items, view, (v) => (tiered(v) ? null : repeatKey(v.family, v.record)), (member, row) =>
     AUDIENCE_PAIR.has(`${member.audience}|${row.audience}`));
   const rec = (k: number) => view(items[k])!.record;
   return pointTo(items, groups, (g) => [...g].sort((a, b) => {

@@ -148,4 +148,17 @@ test('should_never_join_rows_of_one_document_that_may_be_two_fees', () => {
   assert.equal(two(c, { ...b, feeName: 'NSF Fee Returned', quote: 'NSF Fee Returned $30.00' }), 2, 'another word in the name');
   assert.equal(two(c, { ...b, product: 'Business Checking' }), 2, 'a product on one row only');
   assert.equal(two({ ...c, product: 'Checking' }, { ...b, product: 'Checking' }, 'monthly_maintenance'), 2, 'an account fee');
+  const varies = { priceKind: 'varies' as const, amountUsd: null };
+  assert.equal(two({ ...c, ...varies, feeName: 'Research', conditions: '$25 per hour' }, { ...b, ...varies, feeName: 'Business Research', conditions: '$40 per hour' }, 'research_copy'), 2, 'a price that varies');
+  assert.equal(two(c, { ...b, conditions: 'per item over 20' }), 2, 'other conditions');
+  assert.equal(two({ ...c, feeName: 'Box Size A', quote: 'Box Size A $30.00' }, { ...b, feeName: 'Business Box Size B', quote: 'Box Size B $30.00' }, 'safe_deposit_box'), 2, 'a letter names the box');
+  assert.equal(two({ ...c, feeName: 'Personal Checks', quote: 'Personal Checks $30.00' }, { ...b, feeName: 'Business Checks', quote: 'Business Checks $30.00' }, 'counter_check'), 2, 'the audience word names the product');
+  assert.equal(two({ ...c, feeName: 'Personal Debit Card Replacement', quote: 'Personal Debit Card Replacement $30.00' }, { ...b, feeName: 'Commercial Debit Card Replacement', quote: 'Commercial Debit Card Replacement $30.00' }, 'card_replacement'), 2);
+});
+
+test('should_not_join_a_business_row_that_has_its_own_tiers', () => {
+  const od = (audience: string, amountUsd: number, conditions: string | null = null) =>
+    v({ feeName: 'Overdraft Fee', quote: `Overdraft Fee $${amountUsd}.00`, amountUsd, audience, conditions }, 'overdraft');
+  const out = markTwins([od('consumer', 30), od('business', 30), od('business', 36)]);
+  assert.equal(keptFeeLines(out).length, 3);
 });
