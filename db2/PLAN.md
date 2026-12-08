@@ -793,3 +793,32 @@ key and Knox (knox-prompt-12): a fee at one price and unit for both personal and
 line, audience "both"; a number of free uses of a priced fee is that fee's condition. Today's run
 (atlas-2026-12-07T14-32-58-455Z) against the rebuilt key, before the two rules: P 91.2% R 84.5%
 C 98.3%. Ameris (80) and Liberty (1175) still need their PDFs saved by hand.
+
+## Oregon state audit (2026-12-07 to 08; design `docs/state-audit-design.md`, #3084)
+James: narrow to one state, make it completely true, then sell there. Texas (928 institutions) was
+dropped for cost; Oregon first. Cap and pause raised to $500 for Oregon's two baseline runs (#3084).
+No institution is left out (Frost and Space Coast exclusion lifted). The audit checks every
+pipeline step's output against something that step did not make, then the final data.
+
+- **Step 0, done:** `state-audits/or/universe.json` (Hoovie's first piece, #3085): 33 banks with an
+  Oregon branch (FDIC BankFind, 2026-12-08) and 60 credit unions (NCUA call report, June 2026).
+  Ids: FDIC cert; NCUA charter + 10,000,000 (not DB1 ids). Person corrections with source in
+  `state-audits/or/corrections.json` (#3089): Zions -> tcboregon.com (unconfirmed); OPC FCU and
+  Radio Cab CU not covered (no website); Davidson Trust not covered (trust, out of scope).
+  Still to do: the Deming scoring session marks which institutions are in the sealed key.
+- **Step 1, fetch:** run folder `~/code/active/feeinsight-db2-runs/oregon/` (institutions.json,
+  magellan/, magellan-run-*.log). Run 1 ($2.63): 66 of 93 with documents (317: 115 PDF, 202 pages;
+  38 with a real fee schedule as main source), 18 blocked, 4 down, 2 none found. Fixes from it
+  (#3088): 429 is busy; a 401/403 on robots.txt means no rules (RFC 9309, James 2026-12-08), the
+  page decides. Run 2 (after #3088, #3089) in progress at this writing.
+  Findings for the step-by-step report: Zions' FDIC address is the holding company (a CRA page
+  was stored; run 2 found nothing at tcboregon.com, not yet looked at); Bank of America stored
+  only product pages, missing its fee schedule.
+- **Next:** James saves PDFs for sites that refuse on their pages (`--supplied-files`, layout in
+  `src/atlas/supplied.ts`); step 2 Rosetta; step 3 the Oregon key by independent Claude builders
+  who search each site themselves and key from the original documents; the step audit accepts
+  `state` keys (not yet built); step 4 the frozen first run (about $45) is the baseline.
+- **Open for James:** key as publish gate or not (design decision 1); how many institutions a
+  person confirms (decision 2); median tolerance.
+- **Parked (outreach):** James, 2026-12-08: once production ready, a campaign to institutions
+  without a fetchable schedule: submit your fee schedule PDF, get a free report and 7 days' access.
