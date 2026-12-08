@@ -26,8 +26,8 @@ if (!state || !/^[A-Z]{2}$/.test(state) || !values['ncua-dir'] || !values.out) {
 async function fdicAll<T>(endpoint: string, filter: string, fields: string): Promise<T[]> {
   const rows: T[] = [];
   for (let offset = 0; ; offset += FDIC_PAGE) {
-    const url = `${FDIC_API}/${endpoint}?filters=${encodeURIComponent(filter)}&fields=${fields}`
-      + `&limit=${FDIC_PAGE}&offset=${offset}`;
+    const url = `${FDIC_API}/${endpoint}?filters=${encodeURIComponent(filter)}`
+      + `&fields=${fields}&limit=${FDIC_PAGE}&offset=${offset}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`FDIC ${endpoint} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const body = await res.json() as { data: { data: T }[]; meta: { total: number } };
@@ -60,8 +60,11 @@ try {
       banks: { from: `${FDIC_API}/locations and /institutions`, readAt, branchRows: locations.length, banks: certs.length },
       creditUnions: { from: 'NCUA call report: Credit Union Branch Information, FOICU, FS220D', cycleDate: cycle },
     },
-    counts: { banks, creditUnions: universe.length - banks, total: universe.length,
-      noHomePage: universe.filter((e) => !e.homeUrl).length },
+    counts: {
+      banks, creditUnions: universe.length - banks, total: universe.length,
+      noHomePage: universe.filter((e) => !e.homeUrl).length,
+      noHomeState: universe.filter((e) => !e.headquartersState).length,
+    },
     institutions: universe,
   };
   writeFileSync(values.out, JSON.stringify(out, null, 2) + '\n');

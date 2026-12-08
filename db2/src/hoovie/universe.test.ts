@@ -66,6 +66,15 @@ test('credit unions come from the branch file, with their web address from FS220
   ]);
 });
 
+test('a byte-order mark does not hide the first column', () => {
+  assert.deepEqual(parseCsv('\uFEFF"CU_NUMBER"\n"1"\n'), [{ CU_NUMBER: '1' }]);
+});
+
+test('an NCUA file without a needed column is an error', () => {
+  const branches = parseCsv('"CU_NUMBER","CU_NAME","PhysicalAddressStateCode","PhysicalAddressCountyName2"\n"1","A","OR","Lane"\n');
+  assert.throws(() => creditUnionsInState('OR', branches, parseCsv('"CU_NUMBER"\n"1"\n'), []), /FOICU has no column STATE/);
+});
+
 test('the state universe holds banks then credit unions, and no id twice', () => {
   const branches = parseCsv('"CU_NUMBER","CU_NAME","PhysicalAddressStateCode","PhysicalAddressCountyName2"\n"1","One CU","OR","Lane"\n');
   const u = stateUniverse('OR', { locations, institutions }, { branches, foicu: [], fs220d: [] });

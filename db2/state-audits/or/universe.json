@@ -1,10 +1,10 @@
 {
   "state": "OR",
-  "builtAt": "2026-12-08T03:34:21.801Z",
+  "builtAt": "2026-12-08T03:37:23.604Z",
   "sources": {
     "banks": {
       "from": "https://api.fdic.gov/banks/locations and /institutions",
-      "readAt": "2026-12-08T03:34:21.801Z",
+      "readAt": "2026-12-08T03:37:23.604Z",
       "branchRows": 718,
       "banks": 33
     },
@@ -17,7 +17,8 @@
     "banks": 33,
     "creditUnions": 60,
     "total": 93,
-    "noHomePage": 3
+    "noHomePage": 3,
+    "noHomeState": 0
   },
   "institutions": [
     {

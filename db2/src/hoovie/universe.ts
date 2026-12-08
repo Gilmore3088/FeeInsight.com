@@ -47,6 +47,7 @@ export function parseCsv(text: string): CsvRow[] {
   if (field !== '' || row.length) { row.push(field); records.push(row); }
   const [header, ...rest] = records;
   if (!header) return [];
+  header[0] = header[0].replace(/^\uFEFF|^ï»¿/, ''); // a byte-order mark, read as UTF-8 or latin1
   return rest.map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? '').trim()])));
 }
 
@@ -72,7 +73,9 @@ export function banksInState(locations: FdicLocation[], institutions: FdicInstit
   const branches = new Map<number, FdicLocation[]>();
   for (const l of locations) branches.set(Number(l.CERT), [...(branches.get(Number(l.CERT)) ?? []), l]);
   const missing = [...branches.keys()].filter((c) => !byCert.has(c));
-  if (missing.length) throw new Error(`FDIC branches whose bank is not in the institution list: certs ${missing.join(', ')}`);
+  if (missing.length) {
+    throw new Error(`FDIC branches whose bank is not in the institution list: certs ${missing.join(', ')}`);
+  }
   return [...branches.entries()].sort(([a], [b]) => a - b).map(([cert, ls]) => {
     const inst = byCert.get(cert)!;
     return {
@@ -83,8 +86,21 @@ export function banksInState(locations: FdicLocation[], institutions: FdicInstit
   });
 }
 
+/** A file with rows but without a needed column is an error, so a column never empties quietly. */
+function requireColumns(file: string, rows: CsvRow[], columns: string[]): void {
+  if (!rows.length) return;
+  const missing = columns.filter((c) => !(c in rows[0]));
+  if (missing.length) throw new Error(`NCUA ${file} has no column ${missing.join(', ')}`);
+}
+
 /** Credit unions with a branch in the state, from the call report's branch, FOICU and FS220D files. */
-export function creditUnionsInState(state: string, branchRows: CsvRow[], foicu: CsvRow[], fs220d: CsvRow[]): UniverseEntry[] {
+export function creditUnionsInState(
+  state: string, branchRows: CsvRow[], foicu: CsvRow[], fs220d: CsvRow[],
+): UniverseEntry[] {
+  requireColumns('branch file', branchRows,
+    ['CU_NUMBER', 'CU_NAME', 'PhysicalAddressStateCode', 'PhysicalAddressCountyName2']);
+  requireColumns('FOICU', foicu, ['CU_NUMBER', 'STATE']);
+  requireColumns('FS220D', fs220d, ['CU_NUMBER', 'Acct_891']);
   const inState = branchRows.filter((r) => r.PhysicalAddressStateCode === state);
   const byCu = new Map<string, CsvRow[]>();
   for (const r of inState) byCu.set(r.CU_NUMBER, [...(byCu.get(r.CU_NUMBER) ?? []), r]);
