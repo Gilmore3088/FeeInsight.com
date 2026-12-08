@@ -124,3 +124,28 @@ test('should_tell_the_model_about_thresholds_neighbouring_cells_service_fees_and
   assert.match(SYSTEM_PROMPT, /Never reject a fee for looking like\s+another fee/);
   assert.match(SYSTEM_PROMPT, /privately owned ATM\) is not a deposit account's monthly_maintenance/);
 });
+
+// Repeats in one document: a consumer row and a business row of one fee are one fee ("both").
+
+test('should_join_a_consumer_and_a_business_row_of_one_fee_in_one_document', () => {
+  const consumer = v({ feeName: 'Consumer Non-Sufficient Funds (NSF), return or paid', quote: 'Consumer Non-Sufficient Funds (NSF), return or paid $30.00' }, 'nsf');
+  const business = v({ feeName: 'Business Non-Sufficient Funds (NSF), return or paid', quote: 'Business Non-Sufficient Funds (NSF), return or paid $30.00', audience: 'business' }, 'nsf');
+  const marked = markTwins([consumer, business]);
+  assert.deepEqual(marked.map((x) => x.reason), ['confirmed', 'twin']);
+  assert.match(marked[1].note, /for consumers and again for business/);
+  assert.deepEqual(markTwins([business, consumer]).map((x) => x.reason), ['twin', 'confirmed'], 'whatever order they came in');
+  const box = (feeName: string, audience: string) => v({ feeName, quote: `${feeName} $25.00`, amountUsd: 25, audience }, 'safe_deposit_box');
+  assert.equal(keptFeeLines(markTwins([box('Safe Deposit Box - Key Replacement', 'consumer'), box('Safe Deposit Box Key Replacement', 'business')])).length, 1);
+});
+
+test('should_never_join_rows_of_one_document_that_may_be_two_fees', () => {
+  const two = (a: Partial<FeeRecord>, b: Partial<FeeRecord>, family = 'nsf') => keptFeeLines(markTwins([v(a, family), v(b, family)])).length;
+  const c = { feeName: 'NSF Fee', quote: 'NSF Fee $30.00' }, b = { ...c, audience: 'business' };
+  assert.equal(two(c, { ...c, quote: 'NSF Fee, each $30.00' }), 2, 'one audience: may be two headings');
+  assert.equal(two(c, { ...b, sourceDocumentId: 9 }), 2, 'another document: the reprint rule decides');
+  assert.equal(two(c, { ...b, amountUsd: 35, quote: 'NSF Fee $35.00' }), 2, 'another price');
+  assert.equal(two(c, { ...b, unit: 'per_day' }), 2, 'another unit');
+  assert.equal(two(c, { ...b, feeName: 'NSF Fee Returned', quote: 'NSF Fee Returned $30.00' }), 2, 'another word in the name');
+  assert.equal(two(c, { ...b, product: 'Business Checking' }), 2, 'a product on one row only');
+  assert.equal(two({ ...c, product: 'Checking' }, { ...b, product: 'Checking' }, 'monthly_maintenance'), 2, 'an account fee');
+});

@@ -6,7 +6,8 @@
 // two rows that name different audiences. This rule leaves other families alone: one account can
 // carry two different overdraft or NSF fees at the same price. Separately, any fee printed again
 // in another document of the institution, with the same type, price and name, is one fee
-// (reprintsOf).
+// (reprintsOf). And a fee printed in one document for consumers and again for business, with the
+// same type, price, unit, product and name words, is one fee (repeatsOf).
 
 import { priceKey, type FeeRecord } from './record.ts';
 import { ACCOUNT_FEE_FAMILIES } from './families.ts';
@@ -84,6 +85,42 @@ export function reprintsOf<T>(items: T[], view: (t: T) => View): (number | null)
   return pointTo(items, groups, (g) => [...g].sort((a, b) => {
     const [x, y] = [standing(rec(a)), standing(rec(b))];
     return x[0] - y[0] || x[1] - y[1] || g.indexOf(a) - g.indexOf(b);
+  })[0]);
+}
+
+// Audience words: "Business NSF Fee" and "Consumer NSF Fee" name one fee for two audiences.
+const AUDIENCE_WORDS = new Set(['business', 'consumer', 'personal', 'commercial', 'account', 'accounts']);
+// Only a consumer row and a business row join: one schedule can print a fee under two headings
+// for one audience, and the reader cannot tell a repeat from two fees there.
+const AUDIENCE_PAIR = new Set(['consumer|business', 'business|consumer']);
+
+/** The key two repeats in one document share: the document, the type, the price, the unit, the
+ * product and the words of the name without audience words, in any order. Null when no word is
+ * left, and for a fee on the deposit account itself (monthly maintenance, minimum balance, dormant,
+ * early closure): a business account's fee is another account's fee. */
+export function repeatKey(family: string | undefined, record: FeeRecord): string | null {
+  const words = nameWords(record.feeName).filter((w) => !AUDIENCE_WORDS.has(w));
+  if (!family || !words.length || (ACCOUNT_FEE_FAMILIES as readonly string[]).includes(family)) return null;
+  return [record.institutionId, record.sourceDocumentId, family, priceKey(record), record.unit,
+    plain(record.product ?? ''), words.join(' ')].join('|');
+}
+
+/** Repeats, plain code: one fee printed in one document once for consumers and once for business,
+ * with the same type, price, unit, product and name, the name read without audience words and in
+ * any order ("Business NSF Fee" and "Consumer NSF Fee"). A fee for personal and business customers
+ * at one price is one fee (audience "both", James 2026-12-07), so the second row is a repeat. Rows
+ * of one audience, and rows whose names differ by any other word ("Paid" and "Returned"), stay apart.
+ * For each row, the index of the row it repeats, or null; the row kept is the one that prints the
+ * fee's own name, then the shorter quote, then the consumer row, so the result does not depend on
+ * the order rows came in. */
+export function repeatsOf<T>(items: T[], view: (t: T) => View): (number | null)[] {
+  const groups = grouped(items, view, (v) => repeatKey(v.family, v.record), (member, row) =>
+    AUDIENCE_PAIR.has(`${member.audience}|${row.audience}`));
+  const rec = (k: number) => view(items[k])!.record;
+  return pointTo(items, groups, (g) => [...g].sort((a, b) => {
+    const [x, y] = [standing(rec(a)), standing(rec(b))];
+    const audience = Number(rec(a).audience !== 'consumer') - Number(rec(b).audience !== 'consumer');
+    return x[0] - y[0] || x[1] - y[1] || audience || g.indexOf(a) - g.indexOf(b);
   })[0]);
 }
 
