@@ -23,7 +23,7 @@ Budgets per institution: 6 model calls (`MAX_TURNS`), 25 page and file requests 
 robots.txt reads are not counted), 3 site map files, and for the deeper search 6 more site map
 files (`MAX_DEEP_SITEMAPS`), 3 pages (`MAX_DEEP_PAGES`) and 20 links shown (`MAX_DEEP_LINKS`),
 all inside the same 25 fetches and 6 model calls. The run's spend is held by the wrapper's cap
-($400) and a run budget (`--budget-usd`, at most the $400 pause point) set as the wrapper's pause
+($500) and a run budget (`--budget-usd`, at most the $500 pause point) set as the wrapper's pause
 point. Every call is in the ledger with agent `magellan`.
 
 ## How it finds (the tiers in `docs/sources.md`)

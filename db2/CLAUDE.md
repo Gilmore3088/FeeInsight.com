@@ -30,7 +30,8 @@ what is next, is in `PLAN.md`: read it first and update it at the end of every m
 - Every number has a source. A fee is kept only if its exact quote appears in the stored
   document text and its amount appears in that quote. Plain code checks this, not a model.
 - Never fake records, counts or results. If a number is unknown, say so.
-- Never feature or audit Frost Bank or Space Coast Credit Union.
+- No institution is left out of an audit. Frost Bank and Space Coast Credit Union, once excluded,
+  are audited like any other (James, 2026-12-07).
 - One model wrapper with a hard spend cap. Spend above the cap needs James's yes.
 
 ## How work runs
