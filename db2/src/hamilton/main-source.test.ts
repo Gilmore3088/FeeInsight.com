@@ -92,7 +92,7 @@ test('should_keep_a_reprinted_fee_on_the_main_source_even_when_darwin_kept_the_o
   assert.deepEqual(r.setAside.map((s) => s.verdict.record.sourceDocumentId), [20]);
 });
 
-test('should_break_a_tie_by_more_fee_families_then_magellans_primary_then_the_lower_id', () => {
+test('should_break_a_tie_by_more_fee_families_and_choose_a_publishing_primary_then_the_lower_id', () => {
   const r = choose([v(1, 10, 'overdraft'), v(1, 10, 'overdraft'), v(1, 20, 'overdraft'), v(1, 20, 'nsf')]);
   assert.equal(mainOf(r, 1).sourceDocumentId, 20);
   assert.match(mainOf(r, 1).why, /most fee families/);
@@ -204,4 +204,18 @@ test('should_flip_the_choice_once_a_person_confirms_the_scanned_pages', () => {
   assert.equal(basis.at, NOW.toISOString());
   assert.equal(basis.ocrConfirmations, 2);
   assert.notEqual(basis.ocrConfirmationsHash, choiceBasis({ now: NOW }).ocrConfirmationsHash);
+});
+
+test('should_list_an_all_held_primarys_fees_as_waiting_when_a_smaller_document_is_chosen', () => {
+  const verdicts = [v(1, 10, 'nsf', { page: 1 }), v(1, 20, 'atm')];
+  const r = choose(verdicts, { 10: { role: 'primary', ocrPages: [1] }, 20: {} });
+  assert.equal(mainOf(r, 1).sourceDocumentId, 20);
+  assert.deepEqual(r.waiting.map((h) => h.reasons.includes(WAITING)), [true]);
+});
+
+test('should_not_credit_magellans_primary_in_why_when_every_candidate_is_all_held', () => {
+  const verdicts = [v(1, 10, 'nsf', { page: 1 }), v(1, 20, 'atm', { page: 1 })];
+  const r = choose(verdicts, { 10: { role: 'primary', ocrPages: [1] }, 20: { ocrPages: [1] } });
+  assert.equal(mainOf(r, 1).sourceDocumentId, 10);
+  assert.doesNotMatch(mainOf(r, 1).why, /\(0 fees publishable/);
 });

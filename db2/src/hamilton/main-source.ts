@@ -73,7 +73,7 @@ function better(a: CandidateCounts, b: CandidateCounts): number {
 
 function why(best: CandidateCounts, next: CandidateCounts | undefined): string {
   if (!next) return 'the only document with kept fees';
-  if (best.primary && !next.primary) return `Magellan's primary source (${best.publishable} fees publishable, next ${next.publishable})`;
+  if (best.primary && !next.primary && best.publishable > 0) return `Magellan's primary source (${best.publishable} fees publishable, next ${next.publishable})`;
   const tied: string[] = [];
   for (const k of ORDER) {
     if (best[k] !== next[k]) {

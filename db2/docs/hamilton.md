@@ -38,7 +38,7 @@ after Darwin and before Deming's score:
    Otherwise, or with no primary among the candidates, it is the one with the most fees Hamilton
    would publish today: a fee held (a flag waiting on James, an unconfirmed scanned page, an old or
    unknown fetch date) does not count. On a tie: most fees kept, then more fee families, then the
-   lower document id. The practice key is never read: it is only for scoring. So an institution
+   primary, then the lower document id. The practice key is never read: it is only for scoring. So an institution
    whose primary or largest document is all held still publishes from another one.
 3. Fees Darwin kept from the institution's other documents are set aside with the reason
    `not_main_source`. They are listed in the run folder (`not-main-source.json`, with the main
