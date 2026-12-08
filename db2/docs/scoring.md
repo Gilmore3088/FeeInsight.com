@@ -139,11 +139,14 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
 - A line with no family, a name made only of filler words, or a name that is only a family name
   gets no fee-name test. A generic name pairs only when the quotes are the same printed line (from
   the start of a cell), and a quote that starts inside another fee's name is not.
+- Open (2026-12-08): the older fee-name test pairs a two-word name found anywhere in a run-on key
+  quote at the same price and family, so "Domestic Outgoing" pairs with a key line "Domestic
+  Incoming Wire" whose quote runs on into the outgoing row. Not changed yet.
 - Same-line-2 (2026-12-08): besides a generic name, a fragment name cut from a two-column row
   ("4x2", "Overnight") pairs on the same printed line at the same price and family when every word
   of it beyond the family's own is in the key line's name. A fragment of a different fee at the
-  same price ("Returned" beside "Paid", "Domestic Outgoing" beside "Domestic Incoming", "Business"
-  beside "Consumer") holds a word the key's name lacks and stays an extra (`sameLineFragment` in `score.ts`).
+  same price ("Returned" beside "Paid", "Outgoing" beside "Incoming", "Business" beside "Consumer",
+  "5x5" beside "3x5") holds a word the key's name lacks and stays an extra (`sameLineFragment` in `score.ts`).
 - A fee judged against a key line with no scorable price is never a match and never adds to
   recall; it only leaves the precision count.
 - A key quote that holds only the price, with no fee words, cannot be matched by the fee-name test;

@@ -199,7 +199,7 @@ export function quotedSameLine(r: FeeLine, k: FeeLine, acrossColumns = false): b
  * same printed line when it says which fee it is: a generic name (family words only) on a line
  * starting at a cell, or a name whose every word beyond the family's own is in the key line's
  * name, which may also start right after another column's price. A fragment of a different fee at
- * the same price ("Returned" beside "Paid", "Domestic Outgoing" beside "Domestic Incoming",
+ * the same price ("Returned" beside "Paid", "Outgoing" beside "Incoming", "5x5" beside "3x5",
  * "Business" beside "Consumer") holds a word the key's name lacks, so it never pairs. */
 function sameLineFragment(r: FeeLine, k: FeeLine, family: Family): boolean {
   if (genericName(r, family)) return quotedSameLine(r, k);
