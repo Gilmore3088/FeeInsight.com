@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { markTwins, type Verdict } from '../darwin/check.ts';
 import { decide, type DocumentInfo, type HeldFee } from './rule.ts';
 
-export const MAIN_SOURCE_VERSION = 'main-source-3';
+export const MAIN_SOURCE_VERSION = 'main-source-4';
 
 /** The hold added to a held fee on a document that would outrank the chosen main source once its own
  * holds are lifted (a confirmed page, a decided flag): it waits in held.json, so a person is asked. */
@@ -60,16 +60,20 @@ export function choiceBasis(o: MainSourceOptions): { at: string; ocrConfirmation
 const ORDER = ['publishable', 'kept', 'families'] as const;
 const WORDS = { publishable: 'fees publishable', kept: 'fees kept', families: 'fee families' };
 
-/** Most fees Hamilton would publish (a held fee does not count), then most kept, then more fee
- * families, then Magellan's primary, then the lower id: a fixed order, so the same verdicts always
- * choose the same source. The practice key is never read. */
+/** Magellan's primary source first when it would publish at least one fee (James, 2026-12-08: the
+ * institution's own main schedule, not whichever document is largest), then most fees Hamilton
+ * would publish (a held fee does not count), then most kept, then more fee families, then the
+ * lower id: a fixed order, so the same verdicts always choose the same source. The practice key is
+ * never read. */
 function better(a: CandidateCounts, b: CandidateCounts): number {
+  if (a.primary !== b.primary && (a.primary ? a : b).publishable > 0) return Number(b.primary) - Number(a.primary);
   for (const k of ORDER) if (a[k] !== b[k]) return b[k] - a[k];
   return Number(b.primary) - Number(a.primary) || a.sourceDocumentId - b.sourceDocumentId;
 }
 
 function why(best: CandidateCounts, next: CandidateCounts | undefined): string {
   if (!next) return 'the only document with kept fees';
+  if (best.primary && !next.primary && best.publishable > 0) return `Magellan's primary source (${best.publishable} fees publishable, next ${next.publishable})`;
   const tied: string[] = [];
   for (const k of ORDER) {
     if (best[k] !== next[k]) {

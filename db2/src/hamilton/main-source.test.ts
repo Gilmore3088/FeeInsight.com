@@ -58,7 +58,7 @@ test('should_publish_only_the_document_that_would_publish_the_most_fees_and_set_
   const one = mainOf(r, 1);
   assert.deepEqual([one.sourceDocumentId, one.publishable, one.kept, one.candidates], [10, 2, 2, 2]);
   assert.match(one.why, /most fees publishable/);
-  assert.equal(MAIN_SOURCE_VERSION, 'main-source-3');
+  assert.equal(MAIN_SOURCE_VERSION, 'main-source-4');
 });
 
 test('should_rank_by_fees_hamilton_would_publish_so_an_all_held_source_never_wins', () => {
@@ -92,7 +92,7 @@ test('should_keep_a_reprinted_fee_on_the_main_source_even_when_darwin_kept_the_o
   assert.deepEqual(r.setAside.map((s) => s.verdict.record.sourceDocumentId), [20]);
 });
 
-test('should_break_a_tie_by_more_fee_families_then_magellans_primary_then_the_lower_id', () => {
+test('should_break_a_tie_by_more_fee_families_and_choose_a_publishing_primary_then_the_lower_id', () => {
   const r = choose([v(1, 10, 'overdraft'), v(1, 10, 'overdraft'), v(1, 20, 'overdraft'), v(1, 20, 'nsf')]);
   assert.equal(mainOf(r, 1).sourceDocumentId, 20);
   assert.match(mainOf(r, 1).why, /most fee families/);
@@ -103,17 +103,30 @@ test('should_break_a_tie_by_more_fee_families_then_magellans_primary_then_the_lo
   assert.match(mainOf(r2, 2).why, /lower document id/);
 });
 
-test('should_let_a_document_with_more_fees_beat_magellans_primary_of_the_same_format', () => {
-  const verdicts = [v(1, 10, 'nsf'), v(1, 20, 'nsf'), v(1, 20, 'atm')];
+test('should_choose_magellans_primary_over_a_larger_document_when_the_primary_publishes_a_fee', () => {
+  // A business schedule with more fees does not displace the institution's primary schedule.
+  const verdicts = [v(1, 10, 'nsf'), v(1, 20, 'nsf'), v(1, 20, 'atm'), v(1, 20, 'wire')];
   const r = choose(verdicts, { 10: { role: 'primary', format: 'text_pdf' }, 20: { format: 'text_pdf' } });
-  assert.equal(mainOf(r, 1).sourceDocumentId, 20);
-  assert.equal(mainOf(r, 1).primary, false);
+  assert.equal(mainOf(r, 1).sourceDocumentId, 10);
+  assert.equal(mainOf(r, 1).primary, true);
+  assert.match(mainOf(r, 1).why, /Magellan's primary source \(1 fees publishable, next 3\)/);
+  assert.deepEqual(docIds(r.setAside.map((s) => s.verdict)), [20, 20, 20]);
+});
+
+test('should_fall_back_to_the_most_fees_when_the_primary_would_publish_none', () => {
+  // The primary's only fee is on an unconfirmed scanned page: held, so it publishes nothing today.
+  const verdicts = [v(1, 10, 'nsf', { page: 1 }), v(1, 20, 'nsf'), v(1, 20, 'atm')];
+  const r = choose(verdicts, { 10: { role: 'primary', ocrPages: [1] }, 20: {} });
+  const m = mainOf(r, 1);
+  assert.equal(m.ranked.find((c) => c.sourceDocumentId === 10)!.publishable, 0);
+  assert.equal(m.sourceDocumentId, 20);
+  assert.match(m.why, /most fees publishable/);
 });
 
 test('should_treat_a_fee_web_page_like_any_other_source', () => {
-  // A bank with no PDF schedule beating its PDF: its fee web page has the most fees.
+  // With no primary among the candidates, a fee web page with the most fees beats a PDF.
   const verdicts = [v(1, 10, 'overdraft'), v(1, 20, 'overdraft'), v(1, 20, 'nsf')];
-  const r = choose(verdicts, { 10: { role: 'primary', format: 'text_pdf' }, 20: { format: 'web_page' } });
+  const r = choose(verdicts, { 10: { format: 'text_pdf' }, 20: { format: 'web_page' } });
   assert.equal(mainOf(r, 1).sourceDocumentId, 20);
 });
 
@@ -191,4 +204,18 @@ test('should_flip_the_choice_once_a_person_confirms_the_scanned_pages', () => {
   assert.equal(basis.at, NOW.toISOString());
   assert.equal(basis.ocrConfirmations, 2);
   assert.notEqual(basis.ocrConfirmationsHash, choiceBasis({ now: NOW }).ocrConfirmationsHash);
+});
+
+test('should_list_an_all_held_primarys_fees_as_waiting_when_a_smaller_document_is_chosen', () => {
+  const verdicts = [v(1, 10, 'nsf', { page: 1 }), v(1, 20, 'atm')];
+  const r = choose(verdicts, { 10: { role: 'primary', ocrPages: [1] }, 20: {} });
+  assert.equal(mainOf(r, 1).sourceDocumentId, 20);
+  assert.deepEqual(r.waiting.map((h) => h.reasons.includes(WAITING)), [true]);
+});
+
+test('should_not_credit_magellans_primary_in_why_when_every_candidate_is_all_held', () => {
+  const verdicts = [v(1, 10, 'nsf', { page: 1 }), v(1, 20, 'atm', { page: 1 })];
+  const r = choose(verdicts, { 10: { role: 'primary', ocrPages: [1] }, 20: { ocrPages: [1] } });
+  assert.equal(mainOf(r, 1).sourceDocumentId, 10);
+  assert.doesNotMatch(mainOf(r, 1).why, /\(0 fees publishable/);
 });

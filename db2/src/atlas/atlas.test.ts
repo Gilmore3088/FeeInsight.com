@@ -149,7 +149,7 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   const split = record.score.allSources!.bySource!;
   assert.equal(split.url.own.fees + split.url.other.fees, record.score.allSources!.readerFees);
   // One source per institution: each has one document here, so nothing is set aside.
-  assert.equal(record.versions.mainSource, 'main-source-3');
+  assert.equal(record.versions.mainSource, 'main-source-4');
   assert.equal(record.mainSource!.institutions, 2);
   assert.equal(record.mainSource!.setAside, 0);
   assert.equal(record.mainSource!.waiting, 0);
