@@ -45,6 +45,27 @@ test('should_treat_a_statement_cycle_and_a_month_as_one_unit', () => {
   assert.equal(unitsClash({ unit: 'other' } as FeeLine, { unit: 'per_day' } as FeeLine), false);
 });
 
+test('should_not_clash_two_free_lines_on_unit', () => {
+  const free = { priceKind: 'free', amountUsd: null } as const;
+  assert.equal(unitsClash({ ...free, unit: 'per_month' } as FeeLine, { ...free, unit: 'per_item' } as FeeLine), false);
+  assert.equal(unitsClash({ priceKind: 'flat', amountUsd: 2, unit: 'per_month' } as FeeLine, { priceKind: 'flat', amountUsd: 2, unit: 'per_item' } as FeeLine), true);
+  assert.equal(unitsClash({ ...free, unit: 'per_month' } as FeeLine, { priceKind: 'flat', amountUsd: 2, unit: 'per_item' } as FeeLine), true);
+});
+
+test('should_treat_per_item_and_one_time_as_one_unit_only_for_a_fee_charged_once_to_an_account', () => {
+  const once = { priceKind: 'flat', amountUsd: 25, unit: 'one_time' } as FeeLine;
+  const each = { priceKind: 'flat', amountUsd: 25, unit: 'per_item' } as FeeLine;
+  for (const f of ['ira', 'early_closure', 'dormant'] as const) assert.equal(unitsClash(once, each, f), false, f);
+  for (const f of ['overdraft', 'wire', null] as const) assert.equal(unitsClash(once, each, f), true, String(f));
+  assert.equal(unitsClash(once, { ...each, unit: 'per_month' }, 'ira'), true, 'a monthly IRA fee is another fee');
+});
+
+test('should_match_an_ira_transfer_read_per_item_with_a_key_line_one_time', () => {
+  const key = keyLine({ family: 'ira', feeName: 'IRA Transfer Out', quote: 'IRA Transfer Out: $50.00/transfer', amountUsd: 50, unit: 'one_time' });
+  const reader = readerFee({ family: 'ira', feeName: 'IRA Transfer Out', quote: 'IRA Transfer Out: $50.00/transfer', amountUsd: 50, unit: 'per_item' });
+  assert.equal(counts([key], [reader]).matched, 1);
+});
+
 test('should_never_trade_an_exact_pair_for_two_looser_ones', () => {
   // Pairing to raise the count would give A to b and B to a (each 67% alike) instead of A to a
   // (identical). The most alike pair is made first; b and B are different fees and stay apart.

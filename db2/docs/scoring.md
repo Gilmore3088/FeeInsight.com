@@ -43,7 +43,10 @@ no longer hides a right answer, and no looser wording can make a wrong answer co
    - a different **known** family (overdraft, NSF, monthly maintenance): both sides state one and
      they differ;
    - a different unit, when both sides state one (per item against per day, say). A statement
-     cycle and a month are one unit; a unit of "other" or none is not stated.
+     cycle and a month are one unit; a unit of "other" or none is not stated. Two free lines never
+     differ in unit (no charge is no charge in any period). For a fee charged once to an account
+     (early closure, IRA closing or transfer, dormant or escheat), per item and one time are one
+     unit: documents and readers word that charge either way.
 2. **Same price** (the same kind of price and the same numbers to the cent). The pair is the same
    fee when either
    - the descriptions are alike: their fee names, or their quotes, are at least 60% alike; or
@@ -125,7 +128,8 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
   counterpart that way is not paired with a near-alike line instead (rule 4). A fee filed under
   the wrong family is wrong; the old rule could pair an overdraft fee with an NSF key line at the
   same price.
-- A different stated unit never matches.
+- A different stated unit never matches (except the two cases in rule 1: free lines, and per item
+  against one time for a fee charged once to an account).
 - A line with no family, a name made only of filler words, or a name that is only a family name
   gets no fee-name test. A generic name pairs only when the quotes are the same printed line, and a
   quote that starts inside another fee's name is not.
