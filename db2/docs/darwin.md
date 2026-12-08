@@ -39,11 +39,11 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
    fee in a business and a consumer section, a fee next to another at the same price and a free
    entry are each fees of their own, and a fee is never rejected for looking like another.
 3. **Budget.** Up to 20 fees are checked in one conversation, with at most 3 model calls each.
-   Every call goes through the one model wrapper, with the same $500 cap and $500 pause point as Knox
+   Every call goes through the one model wrapper, with the same cap and pause point as Knox (`docs/model-wrapper.md`)
    and the same ledger file, so the two together stay under the cap. A run also has its own
    budget (`--budget-usd`); fees left when it is spent are rejected as `not_checked`. The run
    budget is compared with the whole ledger total, Knox's spending included, and only when a
-   document starts, so documents already running can take a run a little past it. The $500 cap
+   document starts, so documents already running can take a run a little past it. The cap
    in the wrapper still holds for every call.
 
 ## The reasons

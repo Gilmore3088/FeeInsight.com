@@ -5,6 +5,13 @@ Seeded 2026-10-05 from the project's working memory; earlier decisions were not 
 
 ## 2026-12-08
 
+**DB2 spend cap and pause raised to $550 for Oregon's full second run (DB2).** James, 2026-12-08,
+choosing to read every document over reading only the publishing ones: "i want everythig". Magellan
+now records every fee source (752 Oregon documents, twice the first run), so a full Atlas run was estimated
+at about $80 (run 1 cost $40.39 for 403 documents), and the ledger stood at $435.19, leaving $64.81
+under $500. `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
+`db2/src/model/wrapper.ts`; the run's own budget stays the lower pause point.
+
 **Fees come from the fee schedules: consumer and business; pages when there is no schedule
 (DB2).** James, 2026-12-08: "our system should be looking at the fee schedules. consumer fee
 schedule + business fee schedule" and "magellan should be LOOKING and recording for ALL options.
