@@ -88,15 +88,19 @@ export interface RunRecord {
     ledgerAtStartUsd: number; ledgerAtEndUsd: number; spentUsd: number;
   };
   stages: StageRecord[];
-  /** `final` scores every fee Darwin kept from each institution's main source
-   * (src/hamilton/main-source.ts); Hamilton's holds (flags, OCR, freshness) are not applied to it.
-   * `allSources` scores every fee Darwin kept, from every document, for comparison. */
+  /** `final` scores every fee Darwin kept from the documents each institution publishes from
+   * (src/hamilton/publish-sources.ts), against the key cut to the same documents (src/deming/scope.ts);
+   * Hamilton's holds (flags, OCR, freshness) are not applied to it. `knox` and `allSources` use the
+   * whole key: `allSources` scores every fee Darwin kept, from every document, for comparison. */
   score: { knox: ScoreSummary | null; final: ScoreSummary | null; allSources?: ScoreSummary | null };
-  /** Each institution's main source and the fees set aside from its other documents. */
-  mainSource?: {
-    version: string; institutions: number; setAside: number;
-    waiting: number;                 // set-aside fees held in Hamilton's list as WAITING (main-source.ts)
-    basis: { at: string; ocrConfirmations: number; ocrConfirmationsHash: string }; // what the choice used
+  /** Where each institution's fees are published from, and the fees and key lines left out. */
+  publishSources?: {
+    version: string; institutions: number;
+    fromSchedules: number;           // institutions published from their fee schedules
+    fromPages: number;               // institutions with no schedule, published from all their fee pages
+    setAside: number;                // kept fees on documents that do not publish
+    keyLinesLeftOut: number;         // key lines from those documents, left out of the final score
+    keyDocumentsLeftOut: number;
     chosen: string; setAsideFile: string;
   } | null;
   gates: GateResult[];

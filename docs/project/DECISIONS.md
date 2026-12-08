@@ -5,6 +5,21 @@ Seeded 2026-10-05 from the project's working memory; earlier decisions were not 
 
 ## 2026-12-08
 
+**Fees come from the fee schedules: consumer and business; pages when there is no schedule
+(DB2).** James, 2026-12-08: "our system should be looking at the fee schedules. consumer fee
+schedule + business fee schedule" and "magellan should be LOOKING and recording for ALL options.
+if its just a page, we should know that and grab the info from the page. same with the javascript
+pages." So:
+- Magellan looks for and records every fee source, labelled. The current consumer schedule and the
+  current business schedule are each a primary (a combined schedule is primary for both).
+- Hamilton publishes an institution's fees from its schedules. With no schedule, it publishes from
+  every page that states a fee, and the run says the institution is published from pages. Pages
+  built by scripts are read in a real browser (Magellan tier 3, to be built).
+- The choice reads only the documents' labels, never the fees read, and the final score uses the
+  answer key cut to the same documents, so recall measures what publishing promises.
+This replaces the one-source rule of 2026-12-06 (publish from one document, chosen by fee count),
+which on Oregon set aside 800 kept fees, including whole business schedules.
+
 **A blocked institution's fee document: its own copy first, then a person, "not covered" last
 (DB2).** James, 2026-12-08. When Magellan cannot fetch an institution, its sources are taken in
 this order:

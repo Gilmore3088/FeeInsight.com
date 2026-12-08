@@ -17,6 +17,14 @@ export const CONTENT_KINDS = ['consumer_fee_schedule', 'business_fee_schedule', 
   'cra_public_file', 'newsletter_or_handbook', 'out_of_scope', 'other'] as const;
 export type ContentKind = (typeof CONTENT_KINDS)[number];
 export type Role = 'primary' | 'supporting' | 'superseded' | 'out_of_scope';
+
+/** The audiences a fee schedule covers: the primary is one schedule per audience (James, 2026-12-08). */
+export function scheduleAudiences(kind: ContentKind): ('consumer' | 'business')[] {
+  return kind === 'combined_fee_schedule' ? ['consumer', 'business'] : kind === 'consumer_fee_schedule' ? ['consumer']
+    : kind === 'business_fee_schedule' ? ['business'] : [];
+}
+/** Whether a new schedule `b` replaces an old one `a`: it covers every audience `a` covered. */
+const replaces = (a: ContentKind, b: ContentKind) => scheduleAudiences(a).every((x) => scheduleAudiences(b).includes(x));
 export type SourceStatus = 'not_searched' | 'found' | 'assembled' | 'not_published' | 'blocked_for_automation';
 
 /** One institution to look for, as input data. */
@@ -46,6 +54,9 @@ export interface DocumentRow {
   // Runs in a row a re-fetch found this source's host busy (another site) or robots.txt forbidding
   // it. At three it is no longer retried and the institution goes on the review list.
   unavailableRuns?: number;
+  // The run whose search stored this row: a row of the same search is never superseded by another
+  // row of it, since superseded means an older version.
+  storedInRun?: string;
 }
 
 /** The source columns of an `institutions` row. */
@@ -122,22 +133,31 @@ export function saveFile(dir: string, body: Buffer, extension: string): string {
 }
 
 /** Adds a document row, or, when the same bytes are already stored for the institution (the
- * database's unique key), moves its fetch date forward. A new primary demotes the old one. */
-export function upsertDocument(state: MagellanState, row: DocumentRow): DocumentRow {
+ * database's unique key), moves its fetch date forward. A new primary demotes an old primary whose
+ * audiences it covers (a new consumer schedule replaces the old consumer one; the business one, and a
+ * combined one, which still covers business, stay). Rows stored by the same search are never demoted:
+ * superseded means an older version, not another current document found alongside it. A refresh
+ * passes `demote: false`: it supersedes only the version it replaces, by hand. */
+export function upsertDocument(state: MagellanState, row: DocumentRow, o: { demote?: boolean } = {}): DocumentRow {
   const same = state.documents.find((d) => d.institutionId === row.institutionId && d.contentSha256 === row.contentSha256);
-  if (row.role === 'primary') {
+  if (row.role === 'primary' && o.demote !== false) {
     for (const d of state.documents) {
-      if (d.institutionId === row.institutionId && d.role === 'primary' && d !== same) {
+      if (d.institutionId === row.institutionId && d.role === 'primary' && d !== same && !(row.storedInRun && d.storedInRun === row.storedInRun)
+        && replaces(d.contentKind, row.contentKind)) {
         d.role = 'superseded';
         d.notes = [d.notes, `superseded by a new primary fetched ${row.fetchedAt}`].filter(Boolean).join('; ');
       }
     }
   }
   if (!same) { state.documents.push(row); return row; }
-  // The new row's role wins, so a superseded row found again is current only if labelled so now.
+  // The new row's labels win, so a superseded row found again is current only if labelled so now,
+  // and a search under a new method relabels what it finds again.
   same.fetchedAt = row.fetchedAt;
   same.url = row.url;
   same.role = row.role;
+  same.contentKind = row.contentKind;
+  same.labelledBy = row.labelledBy;
+  same.storedInRun = row.storedInRun;
   return same;
 }
 
@@ -158,15 +178,12 @@ export function isStale(d: DocumentRow, now: Date): boolean {
 /** What a run should do for one institution. Blocked is never retried by Magellan under the same
  * find method: a person clears it by supplying the source. Anything checked or fetched over 90 days
  * ago is redone. When the find method (`method`, its prompt and search code versions) differs from
- * the one behind the last search, an institution whose search came up short (blocked, nothing
- * found, or only partial sources) is searched again ('refind'): a better search may now reach it.
- * One with a fee schedule found stays on the 90-day rule, since the new method would not change it. */
+ * the one behind the last search, every institution is searched again ('refind'): a new method may
+ * look for and label sources differently (magellan-prompt-3 looks for the business schedule too). */
 export function visitFor(state: MagellanState, id: number, now: Date, method: string): Visit {
   const inst = state.institutions[String(id)];
   if (!inst || inst.sourceStatus === 'not_searched') return 'find';
-  const short = inst.sourceStatus === 'blocked_for_automation' || inst.sourceStatus === 'not_published' ||
-    inst.sourceStatus === 'assembled';
-  if (short && inst.findMethod !== method) return 'refind';
+  if (inst.findMethod !== method) return 'refind';
   if (inst.sourceStatus === 'blocked_for_automation') return 'blocked';
   const old = (iso: string | null) => !iso || now.getTime() - Date.parse(iso) > FRESH_DAYS * DAY_MS;
   if (inst.sourceStatus === 'not_published') return old(inst.sourceCheckedAt) ? 'find' : 'fresh';

@@ -94,7 +94,7 @@ test('only partial sources: the institution is assembled, tier 4', async () => {
   assert.equal(inst.sourceStatus, 'assembled');
   assert.equal(inst.findTier, 4);
   assert.equal(ctx.state.documents[0].role, 'supporting', 'a product page cannot be primary');
-  assert.match(ctx.state.documents[0].notes!, /cannot be the primary/);
+  assert.match(ctx.state.documents[0].notes!, /cannot be a primary source/);
 });
 
 test('nothing published: tier 5, on the review list with what was checked', async () => {
@@ -161,6 +161,80 @@ test('one primary per institution: a second schedule labelled primary is kept as
   assert.match(ctx.state.documents[1].notes!, /already stored/);
 });
 
+test('one primary per audience: the consumer and the business schedule are both primary', async () => {
+  const home = '<a href="/a/consumer-fees.pdf">Consumer Fees</a><a href="/b/business-fees.pdf">Business Fees</a>';
+  const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/a/consumer-fees.pdf`]: SCHEDULE, [`${SITE}/b/business-fees.pdf`]: PDF_WITH_TEXT('business') }, [
+    store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'business_fee_schedule', role: 'primary' }),
+    { action: 'done', note: '' },
+  ]);
+  const r = await findSources(ctx, INST);
+  assert.deepEqual(ctx.state.documents.map((d) => [d.contentKind, d.role]),
+    [['consumer_fee_schedule', 'primary'], ['business_fee_schedule', 'primary']]);
+  assert.equal(r.status, 'found');
+});
+
+test('a combined schedule is the primary for both audiences: a business schedule after it is supporting', async () => {
+  const home = '<a href="/a/fee-schedule.pdf">Fee Schedule</a><a href="/b/business-fees.pdf">Business Fees</a>';
+  const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/a/fee-schedule.pdf`]: SCHEDULE, [`${SITE}/b/business-fees.pdf`]: PDF_WITH_TEXT('business') }, [
+    store({ n: 1, contentKind: 'combined_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'business_fee_schedule', role: 'primary' }),
+    { action: 'done', note: '' },
+  ]);
+  await findSources(ctx, INST);
+  assert.deepEqual(ctx.state.documents.map((d) => d.role), ['primary', 'supporting']);
+  assert.match(ctx.state.documents[1].notes!, /a business schedule was already stored/);
+});
+
+test('a new business schedule demotes only the old business primary, not the consumer one', () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  const row = (kind: 'business_fee_schedule', sha: string) => ({ ...state.documents[0], contentKind: kind, contentSha256: sha, url: `${SITE}/${sha}.pdf` });
+  upsertDocument(state, row('business_fee_schedule', 'b1'));
+  upsertDocument(state, { ...row('business_fee_schedule', 'b2'), storedInRun: 'later run' });
+  assert.deepEqual(state.documents.map((d) => [d.contentKind, d.role]),
+    [['consumer_fee_schedule', 'primary'], ['business_fee_schedule', 'superseded'], ['business_fee_schedule', 'primary']]);
+});
+
+test('a combined schedule stored after a consumer one in the same run: both stay primary, both current', async () => {
+  const home = '<a href="/a/consumer-fees.pdf">Consumer Fees</a><a href="/b/fee-schedule.pdf">All Fees</a>';
+  const { ctx } = setup({ [`${SITE}/`]: home, [`${SITE}/a/consumer-fees.pdf`]: SCHEDULE, [`${SITE}/b/fee-schedule.pdf`]: PDF_WITH_TEXT('all') }, [
+    store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }, { n: 2, contentKind: 'combined_fee_schedule', role: 'primary' }),
+    { action: 'done', note: '' },
+  ]);
+  await findSources(ctx, INST);
+  assert.deepEqual(ctx.state.documents.map((d) => [d.contentKind, d.role]),
+    [['consumer_fee_schedule', 'primary'], ['combined_fee_schedule', 'primary']]);
+});
+
+test('a new consumer schedule does not demote a combined one, which still covers business', () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  state.documents[0].contentKind = 'combined_fee_schedule';
+  upsertDocument(state, { ...state.documents[0], contentKind: 'consumer_fee_schedule', contentSha256: 'c2', url: `${SITE}/c2.pdf` });
+  assert.deepEqual(state.documents.map((d) => d.role), ['primary', 'primary']);
+});
+
+test('rows stored in the same run never supersede each other, whatever their labels', () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  // A refresh run re-fetches a changed consumer schedule, then a changed combined one: both are current.
+  upsertDocument(state, { ...state.documents[0], contentSha256: 'c2', labelledBy: 'carried from A', storedInRun: 'R' });
+  upsertDocument(state, { ...state.documents[0], contentKind: 'combined_fee_schedule', role: 'primary', contentSha256: 'm2', labelledBy: 'carried from B', storedInRun: 'R' });
+  assert.deepEqual(state.documents.map((d) => d.role), ['superseded', 'primary', 'primary']);
+});
+
+test('a refresh never supersedes another current schedule, only the version it replaces', () => {
+  const state = storedState(new Date(T0.getTime() - 100 * DAY), SCHEDULE);
+  state.documents.push({ ...state.documents[0], contentKind: 'combined_fee_schedule', contentSha256: 'm1', url: `${SITE}/all.pdf` });
+  // The combined schedule is re-fetched (same or new bytes) first: the consumer one stays primary.
+  upsertDocument(state, { ...state.documents[1], fetchedAt: T0.toISOString() }, { demote: false });
+  upsertDocument(state, { ...state.documents[1], contentSha256: 'm2', role: 'primary' }, { demote: false });
+  assert.equal(state.documents[0].role, 'primary');
+});
+
+test('a search again relabels a file it stores again', () => {
+  const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
+  upsertDocument(state, { ...state.documents[0], contentKind: 'business_fee_schedule', labelledBy: 'magellan new' });
+  assert.deepEqual([state.documents.length, state.documents[0].contentKind, state.documents[0].labelledBy],
+    [1, 'business_fee_schedule', 'magellan new']);
+});
+
 // ---------- freshness and the run ----------
 
 const DAY = 86_400_000;
@@ -186,13 +260,13 @@ test('what a run does: fresh is left, over 90 days is re-fetched, blocked is nev
   assert.equal(visitFor(fresh, 11, T0, MAGELLAN_FIND_METHOD), 'find');
 });
 
-test('a changed find method searches again where the last search came up short, and only there', () => {
+test('a changed find method searches every institution again, a found schedule included', () => {
   const state = storedState(new Date(T0.getTime() - 10 * DAY), SCHEDULE);
   const inst = state.institutions['11'];
   const older = 'magellan-prompt-1 magellan-find-1';
   inst.findMethod = older;
-  // A found fee schedule stays on the 90-day rule: the new method only changes a search that found none.
-  assert.equal(visitFor(state, 11, T0, MAGELLAN_FIND_METHOD), 'fresh');
+  // The new method may label sources differently (both schedules), so a found schedule is searched again.
+  assert.equal(visitFor(state, 11, T0, MAGELLAN_FIND_METHOD), 'refind');
   for (const status of ['blocked_for_automation', 'not_published', 'assembled'] as const) {
     inst.sourceStatus = status;
     assert.equal(visitFor(state, 11, T0, MAGELLAN_FIND_METHOD), 'refind', status);

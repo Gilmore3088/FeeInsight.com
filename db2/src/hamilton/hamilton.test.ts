@@ -180,7 +180,7 @@ test('should_write_a_whole_version_with_catalogs_held_diff_summary_and_a_latest_
   const summary = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
   assert.deepEqual(summary.counts, {
     verdicts: 13, keptByDarwin: 11, rejectedByDarwin: 1, caseTextFees: 1, published: 6,
-    publishedDollar: 5, publishedRate: 1, held: 5, heldOnOtherSource: 0, coveredInstitutions: 4, carriedForward: 0,
+    publishedDollar: 5, publishedRate: 1, held: 5, coveredInstitutions: 4, carriedForward: 0,
     expired: 0, catalogRows: 6, catalogInstitutions: 2,
   });
   assert.deepEqual(summary.heldByReason, {

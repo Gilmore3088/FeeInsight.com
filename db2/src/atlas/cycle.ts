@@ -22,8 +22,8 @@ import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
-import { choiceBasis, chooseMainSources, MAIN_SOURCE_VERSION, type MainSourceResult } from '../hamilton/main-source.ts';
-import { ocrConfirmationsFor } from '../hamilton/approvals.ts';
+import { choosePublishSources, PUBLISH_SOURCES_VERSION, type PublishSourcesResult } from '../hamilton/publish-sources.ts';
+import { scopeKey, type InstitutionDocuments } from '../deming/scope.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
 import type { KnoxDocReport } from '../deming-audit/text.ts';
@@ -289,21 +289,29 @@ export async function runCycle(
   });
   const darwinOut = darwin as DarwinOut | null;
 
-  // Hamilton's one-source rule (src/hamilton/main-source.ts), plain code: each institution's main
-  // source is the one that would publish the most fees; fees from its other documents are set
-  // aside, listed in not-main-source.json, never published and not in the final score.
-  let mainOnly: MainSourceResult | null = null;
-  let mainSource: RunRecord['mainSource'] = null;
+  // Hamilton's sources rule (src/hamilton/publish-sources.ts), plain code: each institution's fees
+  // are published from its fee schedules (consumer and business), or from all its fee pages when it
+  // has no schedule. Kept fees on its other documents are set aside, listed in not-a-schedule.json,
+  // never published. The final score uses the key cut to the same documents (src/deming/scope.ts).
+  let fromSchedules: PublishSourcesResult | null = null;
+  let publishSources: RunRecord['publishSources'] = null;
+  let finalKey = input.key;
   if (darwinOut) {
-    const ocrConfirmed = ocrConfirmationsFor(input.publishDir).confirmed;
-    const basis = { now: now(), ocrConfirmed };
-    const m = chooseMainSources(darwinOut.unpaired, documents, basis);
-    mainOnly = m;
-    mainSource = {
-      version: MAIN_SOURCE_VERSION, institutions: m.main.length, setAside: m.setAside.length,
-      waiting: m.waiting.length, basis: choiceBasis(basis),
-      chosen: writeJson(stageDir, 'main-sources.json', m.main),
-      setAsideFile: writeJson(stageDir, 'not-main-source.json', m.setAside),
+    const m = choosePublishSources(darwinOut.unpaired, documents);
+    fromSchedules = m;
+    const urlOf = new Map(docs.map((d) => [d.textId, d.url ?? null]));
+    const runDoc = (textId: number) => ({ textId, url: urlOf.get(textId) ?? null });
+    const runDocs = new Map<number, InstitutionDocuments>(m.institutions.map((i) =>
+      [i.institutionId, { publishing: i.documents.map(runDoc), setAside: i.setAside.map(runDoc) }]));
+    const scoped = scopeKey(input.key, runDocs);
+    finalKey = scoped.key;
+    publishSources = {
+      version: PUBLISH_SOURCES_VERSION, institutions: m.institutions.length,
+      fromSchedules: m.institutions.filter((i) => i.basis === 'schedules').length,
+      fromPages: m.institutions.filter((i) => i.basis === 'pages').length,
+      setAside: m.setAside.length, keyLinesLeftOut: scoped.linesLeftOut, keyDocumentsLeftOut: scoped.documentsLeftOut,
+      chosen: writeJson(stageDir, 'publish-sources.json', m.institutions),
+      setAsideFile: writeJson(stageDir, 'not-a-schedule.json', m.setAside),
     };
   }
   const score: RunRecord['score'] = { knox: null, final: null, allSources: null };
@@ -316,8 +324,8 @@ export async function runCycle(
     }
     // Only fees read from practice texts are scored; case texts are left out.
     score.knox = summarize(input.key, toLines(knoxOut.records.filter(isPractice)));
-    const published = (mainOnly?.published ?? darwinOut.verdicts).filter(isPractice);
-    score.final = summarize(input.key, toLines(published));
+    const published = (fromSchedules?.published ?? darwinOut.verdicts).filter(isPractice);
+    score.final = summarize(finalKey, toLines(published));
     score.allSources = summarize(input.key, toLines(darwinOut.verdicts.filter(isPractice)));
     // Measurement only: every kept fee split by the document it came from. Not gated.
     bySource = scoreBySource(input.key, darwinOut.verdicts.filter(isPractice),
@@ -330,10 +338,13 @@ export async function runCycle(
       // Precision (percent) with every fee left out on an unscored key line counted as an error.
       worstCasePrecisionPct: Math.round(1000 * (score.final.precisionWorstCase ?? 0)) / 10,
       ownDocumentFees: bySource.url.own.fees, otherDocumentFees: bySource.url.other.fees,
-      allSourcesFees: score.allSources.readerFees, notMainSourceFees: mainOnly?.setAside.length ?? 0,
+      allSourcesFees: score.allSources.readerFees, notAScheduleFees: fromSchedules?.setAside.length ?? 0,
+      finalKeyLinesLeftOut: publishSources?.keyLinesLeftOut ?? 0,
     };
-    s.note = 'Gates are judged on the final fees: every fee Darwin kept from each institution\'s main '
-      + 'source, Hamilton\'s holds not applied. Knox\'s own score and the all-sources score are kept beside it.';
+    s.note = 'Gates are judged on the final fees: every fee Darwin kept from the documents each '
+      + 'institution publishes from (its fee schedules, or its fee pages when it has none), against the key '
+      + 'cut to the same documents. Hamilton\'s holds are not applied. Knox\'s own score and the '
+      + 'all-sources score use the whole key';
   });
 
   // Deming's step audit: every key line and every extra traced to the step that lost or made it.
@@ -386,7 +397,10 @@ export async function runCycle(
     stages.set('casebook', newStage('casebook', 'skipped', 'no casebook was given to this cycle'));
   }
 
-  const prev = previousRun(runsDir, input.key.name, runId);
+  // A run scored under another sources rule (a different key cut) is not compared: its drops
+  // would be the rule's, not the reader's.
+  const prev = previousRun(runsDir, input.key.name, runId,
+    (r) => r.versions?.publishSources === PUBLISH_SOURCES_VERSION);
   const kind = inputKind({ stages: [...stages.values()] });
   const prevSteps = previousRun(runsDir, input.key.name, runId, (r) => r.steps != null && inputKind(r) === kind);
   const gates = checkGates(score.final);
@@ -408,7 +422,7 @@ export async function runCycle(
     }
     const r = publishRun({
       run: { ...gate, key: { name: input.key.name } },
-      verdicts: mainOnly?.published ?? darwinOut.verdicts, waiting: mainOnly?.waiting,
+      verdicts: fromSchedules?.published ?? darwinOut.verdicts,
       documents, outDir: input.publishDir, now: now(),
     });
     if (!r.published) {
@@ -439,9 +453,9 @@ export async function runCycle(
     model: input.model,
     versions: {
       knoxPrompt: KNOX_PROMPT_VERSION, knoxFeePages: feePagesVersion, darwinPrompt: DARWIN_PROMPT_VERSION,
-      converter: CONVERTER_VERSION, quoteCheck: QUOTE_CHECK_VERSION, mainSource: MAIN_SOURCE_VERSION,
+      converter: CONVERTER_VERSION, quoteCheck: QUOTE_CHECK_VERSION, publishSources: PUBLISH_SOURCES_VERSION,
     },
-    mainSource,
+    publishSources,
     key: {
       path: input.keyPath, name: input.key.name, kind: input.key.kind,
       institutions: input.key.institutions.length, lines: input.key.lines.length,

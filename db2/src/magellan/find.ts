@@ -13,11 +13,11 @@ import { candidateLines, deeperMessage, firstMessage, MAGELLAN_PROMPT_VERSION, S
 import { searchDeeper } from './deeper.ts';
 import { onSite, registrableDomain, siteOf } from './site.ts';
 import { CONTENT_KINDS, currentDocuments, isStale, saveFile, sha256, UNAVAILABLE_RUNS_FOR_REVIEW, upsertDocument, type ContentKind,
-  type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role, newRefusal, standingRefusal } from './store.ts';
+  type DocumentRow, type InstitutionInput, type InstitutionState, type MagellanState, type Role, newRefusal, scheduleAudiences, standingRefusal } from './store.ts';
 
 /** The search code's version. Bump it when a change could reach a source the last search missed
  * (#3066: refusals block only the home host, the deeper search, the home site map always read). */
-export const MAGELLAN_FIND_VERSION = 'magellan-find-3';
+export const MAGELLAN_FIND_VERSION = 'magellan-find-4';
 /** Stamped on each institution's search; a different one searches short results again (visitFor). */
 export const MAGELLAN_FIND_METHOD = `${MAGELLAN_PROMPT_VERSION} ${MAGELLAN_FIND_VERSION}`;
 
@@ -290,14 +290,17 @@ class Session {
   saveRow(c: Candidate & { path: string[]; depth: number }, r: Extract<FetchResult, { kind: 'ok' }>, d: any): DocumentRow {
     const format = formatOf(r.body, r.contentType);
     const kind: ContentKind = CONTENT_KINDS.includes(d?.contentKind) ? d.contentKind : 'other';
-    const schedule = kind === 'consumer_fee_schedule' || kind === 'combined_fee_schedule';
+    const audiences = scheduleAudiences(kind);
     let role: Role = kind === 'out_of_scope' || d?.role === 'out_of_scope' ? 'out_of_scope' : 'supporting';
     const notes: string[] = [];
-    if (role !== 'out_of_scope' && schedule && (d?.role === 'primary' || !this.stored.some((s) => s.role === 'primary'))) {
-      if (this.stored.some((s) => s.role === 'primary')) notes.push('labelled primary, but a primary was already stored in this run');
+    // One primary per audience in a run: a schedule is primary when it covers an audience no
+    // primary stored in this run covers yet (a combined one after a consumer one still covers business).
+    const taken = audiences.filter((a) => this.stored.some((x) => x.role === 'primary' && scheduleAudiences(x.contentKind).includes(a)));
+    if (role !== 'out_of_scope' && audiences.length) {
+      if (taken.length === audiences.length) notes.push(`a ${taken.join(' and ')} schedule was already stored in this run; kept as supporting`);
       else role = 'primary';
     }
-    if (d?.role === 'primary' && !schedule) notes.push(`labelled primary, but a ${kind} cannot be the primary source`);
+    if (d?.role === 'primary' && !audiences.length) notes.push(`labelled primary, but a ${kind} cannot be a primary source`);
     if (format === 'js_page') notes.push('little text without running the page; needs a real browser (tier 3), not built yet');
     const row = upsertDocument(this.ctx.state, {
       institutionId: this.inst.id, url: r.url, fetchedAt: this.ctx.now().toISOString(), contentSha256: sha256(r.body),
@@ -305,6 +308,7 @@ class Session {
       format, contentKind: kind, role, linkStatus: c.foundOn === 'site map' ? 'unknown' : 'linked', fetchedVia: 'plain',
       printedDate: typeof d?.printedDate === 'string' && d.printedDate.trim() ? d.printedDate.trim() : null,
       clickPath: c.path.join(' > '), labelledBy: `magellan ${this.ctx.runId}`, notes: notes.join('; ') || null,
+      storedInRun: this.ctx.runId,
     });
     this.stored.push(row);
     this.depthOf.set(row, c.depth);
@@ -341,7 +345,8 @@ export async function findSources(ctx: MagellanContext, inst: InstitutionInput, 
 async function converse(s: Session, homeHtml: string) {
   const messages: Message[] = [{ role: 'user', content: firstMessage(s.inst.name, s.inst.homeUrl, s.nextCandidates(), pageGlimpse(homeHtml, 800)) }];
   const next = await talk(s, messages, 1);
-  if (next > MAX_TURNS || s.stopped() || s.stored.some((d) => d.role === 'primary')) return;
+  const covered = new Set(s.stored.filter((d) => d.role === 'primary').flatMap((d) => scheduleAudiences(d.contentKind)));
+  if (next > MAX_TURNS || s.stopped() || (covered.has('consumer') && covered.has('business'))) return;
   const d = await searchDeeper(s, MAX_SITEMAPS);
   s.report.deeper = { sitemaps: d.sitemaps, pages: d.pages, links: d.found.length };
   if (!d.found.length || s.stopped()) return;
@@ -516,7 +521,7 @@ export async function refreshSources(ctx: MagellanContext, inst: InstitutionInpu
       storagePath: changed ? saveFile(ctx.outDir, r.body, EXTENSION[format]) : d.storagePath,
       labelledBy: changed ? `magellan ${ctx.runId} (labels carried from the version fetched ${d.fetchedAt})` : d.labelledBy,
       notes: changed ? null : d.notes,
-    });
+    }, { demote: false });
     refreshed++;
     s.report.stored.push({ url: row.url, contentKind: row.contentKind, role: row.role, format: row.format });
   }

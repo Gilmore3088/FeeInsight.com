@@ -165,12 +165,20 @@ test('should_open_unopened_same_site_pages_and_pick_up_their_onclick_documents',
   assert.equal(r.deeper?.pages, 1);
 });
 
-test('should_not_search_further_when_a_fee_schedule_was_stored', async () => {
+test('should_not_search_further_when_both_audiences_have_a_schedule', async () => {
   const { ctx, model } = setup({ [`${SITE}/`]: '<a href="/fees.pdf">Fee Schedule</a>', [`${SITE}/fees.pdf`]: SCHEDULE },
-    [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done]);
+    [store({ n: 1, contentKind: 'combined_fee_schedule', role: 'primary' }), done]);
   const r = await findSources(ctx, INST);
   assert.equal(r.deeper, undefined);
   assert.equal(model.requests.length, 2);
+});
+
+test('should_search_further_for_the_business_schedule_when_only_the_consumer_one_was_stored', async () => {
+  const { ctx } = setup({ [`${SITE}/`]: '<a href="/fees.pdf">Fee Schedule</a>', [`${SITE}/fees.pdf`]: SCHEDULE },
+    [store({ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }), done, done]);
+  const r = await findSources(ctx, INST);
+  assert.ok(r.deeper, 'the deeper search ran');
+  assert.equal(r.status, 'found');
 });
 
 test('should_not_ask_the_model_again_when_the_deeper_search_finds_nothing_new', async () => {

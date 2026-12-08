@@ -54,7 +54,8 @@ source file or link, which is stored with `fetched_via = 'manual'` and then read
 | `other` | Anything else; described in `notes` |
 
 ## Other labels
-- `role`: `primary` (at most one per institution), `supporting`, `superseded`, `out_of_scope`.
+- `role`: `primary` (a fee schedule; at most one per audience, consumer and business, a combined
+  schedule counting for both), `supporting`, `superseded`, `out_of_scope`.
 - `link_status`: `linked`, `orphan` (on the bank's server, but no page links to it, so it cannot
   be proven current), `unknown`.
 - `printed_date`: the effective or revision date exactly as printed. It is recorded, not judged.

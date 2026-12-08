@@ -99,7 +99,7 @@ lost it; the checks below add what it cannot see: documents never found and text
 | Families, units and rates (plain code) | each fee's family, unit, and rate fees kept apart | the key | wrong family; per-item read as per-month; a percentage pooled with dollars |
 | Verify (Darwin) | kept, flagged and rejected fees | the key | right fees rejected; wrong fees kept; each reason right |
 | Twins (plain code) | fees joined as one | the key | two different fees joined; one fee left as two |
-| Publish (Hamilton) | main source, published fees, holds | the key and the publish rules | main source right; every published fee matches; each hold justified; documents over 90 days expired |
+| Publish (Hamilton) | publishing documents (schedules first), published fees, holds | the key and the publish rules | the schedules found and published; every published fee matches; each hold justified; documents over 90 days expired |
 | Version safety (Hamilton) | the new version against the last | the last version | fees of institutions not in the run carried, not removed; a version removing too many fees refused for James |
 | Scorer (Deming) | precision, recall, coverage | a hand check of a random sample of matches and misses | matches that are wrong; misses that are right (the 2026-12-07 review found about 30 such) |
 | Casebook (Deming) | every past mistake as a test | its own cases | all pass on the state run |
@@ -166,8 +166,9 @@ Each step names who does it. "Claude" means a session that does not build or tun
 2. **Standard text** (Rosetta), including scanned pages.
 3. **Build the state key** (Claude key builders, as for the rebuilt practice key of 2026-12-07).
    Each builder transcribes every fee line on every current fee document of the institution (consumer and business schedules, fee pages), from the document itself, not Rosetta's
-   text (so a line Rosetta loses still counts), never seeing DB2's fees. Builders do not use Hamilton's "main source", because that is ranked by DB2's own
-   output. A national bank's documents are keyed once and reused; a schedule printed for one state
+   text (so a line Rosetta loses still counts), never seeing DB2's fees. Builders key every current fee document; the final score then uses the lines from the documents
+   Hamilton publishes from (its schedules, or its pages when it has none; chosen from labels, never from DB2's
+   fees), and the whole key stays the yardstick for `score.allSources`. A national bank's documents are keyed once and reused; a schedule printed for one state
    only is keyed in that state. An independent Claude checker re-does a random 20% of institutions
    and disagreements are settled against the document; this is drafting, not confirmation. Only a
    person confirms lines (`docs/answer-key.md`); how many is open decision 2. Key kind `state`,

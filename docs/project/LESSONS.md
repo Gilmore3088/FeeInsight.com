@@ -25,6 +25,7 @@ Contents: [Decisions](#decisions) · [Lessons by theme](#lessons-by-theme) ·
 
 Newest first. The full text, who decided and why are in [DECISIONS.md](DECISIONS.md).
 
+- 2026-12-08 — DB2 publishes an institution's fees from its consumer and business fee schedules, or from its fee pages when it has no schedule; Magellan records every source, and the final score uses the key cut to the same documents. — [decision](DECISIONS.md#2026-12-08)
 - 2026-12-08 — A blocked institution's fee document comes from its own copy on a host that does not block us, then from a person (their own browser through Claude in Chrome counts), and only then is it "not covered". — [decision](DECISIONS.md#2026-12-08)
 - 2026-12-08 — DB2's Magellan reads a 401 or 403 on robots.txt as no rules (RFC 9309) and lets the page decide; a 429 is retried next run. — [decision](DECISIONS.md#2026-12-08)
 - 2026-11-08 — Hamilton, its Regulatory Wire and paid reports show no source whose commercial terms are unconfirmed (the catalog's `isServable`, via `hamilton-sources.ts`): Fed district research and every state regulator's posts and orders except New Jersey's are hidden there until #1872 confirms them; public pages keep the struck-and-held rule. — [decision](DECISIONS.md#2026-11-08) — `src/lib/hamilton/data-rights.test.ts`, `src/lib/hamilton/data-rights.db.test.ts`

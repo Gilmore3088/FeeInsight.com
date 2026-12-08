@@ -47,6 +47,25 @@ test('should_label_a_supplied_page_as_a_web_page', () => {
   assert.equal(load(dir).files[0].format, 'web_page');
 });
 
+test('should_label_a_supplied_schedule_primary_a_page_supporting_and_leave_an_unlabelled_file_unlabelled', () => {
+  const page = '<html><p>Checking: $5 monthly. ' + 'Words. '.repeat(100) + '</p></html>';
+  const dir = folder([entry({ contentKind: 'business_fee_schedule' }), entry({ file: 'checking.html', contentKind: 'product_page' }),
+    entry({ institutionId: 81, sourceUrl: 'https://b81.test/fees.pdf' })], { '80/fees.pdf': PDF, '80/checking.html': page, '81/fees.pdf': PDF });
+  const s = load(dir);
+  assert.deepEqual(s.failures, []);
+  assert.deepEqual(s.files.map((f) => f.role), ['primary', 'supporting', undefined]);
+});
+
+test('should_keep_a_supplied_out_of_scope_file_out_of_scope', () => {
+  const s = load(folder([entry({ contentKind: 'out_of_scope' })], { '80/fees.pdf': PDF }));
+  assert.equal(s.files[0].role, 'out_of_scope');
+});
+
+test('should_refuse_a_content_kind_not_on_magellans_list', () => {
+  const s = load(folder([entry({ contentKind: 'fee_list' })], { '80/fees.pdf': PDF }));
+  assert.match(details(s)[0], /contentKind fee_list is not one of consumer_fee_schedule/);
+});
+
 test('should_refuse_entries_without_a_source_address_or_a_strict_iso_date', () => {
   assert.match(entryProblem(entry({ sourceUrl: '' }), NOW)!, /sourceUrl/);
   assert.match(entryProblem(entry({ sourceUrl: 'ftp://x/y' }), NOW)!, /sourceUrl/);
