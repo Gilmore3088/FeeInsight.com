@@ -265,7 +265,7 @@ report's layout, within the rules above.
    only once a person has checked 20% of its institutions: about 19 for Oregon, line by line. A smaller fixed sample (say 10) cuts his hours but makes the key a weaker
    yardstick.
 3. The median tolerance ($1 or 5% proposed).
-4. Spend: James raised the cap to $500 for Oregon (2026-12-07). Past runs cost about $0.50 per
+4. Spend: James raised the cap to $500 for Oregon (2026-12-07), then to $550 (2026-12-08) for a second run that reads every recorded document. Past runs cost about $0.50 per
    institution: the six practice-key Atlas runs of 2026-12-01 to 2026-12-07 cost $28.43 to $33.50
    each in the shared ledger (`feeinsight-db2-runs/ledger.jsonl`), for 60 to 62 institutions, which puts two Oregon runs near $90;
    that is an estimate until step 1 shows how many documents each institution has. The other DB2
