@@ -640,3 +640,14 @@ test('nothing kept because another site refused: the review reason is source_hos
   assert.deepEqual(ctx.state.institutions['11'].refusedElsewhere, ['docs-host.test']);
   assert.equal(reviewList(ctx.state)[0].reason, 'source_host_refused');
 });
+
+test('a host stored as refused for a 429 in an earlier run is asked again', async () => {
+  const { ctx, web } = setup({ [`${SITE}/`]: { status: 403 } }, [{ action: 'done' }]);
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'the site answered 429' } };
+  await findSources(ctx, INST);
+  assert.ok(web.paths().includes(`${SITE}/`), 'the home page is fetched again');
+  ctx.state.refusedHosts = { 'bank.test': { at: '2026-12-08T00:00:00Z', institutionId: 11, reason: 'the site answered 403' } };
+  const before = web.requests.length;
+  await findSources(ctx, INST);
+  assert.equal(web.requests.length, before, 'a 403 still stands');
+});

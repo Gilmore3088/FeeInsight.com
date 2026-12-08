@@ -80,6 +80,13 @@ export interface MagellanState {
 
 export const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex');
 
+/** A host's stored refusal still stands, unless it was a 429: that asked us to come back later
+ * (older runs recorded it as a refusal). */
+export function standingRefusal(state: MagellanState, host: string): RefusedHost | undefined {
+  const h = state.refusedHosts?.[host];
+  return h && !/answered 429\b/.test(h.reason) ? h : undefined;
+}
+
 export function loadState(dir: string): MagellanState {
   const path = join(dir, 'state.json');
   if (!existsSync(path)) return { institutions: {}, documents: [] };

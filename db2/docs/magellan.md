@@ -101,6 +101,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
   not answer 200. The notes name the host. Every host that refuses is kept in `state.json`
   (`refusedHosts`: the host, when, which institution met it, and the reason) and is never asked
   again, in this run or any later one. That includes a host met only as a robots.txt redirect hop.
+  A host stored by an older run for a 429 is not a refusal and is asked again (`magellan-find-3`).
   - Only the **home host** speaks for the institution (`homeHosts`: the configured home page's
     host and where the home page landed, without "www."). A landing host on the same registrable
     domain is kept across runs. A landing host on another domain counts as home for that run only
@@ -146,7 +147,7 @@ The rows have the columns of `source_documents` (migrations 0001 and 0002): `url
 
 Each search stamps the institution with its find method, `findMethod` in `state.json`: the prompt
 version and the search code version (`MAGELLAN_FIND_METHOD` in `src/magellan/find.ts`, for example
-`magellan-prompt-2 magellan-find-2`). Bump `MAGELLAN_FIND_VERSION` when a change to the search code
+`magellan-prompt-2 magellan-find-3`). Bump `MAGELLAN_FIND_VERSION` when a change to the search code
 could reach a source the last search missed. An institution with a fee schedule `found` is not
 searched again for a new method; it stays on the 90-day rule, since the method only changes a
 search that found none. A search that finds the same file again keeps the same row (same content
