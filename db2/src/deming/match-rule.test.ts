@@ -2,7 +2,7 @@
 // what now pairs, and what must never pair however alike the words are.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { familyOf, nameWords, namedIn, pairUp, sameFee, score, unitsClash, words, type FeeLine } from './score.ts';
+import { familyOf, judgeUnscored, nameWords, namedIn, overlap, pairUp, sameFee, score, unitsClash, words, type FeeLine } from './score.ts';
 import { db1LiveFees } from '../copy/db1.ts';
 
 // A key line copied from DB1: its name is its family, its quote whatever the recorder copied.
@@ -235,4 +235,14 @@ test('should_pin_the_limit_that_a_misread_price_can_match_a_neighbouring_line', 
   ];
   const misread = readerFee({ feeName: 'Returned Item', quote: 'Returned Item | $30', amountUsd: 30 });
   assert.deepEqual(counts(key, [misread]), { matched: 1, wrongPrice: 0, extra: 0, missed: 1 });
+});
+
+test('should_read_words_glued_by_text_extraction_as_two_words_so_a_varies_line_is_left_unscored', () => {
+  const k = keyLine({ quote: 'Safe Deposit Box Lost KeyMarket Rate', feeName: 'Safe Deposit Box Lost Key', priceKind: 'varies', amountUsd: null, unit: 'per_item', family: 'safe_deposit_box' });
+  const r = keyLine({ ...k, audience: 'consumer' });
+  assert.notEqual(judgeUnscored(k, r), null);
+});
+
+test('should_not_split_a_word_whose_capital_follows_a_single_letter', () => {
+  assert.ok(overlap('eChecking paper statement $5.00', 'Echecking Paper Statement') >= 0.99);
 });

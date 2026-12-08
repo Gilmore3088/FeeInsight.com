@@ -55,9 +55,10 @@ const cents = (n: number | null | undefined) => (n == null ? null : Math.round(n
 const FILLER = new Set(['a', 'an', 'and', 'the', 'of', 'for', 'per', 'each', 'fee', 'fees', 'charge', 'charges', 'or', 'to', 'on', 'in']);
 
 /** A text's words in one form: lower case, amounts and percentages left out, a footnote number
- * stuck to the end of a word dropped ("Fee6" is "fee"), a plural read as its singular ("Items"). */
+ * stuck to the end of a word dropped ("Fee6" is "fee"), two words glued by text extraction split
+ * ("KeyMarket" is "key market"; "eChecking" stays one), a plural read as its singular ("Items"). */
 function tokens(text: string): string[] {
-  const all = text.toLowerCase().replace(/[$][\d,.]+|\d+(\.\d+)?%/g, ' ').match(/[a-z0-9]+/g) ?? [];
+  const all = text.replace(/([a-z]{2,})(?=[A-Z][a-z])/g, '$1 ').toLowerCase().replace(/[$][\d,.]+|\d+(\.\d+)?%/g, ' ').match(/[a-z0-9]+/g) ?? [];
   return all
     .map((w) => w.replace(/^([a-z]{2,})\d+$/, '$1'))
     .map((w) => (w.length > 3 && /[^siu]s$/.test(w) ? w.slice(0, -1) : w)); // not "business", "continuous"
