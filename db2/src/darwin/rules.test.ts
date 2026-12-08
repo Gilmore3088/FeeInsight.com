@@ -121,6 +121,18 @@ test('should_never_hold_two_rows_of_one_document_in_a_group', () => {
 test('should_tell_the_model_about_thresholds_neighbouring_cells_service_fees_and_correct_lookalikes', () => {
   assert.match(SYSTEM_PROMPT, /A figure the\s+fee depends on is not its price/);
   assert.match(SYSTEM_PROMPT, /each price belongs to the name just\s+before it/);
-  assert.match(SYSTEM_PROMPT, /Never reject a fee for looking like\s+another fee/);
+  assert.match(SYSTEM_PROMPT, /Never\s+reject a fee for looking like\s+another fee/);
   assert.match(SYSTEM_PROMPT, /privately owned ATM\) is not a deposit account's monthly_maintenance/);
+});
+
+test('should_ask_darwin_to_check_the_unit_reject_repeats_and_credit_card_fees_darwin_prompt_9', async () => {
+  const { DARWIN_PROMPT_VERSION, REJECT_REASONS } = await import('./prompt.ts');
+  assert.equal(DARWIN_PROMPT_VERSION, 'darwin-prompt-9');
+  assert.ok(REJECT_REASONS.includes('wrong_unit') && REJECT_REASONS.includes('repeat'));
+  assert.match(SYSTEM_PROMPT, /5\. The recorded unit is what the line charges by/);
+  assert.match(SYSTEM_PROMPT, /- wrong_unit: the recorded unit contradicts what the line charges by/);
+  assert.match(SYSTEM_PROMPT, /reject the other as "repeat", naming the row kept in the note/);
+  assert.match(SYSTEM_PROMPT, /A fee on a card the\s+document calls a credit card/);
+  assert.match(SYSTEM_PROMPT, /A chargeback on a card purchase the member disputes\s+is not a deposited item returned/);
+  assert.doesNotMatch(SYSTEM_PROMPT, /the same fee in a business section and in a consumer section/);
 });

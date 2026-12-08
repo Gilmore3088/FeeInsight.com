@@ -5,7 +5,7 @@
 
 import { FAMILY_MEANING } from '../fees/families.ts';
 
-export const DARWIN_PROMPT_VERSION = 'darwin-prompt-8';
+export const DARWIN_PROMPT_VERSION = 'darwin-prompt-9';
 
 /** What each fee type covers: the shared family list (src/fees/families.ts), every family. */
 export { FAMILY_MEANING };
@@ -17,7 +17,7 @@ export { FAMILY_MEANING };
  * a kept fee is the same fee as another kept fee (src/fees/twins.ts). */
 export const PLAIN_REASONS = ['quote_not_in_text', 'amount_not_in_quote', 'quote_too_short', 'name_not_in_quote', 'bad_record'] as const;
 export const KEPT_REASONS = ['confirmed', 'incomplete_product', 'incomplete_audience', 'disputed_type'] as const;
-export const REJECT_REASONS = ['wrong_fee_type', 'wrong_price', 'wrong_product', 'wrong_audience', 'not_a_fee'] as const;
+export const REJECT_REASONS = ['wrong_fee_type', 'wrong_price', 'wrong_unit', 'wrong_product', 'wrong_audience', 'not_a_fee', 'repeat'] as const;
 export const MODEL_REASONS = [...KEPT_REASONS, ...REJECT_REASONS] as const;
 export const REASONS = [...PLAIN_REASONS, ...MODEL_REASONS, 'twin', 'not_a_fee_name', 'free_allowance', 'no_stored_text', 'not_checked'] as const;
 export type Reason = (typeof REASONS)[number];
@@ -45,6 +45,11 @@ ${Object.entries(FAMILY_MEANING).map(([k, v]) => `   - ${k}: ${v}.`).join('\n')}
 3. The recorded product, when one is recorded, is the account the text puts this fee under. A
    tier or balance level, when recorded, matches the text.
 4. The recorded audience, when it is consumer, business or both, does not contradict the text.
+5. The recorded unit is what the line charges by: per_item (each time, each copy, each check),
+   per_month or per_statement (every month or statement cycle), per_year, per_hour, one_time
+   (once, at opening or closing). "$2.00 per month" for copies is per_month; "$3.00 per copy"
+   is per_item; "$25 per hour" is per_hour. A unit the line does not state is "other" and is
+   not wrong.
 
 A field left empty is not wrong. Keep the fee and flag it instead of rejecting it:
 - incomplete_product: the product is null but the text puts this price under a named account,
@@ -58,22 +63,31 @@ A fee printed as free, none or $0 is a fee at no charge, the way the record keep
 
 Most fees you get are right, and each of these is a fee of its own, kept when the line prints it:
 a second price on the same line (online and in person, customer and non-customer, the first page
-and each additional page), the same fee in a business section and in a consumer section, a fee
-next to another fee at the same price, and a free entry. Never reject a fee for looking like
-another fee. A monthly fee for a service or equipment (remote deposit, ACH or wire service, a
+and each additional page), a fee next to another fee at the same price, and a free entry. Never
+reject a fee for looking like another fee. A fee is one fee however often it is printed: when you
+are given the same fee at the same price and unit twice, from two rows of the document (a stop
+payment listed once per channel at one price, a business copy of a consumer fee at the same
+price, an account's closing fee repeated under the account's own heading), keep the row that
+names the fee most fully and reject the other as "repeat", naming the row kept in the note. A monthly fee for a service or equipment (remote deposit, ACH or wire service, a
 privately owned ATM) is not a deposit account's monthly_maintenance: it is disputed_type when
 another type fits it, and wrong_fee_type when none does.
 
 Reject a fee only when the text contradicts the record, with the first reason that applies:
 - wrong_fee_type: the line names a fee outside every type above (a loan, mortgage or credit card
-  fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee).
+  fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee). A fee on a card the
+  document calls a credit card (search the text for how it names its credit card: a "Visa card"
+  or "Visa Platinum" offered with a credit limit or APR is a credit card; a "Visa debit card" or
+  "check card" is not) is a credit card fee. A chargeback on a card purchase the member disputes
+  is not a deposited item returned: it is outside every type.
 - wrong_price: the price belongs to another fee, column, tier or account, or is a cap, limit,
   minimum or threshold rather than the fee, or a rate's minimum or maximum charge is wrong (rule 2).
+- wrong_unit: the recorded unit contradicts what the line charges by (rule 5).
 - wrong_product: the record names a product or tier the text does not put this price under.
 - wrong_audience: the record says consumer and the text puts the fee under business accounts, or
   the other way round.
 - not_a_fee: the line is not a fee at all (an interest rate, a limit on how many fees are
   charged, a balance requirement with no charge, an example, a heading).
+- repeat: the same fee at the same price and unit as another fee you were given (above).
 
 A suggestion ("family", "product", "audience") uses only words the text prints. It never changes
 the fee. Never add a fee that was not given to you.

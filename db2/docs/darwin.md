@@ -32,12 +32,15 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
    checks, for each fee: the quoted line names this fee and it is of the recorded type; the price
    is the price for this fee and not for another column, tier or account or a cap; the product
    and any tier match the text; the audience fits the text. It may search the text for more.
-   The prompt (`darwin-prompt-8`) also says: a threshold is not a price; in a row of two fees side
+   The prompt (`darwin-prompt-9`) also says: a threshold is not a price; in a row of two fees side
    by side each price belongs to the name just before it; a monthly fee for a service or
    equipment (remote deposit, an ACH or wire service, a privately owned ATM) is not an account's
-   monthly maintenance; and most fees it gets are right: a second price on the same line, the same
-   fee in a business and a consumer section, a fee next to another at the same price and a free
-   entry are each fees of their own, and a fee is never rejected for looking like another.
+   monthly maintenance; and most fees it gets are right: a second price on the same line, a fee
+   next to another at the same price and a free entry are each fees of their own, and a fee is
+   never rejected for looking like another. Since darwin-prompt-9 it also checks the unit
+   (`wrong_unit`), rejects the second row of one fee printed twice at one price and unit
+   (`repeat`; James, 2026-12-07: one fee, one line), and treats a fee on a card the document calls
+   a credit card, or a card-purchase chargeback, as outside every type.
 3. **Budget.** Up to 20 fees are checked in one conversation, with at most 3 model calls each.
    Every call goes through the one model wrapper, with the same $500 cap and $500 pause point as Knox
    and the same ledger file, so the two together stay under the cap. A run also has its own
@@ -60,6 +63,8 @@ type is kept only when it is on that list. Tests for the families: `src/darwin/f
 | `bad_record` | rejected | plain code | The record breaks the record rules (`docs/fee-record.md`). |
 | `wrong_fee_type` | rejected | model | The line names a fee outside every type Darwin knows (a loan, mortgage or credit card fee, a monthly or inactivity fee on a gift or prepaid card, a trust fee). |
 | `wrong_price` | rejected | model, or plain code for a threshold | The price belongs to another fee, column, tier or account, or is a cap or limit, or a rate's recorded minimum or maximum charge is wrong (a minimum recorded as a maximum, or a figure of another fee or tier). A minimum the line prints but the record leaves empty is not wrong. |
+| `wrong_unit` | rejected | model | The recorded unit contradicts what the line charges by ("$2.00 per month" recorded per item, "$25 per hour" recorded per item). A unit the line does not state is `other` and not wrong (darwin-prompt-9). |
+| `repeat` | rejected | model | The same fee at the same price and unit as another fee in the same check, printed on two rows (a stop payment per channel at one price, a business copy of a consumer fee); the row naming the fee most fully is kept (darwin-prompt-9). |
 | `wrong_product` | rejected | model | The record names a product or tier the text does not put this price under. |
 | `wrong_audience` | rejected | model | The record names an audience and the text puts the fee under a different one (consumer against business). |
 | `not_a_fee` | rejected | model | An interest rate, a limit, a balance rule with no charge, an example or a heading. |
