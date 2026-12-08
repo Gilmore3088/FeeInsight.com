@@ -25,9 +25,10 @@ test('should_keep_a_robots_txt_bot_challenge_as_a_refusal', () => {
   assert.ok(standingRefusal(s, 'www.mapscu.com'));
 });
 
-test('should_leave_a_stored_refusal_with_the_institution_that_met_it', () => {
-  const s = state({ 'www.sspfcu.com': { at, institutionId: 10013416, reason: 'robots.txt at sunsetcu.com: the site answered 403' } });
-  assert.equal(newRefusal(s, 'www.sspfcu.com', `robots.txt at sunsetcu.com: the site answered 403, at ${at} (institution 10013416) (earlier in this run)`), false,
+test('should_leave_a_standing_refusal_with_the_institution_that_met_it', () => {
+  // Oregon run 2: entries were rewritten against whichever institution ran next (Teamsters).
+  const s = state({ 'www.yourgcu.org': { at, institutionId: 10063476, reason: 'the site answered 403' } });
+  assert.equal(newRefusal(s, 'www.yourgcu.org', `the site answered 403, at ${at} (institution 10063476) (earlier in this run)`), false,
     'a repeat seen while another institution runs is not written against it');
   assert.equal(newRefusal(s, 'new.example.test', 'the site answered 403'), true);
 });
