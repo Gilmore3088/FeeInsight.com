@@ -144,7 +144,9 @@ Each step names who does it. "Claude" means a session that does not build or tun
      account 891 for the web address; open means in that quarter's report.
    Ids: a bank's FDIC cert; a credit union's NCUA charter number plus 10,000,000, so the two never
    meet. These are not DB1's ids; the final-production check maps DB1's institutions to them by
-   cert and charter number. Each home page is opened once in step 0; one that does not answer, or
+   cert and charter number. Which universe institutions are in the sealed key is marked in step 0
+   by the Deming scoring session (the only one that opens sealed files), through the same cert and
+   charter mapping; the list it returns names institutions only, never key lines. Each home page is opened once in step 0; one that does not answer, or
    is missing, is listed for a person to fill in before step 1. Institutions in the sealed key stay in the universe but are never put
    in the state key or used for fixes (no one tunes on a sealed institution); the report lists them
    as "judged by the sealed key". The loader is the first piece of Hoovie, in plain code like Atlas
@@ -261,6 +263,7 @@ report's layout, within the rules above.
    yardstick.
 3. The median tolerance ($1 or 5% proposed).
 4. Spend: James raised the cap to $500 for Oregon (2026-12-07). Past runs cost about $0.50 per
-   institution (62 practice institutions, about $30 a run), which puts two Oregon runs near $90;
+   institution: the six practice-key Atlas runs of 2026-12-01 to 2026-12-07 cost $28.43 to $33.50
+   each in the shared ledger (`feeinsight-db2-runs/ledger.jsonl`), for 60 to 62 institutions, which puts two Oregon runs near $90;
    that is an estimate until step 1 shows how many documents each institution has. The other DB2
    work spends from the same cap, so the remaining money is shared.
