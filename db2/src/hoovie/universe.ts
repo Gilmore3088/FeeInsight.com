@@ -18,6 +18,21 @@ export interface UniverseEntry {
   headquartersState: string | null;
   counties: string[];             // counties of its branches in the state, sorted
   branches: number;               // its branch rows in the state
+  correction?: Correction;        // a person's correction to the regulator's data, when there is one
+  regulatorHomeUrl?: string | null; // the regulator's web address, kept when a correction replaced it
+}
+
+/** A person's correction to one institution, kept in a file beside the universe with its source.
+ * `homeUrl` replaces the regulator's address; `notCovered` keeps the institution on the list but
+ * says why no fee source will be sought (no website, or out of scope such as a trust company). */
+export interface Correction {
+  id: number;
+  homeUrl?: string | null;
+  notCovered?: 'no_website' | 'out_of_scope';
+  reason: string;
+  source: string;
+  by: string;
+  at: string;
 }
 
 export interface FdicLocation { CERT: number; STALP: string; COUNTY: string | null }
@@ -133,4 +148,36 @@ export function stateUniverse(
     seen.add(e.id);
   }
   return all;
+}
+
+const NOT_COVERED = ['no_website', 'out_of_scope'];
+
+/** Applies a person's corrections. A corrected address keeps only its site (scheme and host). An unknown id, a second correction for one id, or a correction
+ * that changes nothing is an error, so a stale correction file never passes quietly. */
+export function applyCorrections(universe: UniverseEntry[], corrections: Correction[]): UniverseEntry[] {
+  const byId = new Map<number, Correction>();
+  for (const c of corrections) {
+    if (byId.has(c.id)) throw new Error(`two corrections for institution ${c.id}`);
+    if (!c.reason || !c.source || !c.by || !c.at) throw new Error(`correction for ${c.id} needs reason, source, by and at`);
+    if (c.homeUrl === undefined && !c.notCovered) throw new Error(`correction for ${c.id} changes nothing`);
+    if (c.notCovered && !NOT_COVERED.includes(c.notCovered)) {
+      throw new Error(`correction for ${c.id}: notCovered must be ${NOT_COVERED.join(' or ')}`);
+    }
+    byId.set(c.id, c);
+  }
+  const ids = new Set(universe.map((e) => e.id));
+  const unknown = [...byId.keys()].filter((id) => !ids.has(id));
+  if (unknown.length) throw new Error(`corrections for institutions not in the universe: ${unknown.join(', ')}`);
+  return universe.map((e) => {
+    const c = byId.get(e.id);
+    if (!c) return e;
+    if (c.notCovered === 'no_website' && e.homeUrl) {
+      throw new Error(`correction for ${c.id} says no website, but the regulator now lists ${e.homeUrl}`);
+    }
+    if (c.homeUrl === undefined) return { ...e, correction: c };
+    const fixed = c.homeUrl === null ? null : homeUrl(c.homeUrl);
+    if (c.homeUrl !== null && !fixed) throw new Error(`correction for ${c.id}: "${c.homeUrl}" is not a web address`);
+    if (fixed === e.homeUrl) throw new Error(`correction for ${c.id}: the regulator now lists ${fixed} itself`);
+    return { ...e, homeUrl: fixed, regulatorHomeUrl: e.homeUrl, correction: c };
+  });
 }

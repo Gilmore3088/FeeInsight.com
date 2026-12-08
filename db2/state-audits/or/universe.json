@@ -1,10 +1,10 @@
 {
   "state": "OR",
-  "builtAt": "2026-12-08T03:37:23.604Z",
+  "builtAt": "2026-12-08T04:57:47.279Z",
   "sources": {
     "banks": {
       "from": "https://api.fdic.gov/banks/locations and /institutions",
-      "readAt": "2026-12-08T03:37:23.604Z",
+      "readAt": "2026-12-08T04:57:47.279Z",
       "branchRows": 718,
       "banks": 33
     },
@@ -18,7 +18,9 @@
     "creditUnions": 60,
     "total": 93,
     "noHomePage": 3,
-    "noHomeState": 0
+    "noHomeState": 0,
+    "corrected": 4,
+    "notCovered": 3
   },
   "institutions": [
     {
@@ -110,12 +112,21 @@
       "name": "Zions Bancorporation, N.A.",
       "charter": "bank",
       "regulatorId": "FDIC 2270",
-      "homeUrl": "https://www.zionsbancorporation.com/",
+      "homeUrl": "https://www.tcboregon.com/",
       "headquartersState": "UT",
       "counties": [
         "Multnomah"
       ],
-      "branches": 1
+      "branches": 1,
+      "regulatorHomeUrl": "https://www.zionsbancorporation.com/",
+      "correction": {
+        "id": 2270,
+        "homeUrl": "https://www.tcboregon.com/",
+        "reason": "The FDIC lists the holding company's site; Zions' Oregon branch trades as The Commerce Bank of Oregon, a division of Zions Bancorporation, N.A.",
+        "source": "bank directories (xe.com routing number 123006965, bankbranchlocator.com, supermoney.com) and Zions' FY2021 10-K; not yet confirmed on the bank's own site",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
     },
     {
       "id": 3510,
@@ -533,7 +544,15 @@
         "Jackson",
         "Multnomah"
       ],
-      "branches": 2
+      "branches": 2,
+      "correction": {
+        "id": 35510,
+        "notCovered": "out_of_scope",
+        "reason": "A trust company: limited-service trust offices in Portland and Medford with no deposits; trust material is out of scope (db2/CLAUDE.md)",
+        "source": "FDIC BankFind; bankbranchlocator.com and visbanking.com (call report, June 2022: $0 branch deposits)",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
     },
     {
       "id": 57033,
@@ -982,7 +1001,15 @@
       "counties": [
         "Baker"
       ],
-      "branches": 1
+      "branches": 1,
+      "correction": {
+        "id": 10020951,
+        "notCovered": "no_website",
+        "reason": "No website in NCUA data or in a web search on 2026-12-08; about 310 members, one office in Durkee",
+        "source": "NCUA call report June 2026 (no FS220D web address); web search 2026-12-08",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
     },
     {
       "id": 10023521,
@@ -1157,7 +1184,15 @@
       "counties": [
         "Multnomah"
       ],
-      "branches": 1
+      "branches": 1,
+      "correction": {
+        "id": 10063903,
+        "notCovered": "no_website",
+        "reason": "No website in NCUA data or in a web search on 2026-12-08; about 200 members, one office in Portland",
+        "source": "NCUA call report June 2026 (no FS220D web address); web search 2026-12-08",
+        "by": "Claude (web search)",
+        "at": "2026-12-08"
+      }
     },
     {
       "id": 10063971,
