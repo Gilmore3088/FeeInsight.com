@@ -7,7 +7,7 @@ import type { Message, ModelClient } from '../model/wrapper.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine, type FeeRecord } from '../fees/record.ts';
-import { reprintsOf, twinsOf } from '../fees/twins.ts';
+import { repeatsOf, reprintsOf, twinsOf } from '../fees/twins.ts';
 import { ACCOUNT_FEE_FAMILIES, isFamily, type Family } from '../fees/families.ts';
 import type { FeeLine } from '../deming/score.ts';
 import { KEPT_REASONS, MODEL_REASONS, REJECT_REASONS, SYSTEM_PROMPT, firstMessage, type FeeView, type ModelReason, type Reason } from './prompt.ts';
@@ -254,7 +254,8 @@ export async function checkStored(input: StoredInput): Promise<{ verdicts: Verdi
  * maintenance fee that records the same account at the same price as another kept one, with no
  * clash of named audiences (twinsOf in src/fees/twins.ts), is rejected as `twin`. So is a kept fee
  * printed again in another document with the same type, price, name and product and no clashing
- * audience (reprintsOf). Each note names the one kept (for twins the first in document order, for
+ * audience (reprintsOf), and a kept business row that repeats a consumer row of the same document
+ * (same type, price, unit, product and name words, audience words aside: repeatsOf). Each note names the one kept (for twins the first in document order, for
  * reprints the row that prints the fee's own name), so the result does not depend on which
  * document finished first. Fees in still equal fees out. */
 export function markTwins(all: Verdict[]): Verdict[] {
@@ -263,7 +264,9 @@ export function markTwins(all: Verdict[]): Verdict[] {
   const twins = twinsOf(verdicts, keptOnly);
   const first = verdicts.map((v, i) => (twins[i] == null ? v : twin(v, verdicts[twins[i]!], 'one account, one monthly fee at this price')));
   const reprints = reprintsOf(first, keptOnly);
-  return first.map((v, i) => (reprints[i] == null ? v : twin(v, first[reprints[i]!], `the same fee printed again in another document (${v.record.sourceDocumentId})`)));
+  const second = first.map((v, i) => (reprints[i] == null ? v : twin(v, first[reprints[i]!], `the same fee printed again in another document (${v.record.sourceDocumentId})`)));
+  const repeats = repeatsOf(second, keptOnly);
+  return second.map((v, i) => (repeats[i] == null ? v : twin(v, second[repeats[i]!], 'the same fee printed in this document for consumers and again for business: one fee for both')));
 }
 
 function twin(v: Verdict, of: Verdict, why: string): Verdict {
