@@ -54,3 +54,24 @@ test('should_match_by_address_and_never_by_a_db1_id_below_the_file_range', () =>
   const sameNumber = scopeKey(KEY, new Map([[1, run([10], [12])]]));
   assert.equal(sameNumber.linesLeftOut, 0);
 });
+
+test('should_count_a_fee_printed_on_two_documents_of_an_institution_once', () => {
+  const at = (textId: number, feeName: string, amountUsd = 5, audience: KeyLine['audience'] = 'consumer'): KeyLine =>
+    ({ ...line(1, textId, feeName), amountUsd, quote: `${feeName} $${amountUsd}.00`, audience });
+  const key: KeyFile = {
+    ...KEY,
+    lines: [
+      at(10, 'Stop Payment', 30), at(11, 'Stop Payment', 30, 'business'), // one fee, consumer and business schedules
+      at(10, 'Wire Outgoing', 25), at(11, 'Wire Outgoing', 35, 'business'), // two prices: two fees
+      at(10, 'Copy', 5), at(10, 'Copy', 5), // one document printing it twice: left as the key has it
+      line(2, 20, 'nsf'),
+    ],
+    confirmations: [{ institutionId: 2, lineIndex: 6, verdict: 'agree', note: null, confirmedBy: 'p' }],
+  };
+  const s = scopeKey(key, new Map());
+  assert.deepEqual(s.key.lines.map((l) => `${l.textId}:${l.feeName}:${l.amountUsd}`),
+    ['10:Stop Payment:30', '10:Wire Outgoing:25', '11:Wire Outgoing:35', '10:Copy:5', '10:Copy:5', '20:nsf:5']);
+  assert.equal(s.repeatsFolded, 1);
+  assert.equal(s.linesLeftOut, 0, 'a folded repeat is not a line left out');
+  assert.deepEqual(s.key.confirmations.map((c) => c.lineIndex), [5], 'confirmations follow their lines');
+});
