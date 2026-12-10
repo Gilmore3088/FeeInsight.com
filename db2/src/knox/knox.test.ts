@@ -207,6 +207,8 @@ test('a fee read on two documents keeps the copy on a publishing document, whate
   // With no publishing documents named, the lowest document id wins, so a run is repeatable.
   assert.deepEqual(copyOf(institutionRecords([onDoc(30), onDoc(10)])), [10]);
   assert.deepEqual(copyOf(institutionRecords([onDoc(10), onDoc(30)])), [10]);
+  // Two publishing documents (a consumer and a business schedule): the lower id among them wins.
+  assert.deepEqual(copyOf(institutionRecords([onDoc(40), onDoc(10), onDoc(30)], new Set([30, 40]))), [30]);
 });
 
 test('the file ledger carries spending from one run to the next', () => {

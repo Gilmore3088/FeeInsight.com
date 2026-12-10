@@ -52,7 +52,7 @@ run by Atlas right after Darwin and before Deming's score:
    reads in parallel: Oregon run 2 (atlas-2026-12-08T16-28-27-091Z) credited up to 601 of the 2,910
    fees Knox kept on publishing documents to a set-aside copy (a second copy of the same schedule
    fetched under another `?cb=` address, or a page), so they were published nowhere.
-6. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
+7. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
 
 Deming's `score.final` (and so the gates) scores every fee Darwin kept from the publishing
 documents against the answer key cut to the same documents (`src/deming/scope.ts`): key lines
