@@ -22,7 +22,7 @@ import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
-import { choosePublishSources, PUBLISH_SOURCES_VERSION, type PublishSourcesResult } from '../hamilton/publish-sources.ts';
+import { choosePublishSources, publishingDocuments, PUBLISH_SOURCES_VERSION, type PublishSourcesResult } from '../hamilton/publish-sources.ts';
 import { scopeKey, type InstitutionDocuments } from '../deming/scope.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
@@ -251,7 +251,9 @@ export async function runCycle(
   const feePagesVersion = FEE_PAGES_VERSION; // Knox always sees only a long document's fee pages
   let knox: KnoxOut | null = null;
   await stage('knox', { documents: docs.length, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion }, async (s) => {
-    const k = await knoxStage(ctx, docs, stopped);
+    // A fee on two documents keeps its copy on a publishing document (src/knox/read.ts).
+    const publishing = new Set(publishingDocuments(documents).flatMap((i) => i.documents));
+    const k = await knoxStage(ctx, docs, stopped, publishing);
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);

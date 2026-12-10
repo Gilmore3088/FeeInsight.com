@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createModelClient, InMemoryLedger, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
-import { dedupe, institutionFeeLines, MAX_TURNS, parseReply, readDocument, splitSlashPrices, toRecord } from './read.ts';
+import { dedupe, institutionFeeLines, institutionRecords, MAX_TURNS, parseReply, readDocument, splitSlashPrices, toRecord } from './read.ts';
 import { check, excerpt, namePart, search } from './tools.ts';
 
 const PAGE1 = 'Schedule of Fees\nWire transfer $25.00\nStop payment $30.00';
@@ -193,6 +193,20 @@ test('the same fee read twice is kept once, and institution lines are in the sco
   assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, product: 'Other', quote: 'Other $32.00' }, family: 'nsf' }]).length, 2);
   assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, feeName: 'Overdraft' }, family: 'overdraft' }]).length, 2);
   assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, amountUsd: 35 }, family: 'nsf' }]).length, 2);
+});
+
+test('a fee read on two documents keeps the copy on a publishing document, whatever the read order', async () => {
+  const { c } = client([submit([fee()])]);
+  const r = await readDocument(input(c));
+  const onDoc = (id: number) => ({ ...r, fees: r.fees.map((f) => ({ ...f, sourceDocumentId: id })) });
+  const copyOf = (out: ReturnType<typeof institutionRecords>) => out.map((x) => x.record.sourceDocumentId);
+  const publishing = new Set([20]);
+  // Read in either order, the copy on the publishing document 20 is the one kept.
+  assert.deepEqual(copyOf(institutionRecords([onDoc(10), onDoc(20)], publishing)), [20]);
+  assert.deepEqual(copyOf(institutionRecords([onDoc(20), onDoc(10)], publishing)), [20]);
+  // With no publishing documents named, the lowest document id wins, so a run is repeatable.
+  assert.deepEqual(copyOf(institutionRecords([onDoc(30), onDoc(10)])), [10]);
+  assert.deepEqual(copyOf(institutionRecords([onDoc(10), onDoc(30)])), [10]);
 });
 
 test('the file ledger carries spending from one run to the next', () => {

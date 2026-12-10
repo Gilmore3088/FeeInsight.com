@@ -235,9 +235,18 @@ const nameKey = (feeName: string, price: string) => `n|${feeName.replace(/\s+/g,
 const countLines = (shown: string) => shown.split('\n').filter((l) => l.trim() && !/^\[page \d+\]$/.test(l) && l !== '...').length;
 
 /** The kept fees of every document of one institution with their family, once each. This is
- * what Darwin checks, and the same rows the scorer reads. */
-export function institutionRecords(results: ReadResult[]): { family?: Family; record: FeeRecord }[] {
-  return dedupe(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
+ * what Darwin checks, and the same rows the scorer reads. A fee printed on two documents keeps the
+ * copy on a publishing document (Hamilton's sources rule, known from the labels before Knox
+ * reads), then the copy on the lowest document id: documents are read in parallel, so the order
+ * they finish in must not choose, or the kept copy can land on a set-aside document and the fee
+ * is published nowhere. */
+export function institutionRecords(
+  results: ReadResult[], publishing: ReadonlySet<number> = new Set(),
+): { family?: Family; record: FeeRecord }[] {
+  const docOf = (r: ReadResult) => r.fees[0]?.sourceDocumentId ?? Number.MAX_SAFE_INTEGER;
+  const rank = (r: ReadResult) => (publishing.has(docOf(r)) ? 0 : 1);
+  const ordered = [...results].sort((a, b) => rank(a) - rank(b) || docOf(a) - docOf(b));
+  return dedupe(ordered.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
     .map(({ record, family }) => ({ family, record }));
 }
 
