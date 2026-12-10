@@ -310,6 +310,15 @@ test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () 
   assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-14');
 });
 
+test('should_tell_knox_the_knox_prompt_14_rules', async () => {
+  const { SYSTEM_PROMPT } = await import('./prompt.ts');
+  assert.match(SYSTEM_PROMPT, /is that account's\s+monthly_maintenance row, with the balance in "conditions"/);
+  assert.match(SYSTEM_PROMPT, /minimum_balance is only a fee printed\s+under its own name/);
+  assert.match(SYSTEM_PROMPT, /a waiver printed on its own line/);
+  assert.match(SYSTEM_PROMPT, /is a\s+condition of the fee it waives/);
+  assert.match(SYSTEM_PROMPT, /buying or\s+ordering rolled coin or currency straps/);
+});
+
 test('should_tell_knox_to_name_a_near_tier_row_by_heading_and_label_and_fall_back_to_the_label', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
   assert.match(SYSTEM_PROMPT, /When the heading is on the same page\s+and at most a few lines above the row/);
