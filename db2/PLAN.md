@@ -796,7 +796,7 @@ C 98.3%. Ameris (80) and Liberty (1175) still need their PDFs saved by hand.
 
 ## Oregon state audit (2026-12-07 to 08; design `docs/state-audit-design.md`, #3084)
 James: narrow to one state, make it completely true, then sell there. Texas (928 institutions) was
-dropped for cost; Oregon first. Cap and pause raised to $500 for Oregon's two baseline runs (#3084), then to $550 on 2026-12-08 so run 2 reads all 752 documents (#3098).
+dropped for cost; Oregon first. Cap and pause raised to $500 for Oregon's two baseline runs (#3084), then to $550 on 2026-12-08 so run 2 reads all 752 documents (#3098), then to $620 on 2026-12-10 for run 3 (#3102).
 No institution is left out (Frost and Space Coast exclusion lifted). The audit checks every
 pipeline step's output against something that step did not make, then the final data.
 
