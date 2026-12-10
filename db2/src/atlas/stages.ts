@@ -151,7 +151,7 @@ export interface KnoxOut {
 /** `stopped()` is asked before each document; once true, the rest are listed as not reached.
  * A refusal for money is not a reader failure; any other error is, stop or no stop. */
 export async function knoxStage(
-  ctx: StageContext, docs: Doc[], stopped: () => boolean,
+  ctx: StageContext, docs: Doc[], stopped: () => boolean, publishing: ReadonlySet<number> = new Set(),
 ): Promise<KnoxOut> {
   const results = new Map<number, ReadResult[]>();
   const documents: Record<string, unknown>[] = [];
@@ -183,7 +183,7 @@ export async function knoxStage(
       else failures.push({ item: `text ${d.textId}`, detail: `not read: ${errText(err)}` });
     }
   });
-  const records = [...results.values()].flatMap(institutionRecords)
+  const records = [...results.values()].flatMap((r) => institutionRecords(r, publishing))
     .map((r) => ({ family: r.family ?? 'unknown', record: r.record }));
   const fees = familyFeeLines(records);
   return {
