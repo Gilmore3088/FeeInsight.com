@@ -97,15 +97,19 @@ export function issueDrafts(r: RunRecord, recordPath: string): IssueDraft[] {
       const before = s.failures.length
         ? `\n\nWhat had already gone wrong in ${s.name}:\n${failureList(s.failures)}`
         : '';
+      const limit = r.stoppedAt.reason === 'provider_limit';
       drafts.push({
         slug: `${s.name}-stopped`,
-        title: `Atlas: the cycle stopped at the spend ${r.stoppedAt.reason} during ${s.name}`,
-        body: `The cycle stopped in ${s.name} because the model wrapper refused a call: `
+        title: limit ? `Atlas: the cycle stopped during ${s.name}: the API account's usage limit is reached`
+          : `Atlas: the cycle stopped at the spend ${r.stoppedAt.reason} during ${s.name}`,
+        body: `The cycle stopped in ${s.name} because ${limit ? 'the provider refused a call' : 'the model wrapper refused a call'}: `
           + `${r.stoppedAt.message}\n`
           + `The ledger total is $${r.stoppedAt.spentUsd.toFixed(4)}. The stages after it did `
-          + 'not run, and there is no score for this run. The pause point is compared with the '
-          + 'whole ledger, every earlier run included. '
-          + 'A person decides whether to raise the pause point.' + before + foot,
+          + 'not run, and there is no score for this run. '
+          + (limit ? 'Our spend cap and pause are not the cause. A person raises the account limit in '
+            + 'the provider console, then the run is repeated.'
+            : 'The pause point is compared with the whole ledger, every earlier run included. '
+            + 'A person decides whether to raise the pause point.') + before + foot,
       });
     }
     if (s.status === 'failed') {

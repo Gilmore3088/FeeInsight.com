@@ -24,7 +24,7 @@ export function fileIdOf(institutionId: number, contentSha256: string): number {
 }
 
 /** Magellan writes the error's name into an unfinished institution's note. */
-const STOP_NAMES = /SpendCapError|SpendPausedError|CycleStoppedError/;
+const STOP_NAMES = /SpendCapError|SpendPausedError|CycleStoppedError|ProviderLimitError/;
 
 /** Every problem with an institution list, in plain words. Empty means it can be run. */
 export function checkInstitutionList(list: unknown): string[] {

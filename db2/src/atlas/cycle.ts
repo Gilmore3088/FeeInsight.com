@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient, SpendCapError, SpendPausedError,
+  APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient, ProviderLimitError, SpendCapError, SpendPausedError,
   type CallInput, type ModelClient, type PriceTable, type SpendLedger, type Transport,
 } from '../model/wrapper.ts';
 import { CONVERTER_VERSION } from '../rosetta/convert.ts';
@@ -60,7 +60,7 @@ export function cycleClient(o: {
  * call after it is refused. Atlas changes nothing else about a call. */
 function guard(
   client: ModelClient,
-  onStop: (reason: 'cap' | 'pause', message: string) => void,
+  onStop: (reason: 'cap' | 'pause' | 'provider_limit', message: string) => void,
   isStopped: () => boolean,
 ): ModelClient {
   return {
@@ -72,6 +72,7 @@ function guard(
       } catch (err) {
         if (err instanceof SpendCapError) onStop('cap', err.message);
         if (err instanceof SpendPausedError) onStop('pause', err.message);
+        if (err instanceof ProviderLimitError) onStop('provider_limit', err.message);
         throw err;
       }
     },
@@ -144,7 +145,7 @@ export async function runCycle(
   const ledgerAtStartUsd = ledger.total();
   let stop: Stop | null = null;
   let current: StageName = 'magellan';
-  const setStop = (reason: 'cap' | 'pause', message: string) => {
+  const setStop = (reason: 'cap' | 'pause' | 'provider_limit', message: string) => {
     stop ??= { stage: current, reason, message, spentUsd: ledger.total() };
   };
   const stopped = () => stop !== null;
@@ -191,7 +192,7 @@ export async function runCycle(
       Object.assign(s.counts, r.counts, { files: r.files.length });
       s.failures.push(...r.failures);
       s.outputs = { ...r.outputs, files: writeJson(stageDir, 'magellan-files.json', r.files) };
-      if (r.stoppedBy) setStop(/cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
+      if (r.stoppedBy) setStop(/usage limit/i.test(r.stoppedBy) ? 'provider_limit' : /cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
     });
   } else {
     stages.set('magellan', newStage('magellan', 'skipped',
