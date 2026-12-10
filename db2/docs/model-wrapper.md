@@ -18,6 +18,13 @@ four things in plain code, with no model involved:
 4. **Retries carefully.** A 429, a 5xx or a network failure is retried at most twice, waiting 1 s
    then 2 s. Each retry re-checks the pause and the cap. A request that failed but reports tokens
    used is still charged. A 4xx (other than 429) is not retried.
+5. **Stops when the provider account's usage limit is reached.** The provider then refuses every
+   call until a person raises the limit in its console. The wrapper recognises that reply, writes
+   "the API account's usage limit is reached" in the ledger note (its own words, never the
+   provider's text) and throws `ProviderLimitError`. Atlas and Magellan stop the cycle on it, as they
+   do at the pause point, so the rest is listed as not reached instead of failing one call at a time.
+   Oregon run 3 (`atlas-2026-12-10T18-14-43-799Z`) hit this limit and Darwin logged 380 failed
+   calls reading only "status 400", which left the cause unknown until someone probed the API by hand.
 
 The API key is passed in by the caller to `anthropicTransport` and is used only in the request
 header. It is never logged, stored or put in an error. Error messages carry only the status number,

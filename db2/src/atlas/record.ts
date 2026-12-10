@@ -66,7 +66,7 @@ export interface StepDrop { step: string; previous: number; now: number; points:
 
 export interface Stop {
   stage: StageName;
-  reason: 'cap' | 'pause';
+  reason: 'cap' | 'pause' | 'provider_limit';
   message: string;
   spentUsd: number;
 }
