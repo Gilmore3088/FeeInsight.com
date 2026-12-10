@@ -9,7 +9,8 @@
 
 import { FILE_ID_BASE } from '../atlas/record.ts';
 import { sameAddress } from './by-source.ts';
-import type { KeyDocument, KeyFile } from './key-file.ts';
+import type { KeyDocument, KeyFile, KeyLine } from './key-file.ts';
+import { keyLineFamily } from './narrow.ts';
 
 /** One document of an institution in the run: its text id and the address it was fetched from. */
 export interface RunDocument { textId: number; url: string | null }
@@ -20,6 +21,32 @@ export interface ScopedKey {
   key: KeyFile;
   linesLeftOut: number;          // key lines recorded from set-aside documents
   documentsLeftOut: number;      // key documents that match a set-aside document
+  repeatsFolded: number;         // key lines repeating a fee another publishing document prints
+}
+
+const plain = (s: string | null) => (s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+// The type as the scorer reads it (a line with no family takes it from its name), then the price.
+// Key lines carry no rate minimum or maximum, so two rate lines differing only in those would fold.
+const price = (l: KeyLine) =>
+  [keyLineFamily(l) ?? `name:${plain(l.feeName)}`, l.priceKind, l.amountUsd, l.amountMaxUsd, l.ratePct].join('|');
+
+/** One fee per institution: a key line repeating a line of another of the institution's documents
+ * (same type and price, and the same quote or the same name and product) is the same fee printed
+ * twice, as Knox reads it (src/knox/read.ts dedupe) and Hamilton publishes it once. The line on the
+ * lowest document id stays, whatever order the key file lists them in. Two lines of one document
+ * stay as the key has them. James delegated this, 2026-12-10. */
+function foldRepeats(lines: KeyLine[]): boolean[] {
+  const order = lines.map((_, i) => i).sort((a, b) => lines[a].textId - lines[b].textId || a - b);
+  const firstDoc = new Map<string, number>();
+  const keep = lines.map(() => true);
+  for (const i of order) {
+    const l = lines[i];
+    const keys = [`q|${l.institutionId}|${price(l)}|${plain(l.quote).replace(/ /g, '')}`,
+      `n|${l.institutionId}|${price(l)}|${plain(l.feeName)}|${plain(l.product)}`];
+    if (keys.some((k) => firstDoc.has(k) && firstDoc.get(k) !== l.textId)) { keep[i] = false; continue; }
+    for (const k of keys) if (!firstDoc.has(k)) firstDoc.set(k, l.textId);
+  }
+  return keep;
 }
 
 /** A key document is a run document when the ids match (a key built from the run's stored files
@@ -46,10 +73,14 @@ export function scopeKey(key: KeyFile, runDocs: Map<number, InstitutionDocuments
   const institutions = key.institutions.map((inst) => ({
     ...inst, documents: inst.documents.filter((kd) => !leftOut.has(`${inst.institutionId}:${kd.textId}`)),
   }));
+  const inScope = key.lines.map((l) => !leftOut.has(`${l.institutionId}:${l.textId}`));
+  const kept = foldRepeats(key.lines.filter((_, i) => inScope[i]));
   const newIndex = new Map<number, number>();
-  const lines = key.lines.filter((l, i) => {
-    const keep = !leftOut.has(`${l.institutionId}:${l.textId}`);
-    if (keep) newIndex.set(i, newIndex.size);
+  let at = 0, repeatsFolded = 0;
+  const lines = key.lines.filter((_, i) => {
+    if (!inScope[i]) return false;
+    const keep = kept[at++];
+    if (keep) newIndex.set(i, newIndex.size); else repeatsFolded++;
     return keep;
   });
   const confirmations = key.confirmations.flatMap((c) => {
@@ -59,6 +90,6 @@ export function scopeKey(key: KeyFile, runDocs: Map<number, InstitutionDocuments
   });
   return {
     key: { ...key, institutions, lines, confirmations },
-    linesLeftOut: key.lines.length - lines.length, documentsLeftOut: leftOut.size,
+    linesLeftOut: inScope.filter((x) => !x).length, documentsLeftOut: leftOut.size, repeatsFolded,
   };
 }
