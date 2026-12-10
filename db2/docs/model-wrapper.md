@@ -34,7 +34,7 @@ never text from the provider.
   audit's two baseline runs (`docs/state-audit-design.md`); that $100 is for Oregon. On 2026-12-08
   he raised both to $550 so Oregon's second run reads every document Magellan now records (752,
   twice the first run) rather than only the ones Hamilton publishes from. On 2026-12-10 he raised
-  both to $620 for Oregon's full third run, which proves #3099 and knox-prompt-14 (#3101). They are
+  both to $620 for Oregon's full third run, to prove #3099 and knox-prompt-14 (#3101). They are
   one pair of exported constants, `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
   `src/model/wrapper.ts`, used by the Magellan, Knox, Darwin and Atlas command lines. The wrapper itself still
   has **no default cap**: the caller must pass `capUsd` and `pauseAtUsd`. Raising either needs

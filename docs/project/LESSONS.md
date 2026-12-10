@@ -25,6 +25,7 @@ Contents: [Decisions](#decisions) · [Lessons by theme](#lessons-by-theme) ·
 
 Newest first. The full text, who decided and why are in [DECISIONS.md](DECISIONS.md).
 
+- 2026-12-10 — DB2's model spend cap and pause are $620, raised by James for Oregon's full third run. — [decision](DECISIONS.md#2026-12-10)
 - 2026-12-08 — DB2's model spend cap and pause are $550, raised by James so Oregon's second run reads every recorded document. — [decision](DECISIONS.md#2026-12-08)
 - 2026-12-08 — DB2 publishes an institution's fees from its consumer and business fee schedules, or from its fee pages when it has no schedule; Magellan records every source, and the final score uses the key cut to the same documents. — [decision](DECISIONS.md#2026-12-08)
 - 2026-12-08 — A blocked institution's fee document comes from its own copy on a host that does not block us, then from a person (their own browser through Claude in Chrome counts), and only then is it "not covered". — [decision](DECISIONS.md#2026-12-08)
