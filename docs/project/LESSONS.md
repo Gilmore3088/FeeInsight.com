@@ -592,6 +592,7 @@ Every finding in `findings/`, grouped by where the problem was, newest first in 
 
 ### Security, auth and billing
 
+- 2026-12-07 — RLS on every new table is a CI rule, not a habit; and a public repo invites scans, so dependency advisories, even dev-only ones, get cleared rather than explained. — [finding](findings/2026-12-07-security-check-rls-and-dev-advisories.md) — Guard: `src/lib/migrations-rls.test.ts`
 - 2026-11-01 — A paid API key must not be able to page through the whole fee catalog; count institutions, not only calls. — [finding](findings/2026-11-01-security-review-bulk-feed-tier-cron.md) — Guard: `src/lib/api-v1-bulk-guard.test.ts` (+3 more)
 - 2026-10-19 — Uploaded financial tables could expand before a resource check. — [finding](findings/2026-10-19-uploaded-table-bounds.md) — Guard: `src/lib/hamilton/uploads/parse-bounds.test.ts:88` (+1 more)
 - 2026-10-19 — Remove unused sanitizer dependencies while preserving the active parser. — [finding](findings/2026-10-19-unused-html-sanitizer-removal.md) — Guard: Existing `src/lib/agents/rosetta/html-dom.test.ts`...

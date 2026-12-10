@@ -34,8 +34,10 @@ describe("actual AWS XML and injected S3 protocol compatibility", () => {
     expect(parseXML('<Root xmlns="urn:fixture"><Zero>0</Zero><Empty/><Items><Item>x</Item><Item>y</Item></Items></Root>'))
       .toEqual({ Root: { xmlns: "urn:fixture", Zero: "0", Empty: "", Items: { Item: ["x", "y"] } } });
   });
+  // XML defines only five named entities; S3 sends any other character as a numeric reference.
+  // HTML names such as &dollar; are not XML, and the wrapper (3.972.44+) leaves them undecoded.
   it("preserves AWS character references, CRLF, Unicode and text whitespace", () => {
-    const parsed = parseXML('<Root><Name> Fee &amp; Café </Name><Line>A&#13;&#10;B&#xD;&#xA;C</Line><Price>&dollar;0 &euro;0</Price></Root>');
+    const parsed = parseXML('<Root><Name> Fee &amp; Café </Name><Line>A&#13;&#10;B&#xD;&#xA;C</Line><Price>&#36;0 &#x20AC;0</Price></Root>');
     expect(parsed.Root).toEqual({ Name: " Fee & Café ", Line: "A\r\nB\r\nC", Price: "$0 €0" });
   });
   it("retains the AWS wrapper's own escaped attributes and text", () => {
