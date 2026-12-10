@@ -3,6 +3,16 @@
 Newest first. Each entry: date, what was decided, who, why, and what it means for the work.
 Seeded 2026-10-05 from the project's working memory; earlier decisions were not recorded here.
 
+## 2026-12-10
+
+**DB2 spend cap and pause raised to $620 for Oregon's full third run (DB2).** James, 2026-12-10, in
+chat, choosing "Raise to $620 and run" over "Not now". The run (about $70, all 86 Oregon
+institutions, on main plus #3101 knox-prompt-14) is to prove #3099 (Knox keeps a fee's copy on a
+publishing document) and the prompt, and to get real gate numbers. The ledger stood at $537.50,
+leaving $12.50 under $550. `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
+`db2/src/model/wrapper.ts` go from 550 to 620 (#3102). The same day James accepted the extended
+Oregon key ("Accept it"): 3,709 lines covering every document DB2 publishes from.
+
 ## 2026-12-08
 
 **DB2 spend cap and pause raised to $550 for Oregon's full second run (DB2).** James, 2026-12-08,
