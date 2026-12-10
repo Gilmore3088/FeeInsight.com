@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-13';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-14';
 
 export { FAMILIES, type Family };
 
@@ -52,6 +52,10 @@ Rules:
    each account's entry is one monthly_maintenance row: "product" is the account, "feeName" is the
    fee as the heading or column names it, and "quote" is that account's own line or row. When a
    row names the fee but its price sits on another line, quote from the name through the price.
+   An account's fee charged when its balance falls below a minimum ("Money Market below $1000
+   balance $10", "$6 a month if the balance drops below the minimum") is that account's
+   monthly_maintenance row, with the balance in "conditions". minimum_balance is only a fee printed
+   under its own name ("Low Balance Fee", "Below Minimum Balance Fee").
    In any other table of sizes or tiers under one fee heading (safe deposit box sizes, tiered
    prices, incoming and outgoing wires), each row is one fee. When the heading is on the same page
    and at most a few lines above the row, "feeName" is the heading's fee name with the row's own
