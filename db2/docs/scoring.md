@@ -201,9 +201,14 @@ so it always counted one miss. Two lines of one document (a consumer and a busin
 different prices, say) stay as the key has them. The key file itself still records the fee once per
 document. Decided 2026-12-10; James delegated the product call.
 
-On Oregon run 2 (`atlas-2026-12-08T16-28-27-091Z`) against the run-2 draft key, the final score
-moved from P 95.0 / R 67.6 to P 93.9 / R 78.7. Precision drops because fees the run published twice,
-under different wording, no longer each find a key line of their own.
+The type is the one the scorer reads (a key line with no `family` takes it from its name), and the
+line on the lowest document id stays. Key lines carry no rate minimum or maximum, so two rate lines
+that differ only there would fold.
+
+On Oregon run 2 (`atlas-2026-12-08T16-28-27-091Z`) against `oregon/key/oregon-key.json` (2026-12-08),
+the final score moved from P 85.2 / R 73.2 to P 84.0 / R 81.3 (`scripts/schedules-rescore.ts`), with
+299 repeats folded. Precision drops because fees the run published twice, under different wording,
+no longer each find a key line of their own.
 
 ## What counts as what
 | Case | Precision | Recall |

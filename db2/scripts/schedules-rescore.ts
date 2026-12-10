@@ -54,4 +54,4 @@ row('all sources', all);
 row('final', final);
 const by = (b: string) => m.institutions.filter((i) => i.basis === b).length;
 console.log(`institutions ${m.institutions.length}: from schedules ${by('schedules')}, from pages ${by('pages')}; `
-  + `fees set aside ${m.setAside.length}; key lines left out ${scoped.linesLeftOut} (${scoped.documentsLeftOut} documents)`);
+  + `fees set aside ${m.setAside.length}; key lines left out ${scoped.linesLeftOut} (${scoped.documentsLeftOut} documents); repeats folded ${scoped.repeatsFolded}`);

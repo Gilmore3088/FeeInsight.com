@@ -75,3 +75,20 @@ test('should_count_a_fee_printed_on_two_documents_of_an_institution_once', () =>
   assert.equal(s.linesLeftOut, 0, 'a folded repeat is not a line left out');
   assert.deepEqual(s.key.confirmations.map((c) => c.lineIndex), [5], 'confirmations follow their lines');
 });
+
+test('should_fold_repeats_by_the_type_the_scorer_reads_and_keep_the_lowest_document', () => {
+  const bare = (textId: number, feeName: string, quote: string): KeyLine => {
+    const { family: _f, ...l } = { ...line(1, textId, feeName), quote, amountUsd: 1 } as KeyLine;
+    return l;
+  };
+  const key = (lines: KeyLine[]): KeyFile => ({ ...KEY, lines, confirmations: [] });
+  // One printed line names two fees: an official check and a counter check are two fees.
+  const shared = 'Money order or counter check $1.00';
+  assert.equal(scopeKey(key([bare(10, 'official check', shared), bare(11, 'counter check', shared)]), new Map()).repeatsFolded, 0);
+  // A line with its family and one whose family comes from its name are the same fee.
+  const named = { ...bare(10, 'stop payment', 'Stop payment $1.00'), family: 'stop_payment' } as KeyLine;
+  assert.equal(scopeKey(key([named, bare(11, 'stop payment', 'Stop payment $1.00')]), new Map()).repeatsFolded, 1);
+  // The lowest document's line stays, whatever the file order.
+  const s = scopeKey(key([bare(11, 'stop payment', 'Stop payment $1.00'), bare(10, 'stop payment', 'Stop payment $1.00')]), new Map());
+  assert.deepEqual(s.key.lines.map((l) => l.textId), [10]);
+});
