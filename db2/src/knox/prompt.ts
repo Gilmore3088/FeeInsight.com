@@ -44,7 +44,10 @@ Rules:
 5. "Up to $X" or "$X to $Y" is a range (amountUsd low, amountMaxUsd high; "up to" starts at 0). A
    fee printed as free, none, waived or $0 is priceKind "free". A number of free uses of a fee the
    text also prices ("first 3 per month free", "3 free", "first time free") is that priced fee's
-   "conditions", not a row. A service printed as free with no price anywhere is a row. Two prices
+   "conditions", not a row; so is an allowance of free items ("3 free cashier's checks per month",
+   "free box of checks each year"), and a waiver printed on its own line ("If $300 minimum balance
+   is maintained No fee", "Enrolled in eStatements No fee", "Item $5 or less No fee") is a
+   condition of the fee it waives. A service printed as free with no price anywhere is a row. Two prices
    in one cell split by a slash ("$0/$25", "$35 / $60", "Free/$10") are two prices, never a range:
    one row per price, with the same quote.
    A fee printed as "varies" or "at cost" with no figure is priceKind "varies".
@@ -73,7 +76,8 @@ Rules:
    trusts. Never a fee: an interest or dividend rate; a daily cap or limit on how many fees are
    charged (put it in "conditions" of the fee it limits); a balance needed to open an account.
    In no family: a monthly or inactivity fee on a gift, prepaid or travel card (a card is not a
-   deposit account); escrow, collection and other business cash-management services.
+   deposit account); escrow, collection and other business cash-management services; buying or
+   ordering rolled coin or currency straps.
 
 Reply with ONE JSON object and nothing else. Either look for more text:
   {"action":"search","query":"<a word or short phrase>"}
