@@ -118,10 +118,10 @@ export interface ModelClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** The cap and pause James raised to $550 on 2026-12-08 for Oregon's full second run
+/** The cap and pause James raised to $620 on 2026-12-10 for Oregon's full third run
  * (docs/model-wrapper.md). Every CLI that builds a client uses these; raising either needs his yes. */
-export const APPROVED_CAP_USD = 550;
-export const APPROVED_PAUSE_AT_USD = 550;
+export const APPROVED_CAP_USD = 620;
+export const APPROVED_PAUSE_AT_USD = 620;
 
 export const MAX_RETRIES = 2;
 const FIRST_WAIT_MS = 1000;
