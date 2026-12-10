@@ -1,0 +1,59 @@
+{
+ "id": "C0004-below-minimum-account-fee-is-monthly-maintenance",
+ "causedBy": "knox",
+ "cause": "An account's monthly fee charged when its balance falls below a minimum was filed as minimum_balance. It is that account's monthly_maintenance fee, with the balance as its condition; minimum_balance is only a fee printed under its own name.",
+ "text": {
+  "institutionId": 900000004,
+  "textId": 900000004,
+  "page": null,
+  "excerpt": "Money Market below $1000 balance $10.00 monthly\nIRA Share below $500 balance $20.00 monthly",
+  "from": "fixture: db2/casebook/fixtures/oregon-knox-prompt-14.txt"
+ },
+ "expect": [
+  {
+   "outcome": "present",
+   "feeName": "Money Market below $1000 balance",
+   "quote": "Money Market below $1000 balance $10.00 monthly",
+   "priceKind": "flat",
+   "amountUsd": 10,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "monthly_maintenance"
+  },
+  {
+   "outcome": "absent",
+   "feeName": "Money Market below $1000 balance",
+   "quote": "Money Market below $1000 balance $10.00 monthly",
+   "priceKind": null,
+   "amountUsd": null,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "minimum_balance"
+  },
+  {
+   "outcome": "absent",
+   "feeName": "IRA Share below $500 balance",
+   "quote": "IRA Share below $500 balance $20.00 monthly",
+   "priceKind": null,
+   "amountUsd": null,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "minimum_balance"
+  }
+ ],
+ "confirmed": {
+  "how": "person",
+  "by": "James Gilmore",
+  "on": "2026-12-08",
+  "record": "docs/project/DECISIONS.md and Claude memory: an account monthly fee charged below a balance is monthly_maintenance; minimum_balance only when printed as its own fee. Seen in Oregon run atlas-2026-12-08T16-28-27-091Z (knox-prompt-13) on this text. The excerpt is copied from Oregon institution 10009777's stored text 1088791648480; the case uses its own ids so a run never takes the real document for a test text."
+ }
+}

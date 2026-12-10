@@ -307,7 +307,16 @@ test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_dro
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
   assert.match(SYSTEM_PROMPT, /a monthly or inactivity fee on a gift, prepaid or travel card \(a card is not a\s+deposit account\)/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-14');
+});
+
+test('should_tell_knox_the_knox_prompt_14_rules', async () => {
+  const { SYSTEM_PROMPT } = await import('./prompt.ts');
+  assert.match(SYSTEM_PROMPT, /is that account's\s+monthly_maintenance row, with the balance in "conditions"/);
+  assert.match(SYSTEM_PROMPT, /minimum_balance is only a fee printed\s+under its own name/);
+  assert.match(SYSTEM_PROMPT, /a waiver printed on its own line/);
+  assert.match(SYSTEM_PROMPT, /is a\s+condition of the fee it waives/);
+  assert.match(SYSTEM_PROMPT, /buying or\s+ordering rolled coin or currency straps/);
 });
 
 test('should_tell_knox_to_name_a_near_tier_row_by_heading_and_label_and_fall_back_to_the_label', async () => {
@@ -316,5 +325,5 @@ test('should_tell_knox_to_name_a_near_tier_row_by_heading_and_label_and_fall_bac
   assert.match(SYSTEM_PROMPT, /"feeName" is the heading's fee name with the row's own\s+label after it/);
   assert.match(SYSTEM_PROMPT, /Otherwise "feeName" is the row's own label as printed, which must be\s+in the quote, and the heading goes in "conditions"/);
   assert.match(SYSTEM_PROMPT, /In any other table of sizes or tiers/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-14');
 });
