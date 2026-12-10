@@ -189,6 +189,27 @@ still writes fee lines without it; score its `<out>.verdicts.json` instead.
   same price and unit printed for both is one line with audience "both", in the key and from Knox.
   A number of free uses of a priced fee ("first 3 free") is that fee's condition, not a line.
 
+## One fee per institution in the final score
+The final score cuts the key to the documents an institution publishes from (`src/deming/scope.ts`).
+It then counts a fee once per institution: a key line that repeats a line of another of the
+institution's documents is folded into the first. Repeats have the same type and price, and the same
+quote or the same name and product. The run record counts them in
+`publishSources.keyRepeatsFolded`. This is the same test Knox uses to keep a fee once
+(`src/knox/read.ts` `dedupe`), and Hamilton publishes the fee once. Without it, a stop payment fee
+printed in both the consumer and the business schedule was two key lines against one published fee,
+so it always counted one miss. Two lines of one document (a consumer and a business column at
+different prices, say) stay as the key has them. The key file itself still records the fee once per
+document. Decided 2026-12-10; James delegated the product call.
+
+The type is the one the scorer reads (a key line with no `family` takes it from its name), and the
+line on the lowest document id stays. Key lines carry no rate minimum or maximum, so two rate lines
+that differ only there would fold.
+
+On Oregon run 2 (`atlas-2026-12-08T16-28-27-091Z`) against `oregon/key/oregon-key.json` (2026-12-08),
+the final score moved from P 85.2 / R 73.2 to P 84.0 / R 81.3 (`scripts/schedules-rescore.ts`), with
+299 repeats folded. Precision drops because fees the run published twice, under different wording,
+no longer each find a key line of their own.
+
 ## What counts as what
 | Case | Precision | Recall |
 |---|---|---|

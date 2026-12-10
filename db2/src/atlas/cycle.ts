@@ -311,7 +311,7 @@ export async function runCycle(
       version: PUBLISH_SOURCES_VERSION, institutions: m.institutions.length,
       fromSchedules: m.institutions.filter((i) => i.basis === 'schedules').length,
       fromPages: m.institutions.filter((i) => i.basis === 'pages').length,
-      setAside: m.setAside.length, keyLinesLeftOut: scoped.linesLeftOut, keyDocumentsLeftOut: scoped.documentsLeftOut,
+      setAside: m.setAside.length, keyLinesLeftOut: scoped.linesLeftOut, keyDocumentsLeftOut: scoped.documentsLeftOut, keyRepeatsFolded: scoped.repeatsFolded,
       chosen: writeJson(stageDir, 'publish-sources.json', m.institutions),
       setAsideFile: writeJson(stageDir, 'not-a-schedule.json', m.setAside),
     };

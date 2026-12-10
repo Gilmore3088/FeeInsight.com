@@ -100,6 +100,7 @@ export interface RunRecord {
     fromPages: number;               // institutions with no schedule, published from all their fee pages
     setAside: number;                // kept fees on documents that do not publish
     keyLinesLeftOut: number;         // key lines from those documents, left out of the final score
+    keyRepeatsFolded?: number;       // key lines repeating a fee another publishing document prints, counted once
     keyDocumentsLeftOut: number;
     chosen: string; setAsideFile: string;
   } | null;
