@@ -4,7 +4,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpendCapError, SpendPausedError } from '../model/wrapper.ts';
+import { ProviderLimitError, SpendCapError, SpendPausedError } from '../model/wrapper.ts';
 import { convertSource, type StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { institutionRecords, readDocument, type ReadResult } from '../knox/read.ts';
@@ -35,7 +35,7 @@ export class CycleStoppedError extends Error {
 
 /** A refusal for money, not a fault: the cap, the pause, or the cycle already stopped. */
 export const isStopError = (err: unknown) => err instanceof SpendCapError
-  || err instanceof SpendPausedError || err instanceof CycleStoppedError;
+  || err instanceof SpendPausedError || err instanceof CycleStoppedError || err instanceof ProviderLimitError;
 
 /** A document ready to read: its standard text and whose it is. */
 export interface Doc {

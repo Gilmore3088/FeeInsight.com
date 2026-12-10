@@ -7,7 +7,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpendCapError, SpendPausedError } from '../model/wrapper.ts';
+import { ProviderLimitError, SpendCapError, SpendPausedError } from '../model/wrapper.ts';
 import { findSources, MAGELLAN_FIND_METHOD, refreshSources, type InstitutionReport, type MagellanContext } from './find.ts';
 import { reviewList, saveState, visitFor, type InstitutionInput } from './store.ts';
 
@@ -49,7 +49,7 @@ export async function runMagellan(ctx: MagellanContext, list: InstitutionInput[]
       const e = err as Error;
       report.institutions.push({ id: inst.id, visit, note: `not finished: ${e.name}: ${e.message}` });
       log(`${inst.id}: not finished (${e.name})`);
-      if (err instanceof SpendCapError || err instanceof SpendPausedError) report.stoppedBy = e.message;
+      if (err instanceof SpendCapError || err instanceof SpendPausedError || err instanceof ProviderLimitError) report.stoppedBy = e.message;
     } finally {
       saveRun(ctx, report, meta());
     }
