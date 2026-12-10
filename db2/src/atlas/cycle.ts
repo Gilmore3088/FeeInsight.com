@@ -192,7 +192,7 @@ export async function runCycle(
       Object.assign(s.counts, r.counts, { files: r.files.length });
       s.failures.push(...r.failures);
       s.outputs = { ...r.outputs, files: writeJson(stageDir, 'magellan-files.json', r.files) };
-      if (r.stoppedBy) setStop(/cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
+      if (r.stoppedBy) setStop(/usage limit/i.test(r.stoppedBy) ? 'provider_limit' : /cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
     });
   } else {
     stages.set('magellan', newStage('magellan', 'skipped',

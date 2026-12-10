@@ -28,7 +28,7 @@ export const PARALLEL = 4;
 /** Thrown to an agent's call once the cycle has stopped, so no stage spends after the stop. */
 export class CycleStoppedError extends Error {
   constructor() {
-    super('the cycle has stopped at the spend cap or pause; no more calls');
+    super('the cycle has stopped (spend cap, pause or provider usage limit); no more calls');
     this.name = 'CycleStoppedError';
   }
 }

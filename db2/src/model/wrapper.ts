@@ -256,7 +256,7 @@ export function anthropicTransport(opts: { apiKey: string; fetch?: typeof fetch 
       ? { inputTokens: u.input_tokens, outputTokens: Number(u.output_tokens) || 0 }
       : undefined;
     // Read only to recognise the account limit; the provider's words are never kept.
-    const accountLimit = !res.ok && /usage limit/i.test(String(body?.error?.message ?? ''));
+    const accountLimit = !res.ok && /usage limit|credit balance/i.test(String(body?.error?.message ?? ''));
     if (!res.ok) throw new TransportError(`provider error ${res.status}`, { status: res.status, usage, accountLimit });
     if (!usage) throw new TransportError('provider reply had no usage', { status: res.status });
     const text = Array.isArray(body.content) ? body.content.filter((b: any) => b?.type === 'text').map((b: any) => b.text).join('') : '';
