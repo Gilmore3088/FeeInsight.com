@@ -189,6 +189,7 @@ import { runLearningReport, summarizeLearning } from "@/lib/agents/growth/learni
 import { runQuoteDrafts, summarizeQuoteDrafts } from "@/lib/agents/growth/quote";
 import { runMondayPlan, runProposals, summarizeMondayPlan, summarizeProposals } from "@/lib/agents/growth/draper";
 import { runMarketIntel, summarizeMarketIntel } from "@/lib/agents/growth/sherlock";
+import { runEmailTests, summarizeEmailTests } from "@/lib/agents/growth/email-tests";
 import { runConversionCheck, summarizeConversionCheck } from "@/lib/agents/growth/norman";
 import { runToolCheck, summarizeToolCheck } from "@/lib/agents/growth/edison";
 import { runGrowthIntake, summarizeGrowthIntake } from "@/lib/agents/growth/intake";
@@ -3745,6 +3746,10 @@ async function executeAgenticStep(
     case "growth-intel": {
       const result = await runMarketIntel({ db: tx, runId: run.id, dryRun: run.runKind === "dry_run" });
       return { status: "completed", summary: summarizeMarketIntel(result), detail: { ...result } };
+    }
+    case "growth-email-tests": {
+      const result = await runEmailTests({ db: tx, runId: run.id, dryRun: run.runKind === "dry_run" });
+      return { status: "completed", summary: summarizeEmailTests(result), detail: { ...result } };
     }
     case "growth-conversion": {
       const result = await runConversionCheck({ db: tx, runId: run.id, dryRun: run.runKind === "dry_run" });

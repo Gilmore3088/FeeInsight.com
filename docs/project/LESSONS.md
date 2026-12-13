@@ -25,6 +25,7 @@ Contents: [Decisions](#decisions) · [Lessons by theme](#lessons-by-theme) ·
 
 Newest first. The full text, who decided and why are in [DECISIONS.md](DECISIONS.md).
 
+- 2026-12-13 — Marketing emails are A/B tested by a field split (`ab_bucket`) that NIELSEN's weekly `growth-email-tests` step judges by click rate (100 sends a side before any call); switching tests on and applying a winner wait for James. — [decision](DECISIONS.md#2026-12-13) — `src/lib/agents/growth/email-test-rules.test.ts`, `src/lib/agents/growth/email-tests.test.ts`
 - 2026-12-10 — DB2's model spend cap and pause are $620, raised by James for Oregon's full third run. — [decision](DECISIONS.md#2026-12-10)
 - 2026-12-08 — DB2's model spend cap and pause are $550, raised by James so Oregon's second run reads every recorded document. — [decision](DECISIONS.md#2026-12-08)
 - 2026-12-08 — DB2 publishes an institution's fees from its consumer and business fee schedules, or from its fee pages when it has no schedule; Magellan records every source, and the final score uses the key cut to the same documents. — [decision](DECISIONS.md#2026-12-08)

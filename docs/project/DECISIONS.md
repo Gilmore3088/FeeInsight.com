@@ -3,6 +3,22 @@
 Newest first. Each entry: date, what was decided, who, why, and what it means for the work.
 Seeded 2026-10-05 from the project's working memory; earlier decisions were not recorded here.
 
+## 2026-12-13
+
+**Marketing emails get an automated A/B testing loop; live tests wait for James's yes.** James,
+2026-12-13, in chat: "we need a/b testing system and improvement. all of these should be
+automated skills in the pipeline". MailerLite's automation A/B split step is not on the account's
+plan, so a sequence splits on a subscriber field, `ab_bucket` (A or B, fixed per address), that
+the lead sync writes once `MAILERLITE_AB_TESTS=true`. The weekly step `growth-email-tests`
+(NIELSEN, `src/lib/agents/growth/email-tests.ts`) reads each live test's two emails, judges them
+by click rate (100 sends a side before any call; a winner at 95% and one point of lift; a stop
+when the challenger's unsubscribes and spam reports run half a point higher at 90%; the control
+stays at 1,000 sends a side or 60 days), saves each decided test as an `email_test_result`
+lesson and files a note for James. The `email-ab-test` skill writes the next challenger, one
+variable at a time, checked before any send. Creating the field, setting the variable in Vercel,
+adding a split to a sequence, switching a sequence on and applying a winner each wait for James's
+yes. The plan is the Claude Doc "Fee Insight email A/B testing: the automated loop".
+
 ## 2026-12-10
 
 **DB2 spend cap and pause raised to $620 for Oregon's full third run (DB2).** James, 2026-12-10, in

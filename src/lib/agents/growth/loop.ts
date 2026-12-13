@@ -19,6 +19,7 @@ export const GROWTH_LOOP_STEPS: ReadonlyArray<{ key: string; title: string }> = 
   { key: "growth-tools", title: "EDISON: run the free price check for today's state" },
   { key: "growth-conversion", title: "NORMAN: check every buying page and outreach link, and the funnel" },
   { key: "growth-score", title: "Score posted items and sent outreach emails" },
+  { key: "growth-email-tests", title: "NIELSEN: read live email A/B tests and pick winners" },
   { key: "growth-learning", title: "DRAPER: write what the week taught" },
   { key: "growth-proposals", title: "DRAPER: propose up to 3 changes the evidence supports" },
   { key: "growth-plan", title: "DRAPER: write the week's plan from the queue and the conversation log" },

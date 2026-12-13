@@ -527,6 +527,14 @@ function narrateFinished(
         ? `Found ${count(broken, "broken destination")} and filed the week's conversion check.`
         : "Checked every destination and the week's funnel, and filed the conversion check.";
     }
+    case "growth-email-tests": {
+      const tests = Array.isArray(detail.tests) ? (detail.tests as Array<{ live?: unknown }>) : [];
+      const live = tests.filter((test) => test.live === true).length;
+      const decided = Array.isArray(detail.decided) ? detail.decided.length : 0;
+      if (!live) return `Read no email test; none is live yet (${count(tests.length, "planned test")}).`;
+      if (decided) return `Decided ${count(decided, "email test")} and filed the result for James to approve.`;
+      return `Read ${count(live, "live email test")}; none has enough sends to call yet.`;
+    }
     case "growth-tools": {
       const fees = Array.isArray(detail.fees) ? (detail.fees as Array<{ fee?: unknown; checked?: unknown }>) : [];
       const counts = fees.map((fee) => `${String(fee.fee)} ${Number(fee.checked ?? 0)}`).join(", ");
@@ -807,6 +815,7 @@ export const STEP_OWNER: Record<string, AdminAgent> = {
   "growth-proposals": "growth",
   "growth-intel": "growth",
   "growth-conversion": "growth",
+  "growth-email-tests": "growth",
   "growth-tools": "growth",
   "growth-press": "growth",
   "growth-intake": "growth",
