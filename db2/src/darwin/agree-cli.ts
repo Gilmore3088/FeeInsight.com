@@ -12,7 +12,7 @@
 // kept or not, with why), disagreements.json, and result.json (spend by model, scores, counts).
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { APPROVED_CAP_USD, createModelClient, routedTransport, type LedgerEntry, type SpendLedger } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
@@ -51,6 +51,7 @@ refuseSealedKey(key);
 const keyProblems = validateKey(key);
 if (keyProblems.length) throw new Error(`the practice key has ${keyProblems.length} problem(s); nothing was run`);
 
+mkdirSync(dirname(a.ledger), { recursive: true });
 const file = new FileLedger(a.ledger);
 const byModel: Record<string, number> = {};
 const ledger: SpendLedger = {
