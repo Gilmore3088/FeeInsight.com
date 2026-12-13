@@ -9,6 +9,30 @@ Precision >= 97% and recall >= 85% on the sealed key; sealed key of >= 30 random
 published fee from a document fetched in the last 90 days; >= 90% of a defined universe covered;
 no weekly precision drop of more than 1 point.
 
+## Oregon cross-schedule duplicates (#3109, draft)
+
+Knox reconciles fees across schedules after reading each document. It preserves the source
+record for the surviving fee and a receipt for each discarded copy. A fee with a missing account
+needs source evidence for the same product on both sides or a unique fee row in identical source
+text. See `docs/second-read-policy.md`.
+
+| Oregon development key after Darwin | Previous 42 matched | Precision | Recall |
+|---|---:|---:|---:|
+| Original frozen run | 0 | 2,190/2,293 (95.51%) | 2,190/2,695 (81.26%) |
+| Previous second read | 42 | 2,296/2,560 (89.69%) | 2,296/2,695 (85.19%) |
+| Same Codex responses, revised duplicate rule | 42 | 2,296/2,539 (90.43%) | 2,296/2,695 (85.19%) |
+| Fresh Codex second read, revised duplicate rule | 36 | 2,295/2,546 (90.14%) | 2,295/2,695 (85.16%) |
+
+On the fresh read, 6 of the previous 42 fell out and 6 different fees from the original 114 matched. 36 of the controlled recoveries and 33 of the fresh recoveries passed the individual fee holds.
+Neither arm reached the original precision of 2,190/2,293 (95.51% rounded).
+The controlled comparison removed 21 net unmatched scored records, with all 2,296 previous
+reference-price matches preserved. The fresh run produced 239 scored extras and 12 wrong-price
+rows. Both used the same 60 frozen documents from 37 institutions and the same original first-read
+records. The controlled pass reproduced the 266 prior Codex responses; the fresh one made
+265 new calls. All new candidates reaching the scorer had independent Darwin decisions.
+The examples and the per-fee outcomes are under `oregon/knox-schedule-dedupe-dec12/evaluation/`
+in the private run directory.
+
 ## Oregon second read (2026-12-12, #3109, draft)
 
 Knox now records which priced source lines it showed, which it resolved, and which still need a
