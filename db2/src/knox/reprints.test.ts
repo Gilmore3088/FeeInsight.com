@@ -22,8 +22,9 @@ test('institution entry reconciles a source-identical fee with one missing produ
     unit: 'per_month', product: 'Investment Checking' }, 'monthly_maintenance');
   const b = row({ ...a.record, sourceDocumentId: 20, product: null }); b.family = a.family;
   const original = structuredClone([a, b]);
+  const sources = new Map([10, 20].map((id) => [id, storedTextSource(id, `Investment Checking\n${a.record.quote}`, [0])]));
   for (const rows of [[a, b], [b, a]]) {
-    const result = institutionReconciliation(rows.map((r) => read([r])));
+    const result = institutionReconciliation(rows.map((r) => read([r])), undefined, sources);
     assert.deepEqual(result.records, [a]);
     assert.deepEqual(result.duplicates, [{ kept: a, dropped: b, rule: REPRINT_LESSON.rule }]);
     assert.deepEqual(result.lessons_applied, [REPRINT_LESSON.id]);
@@ -32,12 +33,14 @@ test('institution entry reconciles a source-identical fee with one missing produ
 });
 test('publishing source wins even when it is the unscoped copy; normal API retains that exact lineage', () => {
   const a = row({ product: 'Checking' }), b = row({ sourceDocumentId: 20 });
-  assert.deepEqual(institutionRecords([read([a]), read([b])], new Set([20])), [b]);
+  const sources = new Map([10, 20].map((id) => [id, storedTextSource(id, `Checking\n${base.quote}`, [0])]));
+  assert.deepEqual(institutionRecords([read([a]), read([b])], new Set([20]), sources), [b]);
 });
 test('at equal publishing priority a named product wins without reordering unrelated survivors', () => {
   const generic = row(), named = row({ sourceDocumentId: 30, product: 'Checking' });
   const unrelated = row({ sourceDocumentId: 20, feeName: 'Legal Process', quote: 'Legal Process $25.00', audience: 'unknown' }, 'legal_process');
-  assert.deepEqual(reconcile([named, generic, unrelated]).records, [unrelated, named]);
+  const sources = new Map([10, 30].map((id) => [id, storedTextSource(id, `Checking\n${base.quote}`, [0])]));
+  assert.deepEqual(reconcileReprints([named, generic, unrelated], new Set(), sources).records, [unrelated, named]);
   assert.deepEqual(reconcile([row({ sourceDocumentId: 10, audience: 'unknown' }), row({ sourceDocumentId: 30, audience: 'business', quote: 'Unrelated Wire $25.00', feeName: 'Unrelated Wire' })]).records.map((r) => r.record.sourceDocumentId), [10, 30]);
 });
 test('multiple explicitly named accounts keep their rows and do not let an unscoped copy select one', () => {
@@ -45,6 +48,34 @@ test('multiple explicitly named accounts keep their rows and do not let an unsco
     sourceDocumentId: 10 + i, quote: 'Online statements included', feeName: 'Online statements', priceKind: 'free', amountUsd: null }));
   rows.push({ ...rows[0], record: { ...rows[0].record, product: null, sourceDocumentId: 20 } });
   assert.deepEqual(reconcile(rows).records, rows);
+});
+test('missing products require positive source ownership, including an account-bound two-null case', () => {
+  const named = row({ product: 'Premium Checking', quote: 'Account Closing Fee $50', feeName: 'Account Closing Fee', amountUsd: 50, unit: 'one_time', conditions: 'Within 90 days' }, 'early_closure');
+  const missing = row({ ...named.record, product: null, sourceDocumentId: 90 }, 'early_closure');
+  const knownText = `Retail Deposits Premium Checking\n${named.record.quote}`;
+  const otherText = `Retail Deposits Basic Checking\n${named.record.quote}`;
+  const sources = new Map([[10, storedTextSource(10, knownText, [0])], [90, storedTextSource(90, otherText, [0])]]);
+  assert.equal(reconcileReprints([named, missing], new Set(), sources).records.length, 2);
+  assert.equal(reconcile([named, missing]).records.length, 2, 'one observed named peer is not source proof');
+  const bothMissing = [{ ...named, record: { ...named.record, product: null } }, missing];
+  assert.equal(reconcileReprints(bothMissing, new Set(), sources).records.length, 2, 'two unscoped account fees cannot erase their different source accounts');
+  const matching = new Map(sources); matching.set(90, storedTextSource(90, knownText+'\nDifferent footer', [0]));
+  assert.equal(reconcileReprints([named, missing], new Set(), matching).records.length, 1, 'a positively named source title supports the missing account');
+  const inventedName = new Map(matching); inventedName.set(10, storedTextSource(10, otherText, [0]));
+  assert.equal(reconcileReprints([named, missing], new Set(), inventedName).records.length, 2, 'the named observation also needs actual source ownership support');
+  matching.set(90, storedTextSource(90, knownText, [0]));
+  assert.equal(reconcileReprints(bothMissing, new Set(), matching).records.length, 1, 'identical source plus unique row can resolve both missing accounts');
+  const unrelated = new Map(sources); unrelated.set(90, storedTextSource(90, otherText+'\nFooter link Premium Checking', [0]));
+  assert.equal(reconcileReprints([named, missing], new Set(), unrelated).records.length, 2, 'an unrelated mention cannot override the owning account');
+  unrelated.set(90, storedTextSource(90, `No Premium Checking\n${named.record.quote}`, [0]));
+  assert.equal(reconcileReprints([named, missing], new Set(), unrelated).records.length, 2, 'a negated title is not positive product ownership');
+});
+test('a shared ancillary-service heading does not establish matching account coverage', () => {
+  const named = row({ product: 'International Wires', quote: 'Digital Dollar $45', feeName: 'Digital Dollar', amountUsd: 45 });
+  const missing = row({ ...named.record, product: null, sourceDocumentId: 90 });
+  const sources = new Map([[10, storedTextSource(10, 'Business Package Pricing\nInternational Wires\nDigital Dollar $45', [0])],
+    [90, storedTextSource(90, 'Business Essentials Pricing\nInternational Wires\nDigital Dollar $45', [0])]]);
+  assert.equal(reconcileReprints([named, missing], new Set(), sources).records.length, 2);
 });
 test('the same original and supplemental statement and separately stored identical printed rows count once', () => {
   const first = row(), sameDoc = row({ readAt: '2026-12-13T00:00:00Z', runId: 'second' });
@@ -56,7 +87,8 @@ test('the same original and supplemental statement and separately stored identic
 test('a shorter quote can be the same printed row, but a shared name and price alone cannot', () => {
   const a = row({ feeName: 'Incoming return items', quote: 'Incoming return items $5.00', amountUsd: 5, product: 'Account Analysis' }, 'deposited_item_return');
   const b = row({ ...a.record, sourceDocumentId: 20, product: null, quote: 'Incoming return items $5.00 + $2.00 for special handling' }, a.family);
-  assert.equal(reconcile([a, b]).records.length, 1);
+  const sources = new Map([[10, storedTextSource(10, 'Account Analysis\n'+a.record.quote, [0])], [20, storedTextSource(20, 'Account Analysis\n'+b.record.quote, [0])]]);
+  assert.equal(reconcileReprints([a, b], new Set(), sources).records.length, 1);
   const shipping = (tail: string, sourceDocumentId: number) => row({ feeName: 'Shipping fee', quote: `Shipping fee $7.00 when currency is ${tail}`, amountUsd: 7, sourceDocumentId });
   assert.equal(reconcile([shipping('bought', 10), shipping('ordered', 20)]).records.length, 2);
   assert.equal(reconcile([shipping('bought', 10), shipping('ordered', 20), row({ feeName: 'Shipping fee', quote: 'Shipping fee $7.00', amountUsd: 7, sourceDocumentId: 30 })]).records.length, 3, 'a generic short quote cannot bridge two printed cases');

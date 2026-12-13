@@ -6,13 +6,14 @@ import { createHash } from 'node:crypto';
 import { accountFeeKey, sameAudience } from '../fees/twins.ts';
 import { figuresIn } from '../fees/quote-check.ts';
 import type { StandardSource } from '../rosetta/convert.ts';
+import { ACCOUNT_FEE_FAMILIES } from '../fees/families.ts';
 export type SourceIndex = ReadonlyMap<number, StandardSource>;
 
 export const REPRINT_LESSON = {
   id: 'source-grounded-institution-reprints',
-  instruction: 'A fee printed again is not an additional fee. Reconcile only matching source statements at the same price and unit; retain distinct printed services, tiers and conflicting or ambiguous account scopes.',
+  instruction: 'A fee printed again is not an additional fee. Reconcile matching source statements at the same price and unit; a missing account needs positive source ownership evidence, never merely one observed named peer. Retain distinct printed services, tiers and conflicting or ambiguous account scopes.',
   evidence: '#1092; institution source-row reconciliation regressions',
-  rule: 'matching-source-statement-v2',
+  rule: 'matching-source-statement-v3',
 } as const;
 type Row = { family?: Family; record: FeeRecord };
 export interface Duplicate { dropped: Row; kept: Row; via?: Row[]; rule: typeof REPRINT_LESSON.rule | 'document-read-identity-v1' }
@@ -102,6 +103,36 @@ function sameAccountTerms(a: Row, b: Row, sources: SourceIndex): boolean {
     && waiverWitness(a, term, sources) && waiverWitness(b, term, sources);
 }
 
+/** Positive ownership in the source with the missing product: its named page title, a nearby
+ * aligned section heading or an account-named fee row. A mention in navigation/other sections
+ * is not evidence that this row belongs to that account. */
+function productWitness(row: Row, name: string, sources: SourceIndex): boolean {
+  const r = row.record, named = words(name), title = new RegExp(`(?:^| )${escape(named)}$`);
+  for (const page of sources.get(r.sourceDocumentId)?.pages ?? []) {
+    if (r.page != null && r.page !== page.page) continue;
+    const at = page.text.indexOf(r.quote); if (at < 0) continue;
+    const accountNamed = (row.family && ACCOUNT_FEE_FAMILIES.includes(row.family)) || /\b(checking|savings|money market|ira)\b/.test(named);
+    if (accountNamed && words(r.quote).startsWith(`${named} `)) return true;
+    const lines = page.text.split('\n'), n = page.text.slice(0, at).split('\n').length - 1;
+    if (lines.filter((l) => l.trim()).slice(0, 1).some((l) => {
+      const text = words(l);
+      return title.test(text) && text.split(' ').length <= named.split(' ').length + 3
+        && !/\b(no|not|without|unavailable|except|compare|versus|excluding)\b/.test(text);
+    })) return true;
+    if (!accountNamed) continue; // an ancillary-service section alone does not identify its accounts
+    const column = at - page.text.lastIndexOf('\n', at - 1) - 1;
+    const heading = new RegExp(`(^|\\s{2,})${escape(name)}(?:\\s+(?:schedule|fees))?\\s*:?(?=\\s{2,}|$)`, 'i');
+    for (let h = n - 1; h >= Math.max(0, n - 6); h--) {
+      const text = lines[h], match = heading.exec(text);
+      if (match && Math.abs(column - match.index - match[1].length) <= 2) return true;
+      const cell = text.slice(Math.max(0, column)).trim();
+      if (/^[\p{L}][\p{L} &/'-]{1,65}:?$/u.test(cell)
+        && !/\b(minimum|balance|charge|fee|initial|includes?|interest|no|not|to)\b/i.test(cell)) break;
+    }
+  }
+  return false;
+}
+
 /** The same source statement may have a shorter quote on one read. A shared amount/name alone
  * is insufficient: different printed condition clauses remain separate. */
 function sameStatement(a: Row, b: Row, sameContext: (a: Row, b: Row) => boolean, sources: SourceIndex): boolean {
@@ -131,7 +162,7 @@ export function reconciliationReceipt(r: ReturnType<typeof reconcileReprints>) {
 }
 
 /** Publishing copies win, then document order. No record is edited or given inferred scope.
- * A missing product can join exactly one recorded product only with the same source statement;
+ * A missing product needs positive ownership evidence as well as one compatible recorded product;
  * two named products make that inference ambiguous. A short quote that fits two different long
  * clauses similarly stays separate. Pairwise agreement prevents either kind of wildcard bridge. */
 export function reconcileReprints(items: Row[], publishing: ReadonlySet<number>, sources: SourceIndex = new Map()) {
@@ -186,6 +217,11 @@ export function reconcileReprints(items: Row[], publishing: ReadonlySet<number>,
       const x = product(a), y = product(b);
       if (x && y && x !== y) return false;
       if (x !== y && (scopes.get(a)!.size !== 1 || scopes.get(b)!.size !== 1)) return false;
+      if (x !== y && !sameContext(a, b)) {
+        const name = (x ? a : b).record.product!;
+        if (!unique(a) || !unique(b) || !productWitness(a, name, sources) || !productWitness(b, name, sources)) return false;
+      }
+      if (!x && !y && a.family && ACCOUNT_FEE_FAMILIES.includes(a.family) && !sameContext(a, b)) return false;
       // Never let a generic short row arbitrarily choose one of two distinct source clauses.
       const compatible = (r: Row, scope: string) => peers.get(r)!.filter((p) => !scope || !product(p) || product(p) === scope);
       const ap = compatible(a, x), bp = compatible(b, y);
