@@ -313,6 +313,16 @@ jobs:
           PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f tests/e2e/production-schema.sql
           PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f supabase/migrations/20270110000074_fdic_identity_conflict_holds.sql
           PGPASSWORD=postgres psql -h localhost -U postgres -d fee_audience_test -q -v ON_ERROR_STOP=1 -f tests/e2e/fee-audience.sql
+      # Supabase Preview builds a branch database by replaying every migration from empty; this
+      # does the same, so a file that breaks the replay fails here and not only on the preview
+      # (Dec 13: the agent_events partition bootstrap broke it from November).
+      - name: Replay every migration from an empty database
+        run: |
+          sudo -u postgres createdb migration_replay
+          PGPASSWORD=postgres psql -h localhost -U postgres -d migration_replay -q -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF; END \$\$"
+          for file in $(ls supabase/migrations/*.sql | sort); do
+            PGPASSWORD=postgres psql -h localhost -U postgres -d migration_replay -q -1 -v ON_ERROR_STOP=1 -f "$file" > /dev/null || { echo "::error file=$file::migration replay failed at $file"; exit 1; }
+          done
       - name: Retain required database execution reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

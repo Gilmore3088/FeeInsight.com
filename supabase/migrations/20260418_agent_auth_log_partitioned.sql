@@ -33,6 +33,13 @@ DECLARE
     this_name   TEXT := 'agent_auth_log_' || to_char(this_month, 'YYYY_MM');
     next_name   TEXT := 'agent_auth_log_' || to_char(next_month, 'YYYY_MM');
 BEGIN
+    -- A preview database built from the 20260406 baseline gets agent_auth_log as a plain
+    -- table: that dump flattened the partitions. Production's table is partitioned
+    -- and never runs this file again, so a preview skips the monthly bootstrap here.
+    IF (SELECT relkind FROM pg_class WHERE oid = to_regclass('agent_auth_log')) <> 'p' THEN
+        RAISE NOTICE 'agent_auth_log is not partitioned (preview baseline); skipping monthly partitions';
+        RETURN;
+    END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = this_name) THEN
         EXECUTE format(
             'CREATE TABLE %I PARTITION OF agent_auth_log FOR VALUES FROM (%L) TO (%L)',
