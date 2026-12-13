@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { parseResendEvent, verifySvixSignature } from "./resend-webhook";
+import { addressesToSuppress, parseResendEvent, verifySvixSignature } from "./resend-webhook";
 
 const KEY = Buffer.from("resend-test-signing-key");
 const SECRET = `whsec_${KEY.toString("base64")}`;
@@ -44,6 +44,8 @@ describe("parseResendEvent", () => {
       type: "email.delivered",
       providerId: "re_123",
       at: new Date("2026-10-09T11:59:58Z"),
+      recipients: [],
+      bounceType: null,
     });
   });
 
@@ -51,5 +53,26 @@ describe("parseResendEvent", () => {
     expect(parseResendEvent({ type: "contact.created", data: { email_id: "re_1" } })).toBeNull();
     expect(parseResendEvent({ type: "email.sent", data: {} })).toBeNull();
     expect(parseResendEvent(null)).toBeNull();
+  });
+});
+
+describe("addressesToSuppress", () => {
+  const event = (type: string, data: Record<string, unknown>) =>
+    parseResendEvent({ type, created_at: "2026-10-09T12:00:00Z", data: { email_id: "re_1", ...data } })!;
+
+  it("suppresses the recipient of a hard bounce or a spam complaint", () => {
+    expect(addressesToSuppress(event("email.bounced", { to: ["VP@Bank.example"], bounce: { type: "Permanent", subType: "General" } }))).toEqual(["vp@bank.example"]);
+    expect(addressesToSuppress(event("email.complained", { to: ["vp@bank.example"] }))).toEqual(["vp@bank.example"]);
+  });
+
+  it("never suppresses a soft, undetermined or untyped bounce", () => {
+    expect(addressesToSuppress(event("email.bounced", { to: ["vp@bank.example"], bounce: { type: "Transient" } }))).toEqual([]);
+    expect(addressesToSuppress(event("email.bounced", { to: ["vp@bank.example"], bounce: { type: "Undetermined" } }))).toEqual([]);
+    expect(addressesToSuppress(event("email.bounced", { to: ["vp@bank.example"] }))).toEqual([]);
+    expect(addressesToSuppress(event("email.delivered", { to: ["vp@bank.example"] }))).toEqual([]);
+  });
+
+  it("leaves a message to several people alone, since it can't tell whose address failed", () => {
+    expect(addressesToSuppress(event("email.complained", { to: ["a@bank.example", "b@bank.example"] }))).toEqual([]);
   });
 });

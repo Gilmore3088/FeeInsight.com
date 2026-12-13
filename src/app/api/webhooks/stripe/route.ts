@@ -5,7 +5,8 @@ import { applyStripeEvent, recordStripeEvent } from "@/lib/stripe-webhook";
 import { stagePaymentEmails, drainPaymentEmails, paymentEmailStatus } from "@/lib/billing/payment-delivery";
 import { headers } from "next/headers";
 import { trackServerEvent } from "@/lib/analytics-server";
-import { syncProCustomerToMailerLite } from "@/lib/email/mailerlite";
+import { removeProCustomerFromMailerLite, syncProCustomerToMailerLite } from "@/lib/email/mailerlite";
+import { reportMailerLiteSync } from "@/lib/leads/lead-alerts";
 import type Stripe from "stripe";
 
 export const maxDuration = 60;
@@ -33,6 +34,7 @@ async function handlePOST(req: Request) {
   console.log(`[stripe-webhook] Received ${event.type} (${event.id})`);
 
   let activated: string[] = [];
+  let ended: string[] = [];
   try {
     await withTransaction(async (tx) => {
       if (!(await recordStripeEvent(tx, event))) return; // Already processed
@@ -40,6 +42,7 @@ async function handlePOST(req: Request) {
       const effects = await applyStripeEvent(tx, event);
       // Only welcomes staged now: a second event for the same checkout adds none.
       activated = await stagePaymentEmails(tx, event.id, effects);
+      ended = effects.proEnded ?? [];
     });
   } catch (err) {
     console.error(`[stripe-webhook] Failed to process ${event.id} (${event.type}):`, err);
@@ -50,9 +53,16 @@ async function handlePOST(req: Request) {
   // activateIfPaid no longer counts it, so a fallback activation is not counted twice.
   for (const email of activated) {
     await trackServerEvent("pro_activated", { source: "webhook" }).catch(() => {});
-    // Pro onboarding emails start, and every free sequence and upgrade prompt stops.
-    const sync = await syncProCustomerToMailerLite(email).catch(() => null);
-    if (sync?.status === "failed") console.error("[stripe-webhook] MailerLite Pro sync failed", { error: sync.error });
+    // Pro onboarding emails start, and every free sequence and upgrade prompt stops. The sync
+    // retries passing failures itself; Stripe's redelivery can't redo it (the event is recorded
+    // above), so a sync that still fails is logged and emailed to James to fix by hand.
+    const sync = await syncProCustomerToMailerLite(email).catch((error) => ({ status: "failed" as const, error: String(error) }));
+    await reportMailerLiteSync(`stripe-webhook ${event.type}`, email, sync, "Pro sync");
+  }
+  // A cancelled Pro customer leaves the Pro group and its Hamilton offer line.
+  for (const email of ended) {
+    const removal = await removeProCustomerFromMailerLite(email).catch((error) => ({ status: "failed" as const, error: String(error) }));
+    await reportMailerLiteSync(`stripe-webhook ${event.type}`, email, removal, "Pro removal");
   }
 
   // A duplicate event still drains its already-committed delivery obligations.

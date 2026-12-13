@@ -46,12 +46,14 @@ export interface StoredLead {
   /** Institution report requests only: optional state and named competitors from the form. */
   reportState?: string | null;
   competitors?: string | null;
+  /** Signups only: the address already confirmed, so no confirm email or line goes out again. */
+  alreadyConfirmed?: boolean;
 }
 
 /** Status shape returned to the client so it can soften the success copy. */
 export interface LeadNotificationStatus {
   notification: EmailDeliveryStatus;
-  confirmation: EmailDeliveryStatus;
+  confirmation: EmailDeliveryStatus | "skipped";
 }
 
 export function parseInstitutionId(value: unknown): number | null {
@@ -144,7 +146,7 @@ export function shouldNotify(source: string) {
   );
 }
 
-function deliveryReason(result: LeadNotificationOutcome["notification"]) {
+function deliveryReason(result: LeadNotificationOutcome["confirmation"]) {
   if (result.status === "not_configured") return result.reason;
   if (result.status === "failed") return result.error;
   return null;
@@ -189,6 +191,7 @@ export async function notifyForLead(lead: StoredLead): Promise<LeadNotificationS
         institutionId: lead.institutionId,
         institutionName: lead.institutionName ?? null,
         stateCode: lead.stateCode ?? null,
+        alreadyConfirmed: lead.alreadyConfirmed,
       });
       await handleUndelivered(lead, outcome);
       return toStatus(outcome);
@@ -198,6 +201,7 @@ export async function notifyForLead(lead: StoredLead): Promise<LeadNotificationS
         email: lead.email,
         scope: lead.benchmarkScope,
         src: lead.src,
+        alreadyConfirmed: lead.alreadyConfirmed,
       });
       await handleUndelivered(lead, outcome);
       return toStatus(outcome);

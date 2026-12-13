@@ -33,6 +33,11 @@ export interface LeadCaptureNotificationInput {
   institutionId: number | null;
   institutionName: string | null;
   stateCode: string | null;
+  /**
+   * The address already confirmed: no "Confirm your email" goes out again (their signup is
+   * synced to MailerLite directly), and the form shows its offer without "check your inbox".
+   */
+  alreadyConfirmed?: boolean;
 }
 
 function absolute(path: string) {
@@ -137,6 +142,54 @@ function notificationContent(input: LeadCaptureNotificationInput): LeadEmailCont
   };
 }
 
+function listUnsubscribeHeaders(email: string, secret: string): Record<string, string> {
+  return secret
+    ? {
+        "List-Unsubscribe": `<${oneClickUnsubscribeUrl(email, secret)}>, <mailto:${CONTACT_EMAIL}?subject=unsubscribe>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      }
+    : { "List-Unsubscribe": `<mailto:${CONTACT_EMAIL}?subject=unsubscribe>` };
+}
+
+/**
+ * The double opt-in for a reader who downloaded a published report through its email gate
+ * (/api/reports/email-gate). The download itself never waits on it; confirming joins them to
+ * the report sequence like the sample-report form.
+ */
+export function buildReportDownloadConfirmation(links: { confirmUrl: string; unsubscribeUrl: string }): LeadEmailContent {
+  return {
+    subject: `Confirm your email for ${SITE_NAME}'s fee updates`,
+    heading: "Confirm your email",
+    lines: [`Thanks for downloading the report. Confirm your address to get ${SITE_NAME}'s fee updates by email.`],
+    cta: { label: "Confirm my email", href: links.confirmUrl },
+    closing: ["Didn't ask for this? Ignore this email and you won't hear from us again.", "", `Unsubscribe: ${links.unsubscribeUrl}`],
+  };
+}
+
+/** Never throws. Without Resend or a link secret there is no confirm link to send. */
+export async function sendReportDownloadConfirmation(email: string): Promise<EmailDeliveryResult> {
+  const secret = getSubscriptionTokenSecret();
+  if (!getResendApiKey() || !secret) {
+    return { status: "not_configured", reason: "RESEND_API_KEY or the email link secret is not configured." };
+  }
+  const content = buildReportDownloadConfirmation({
+    confirmUrl: subscriptionPageUrl("confirm", email, secret),
+    unsubscribeUrl: subscriptionPageUrl("unsubscribe", email, secret),
+  });
+  return sendResendEmail(
+    {
+      from: getLeadNotificationFromAddress(),
+      to: email,
+      replyTo: CONTACT_EMAIL,
+      subject: content.subject,
+      html: renderLeadEmailHtml(content),
+      text: renderLeadEmailText(content),
+      headers: listUnsubscribeHeaders(email, secret),
+    },
+    "the report download confirmation",
+  ).catch((error) => ({ status: "failed" as const, error: error instanceof Error ? error.message : String(error) }));
+}
+
 /** Never throws; mirrors sendLeadNotificationPair's not_configured handling. */
 export async function sendLeadCaptureNotifications(
   input: LeadCaptureNotificationInput,
@@ -156,12 +209,7 @@ export async function sendLeadCaptureNotifications(
   const confirmation = buildCaptureConfirmation(input, { confirmUrl, unsubscribeUrl });
   const notification = notificationContent(input);
 
-  const listHeaders: Record<string, string> = secret
-    ? {
-        "List-Unsubscribe": `<${oneClickUnsubscribeUrl(input.email, secret)}>, <mailto:${CONTACT_EMAIL}?subject=unsubscribe>`,
-        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-      }
-    : { "List-Unsubscribe": `<mailto:${CONTACT_EMAIL}?subject=unsubscribe>` };
+  const listHeaders = listUnsubscribeHeaders(input.email, secret);
 
   const [notificationResult, confirmationResult] = await Promise.all([
     sendResendEmail(
@@ -175,18 +223,20 @@ export async function sendLeadCaptureNotifications(
       },
       "the capture notification",
     ),
-    sendResendEmail(
-      {
-        from,
-        to: input.email,
-        replyTo: CONTACT_EMAIL,
-        subject: confirmation.subject,
-        html: renderLeadEmailHtml(confirmation),
-        text: renderLeadEmailText(confirmation),
-        headers: listHeaders,
-      },
-      "the capture confirmation",
-    ),
+    input.alreadyConfirmed
+      ? Promise.resolve({ status: "skipped", reason: "The address is already confirmed." } as const)
+      : sendResendEmail(
+          {
+            from,
+            to: input.email,
+            replyTo: CONTACT_EMAIL,
+            subject: confirmation.subject,
+            html: renderLeadEmailHtml(confirmation),
+            text: renderLeadEmailText(confirmation),
+            headers: listHeaders,
+          },
+          "the capture confirmation",
+        ),
   ]);
 
   return { notification: notificationResult, confirmation: confirmationResult };

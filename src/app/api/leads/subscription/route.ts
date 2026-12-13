@@ -4,6 +4,7 @@ import { sql } from "@/lib/data-store/connection";
 import { syncLeadToMailerLite } from "@/lib/email/mailerlite";
 import { lifecycleFields } from "@/lib/email/lifecycle-fields";
 import { lifecycleDeps } from "@/lib/email/lifecycle-deps";
+import { reportMailerLiteSync } from "@/lib/leads/lead-alerts";
 import { parseStateCode, stateFromUseCase } from "@/lib/lead-capture";
 import {
   getSubscriptionTokenSecret,
@@ -106,9 +107,7 @@ async function handlePOST(request: NextRequest) {
       // What the lifecycle emails name: the report they asked for, or what they follow.
       ...(input.action === "confirm" ? { fields: await lifecycleFields(rows, lifecycleDeps) } : {}),
     });
-    if (sync.status === "failed") {
-      console.error("[api/leads/subscription] MailerLite sync failed", { action: input.action, error: sync.error });
-    }
+    await reportMailerLiteSync(`api/leads/subscription ${input.action}`, email, sync, input.action === "confirm" ? "sync" : "unsubscribe");
     const response = NextResponse.json({ success: true, action: input.action });
     // Remember a confirmed reader so free report forms don't ask for the email again.
     if (input.action === "confirm") {

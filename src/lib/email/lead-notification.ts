@@ -15,11 +15,14 @@ import { getSubscriptionTokenSecret, subscriptionPageUrl } from "./subscription-
 import { RD, RD_FONTS } from "@/lib/report-design/tokens";
 import { colors } from "@/brand/tokens/tokens";
 
+/** Not sent on purpose (an already-confirmed reader is not asked to confirm again); not a failure. */
+export type SkippedEmail = { status: "skipped"; reason: string };
+
 export interface LeadNotificationOutcome {
   /** Internal heads-up delivered to CONTACT_EMAIL. */
   notification: EmailDeliveryResult;
   /** Auto-reply delivered to the person who submitted the form. */
-  confirmation: EmailDeliveryResult;
+  confirmation: EmailDeliveryResult | SkippedEmail;
 }
 
 export interface LeadEmailContent {
@@ -314,9 +317,9 @@ export function renderLeadEmailText(content: LeadEmailContent) {
  * Opt-in lines for a request confirmation. A request is not consent to email, so the
  * requester joins the email list (and MailerLite) only after clicking this confirm link.
  */
-export function emailOptInLines(email: string): string[] {
+export function emailOptInLines(email: string, alreadyConfirmed = false): string[] {
   const secret = getSubscriptionTokenSecret();
-  if (!secret) return [];
+  if (!secret || alreadyConfirmed) return [];
   return ["", `Want ${SITE_NAME}'s fee updates by email? Confirm your address: ${subscriptionPageUrl("confirm", email, secret)}`];
 }
 
