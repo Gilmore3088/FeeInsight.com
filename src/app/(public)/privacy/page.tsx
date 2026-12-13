@@ -40,7 +40,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy" question="Questions about this policy?">
       <p>
-        {LEGAL_ENTITY_LINE} runs feeinsight.com, bankfeeindex.com, the Bank Fee Index and Hamilton, and is
+        {LEGAL_ENTITY_LINE} runs feeinsight.com, the Bank Fee Index and Hamilton, and is
         responsible for the personal information this policy describes. It doesn’t cover other sites we link to.
       </p>
 

@@ -15,7 +15,7 @@ export default function TermsPage() {
       <LegalSection title="1. Who we are and what these terms cover">
         <p>
           Fee Insight is run by {LEGAL_ENTITY_LINE} (“Fee Insight”, “we” or “us”). These terms cover
-          feeinsight.com, bankfeeindex.com, the Bank Fee Index, Hamilton, our reports, our API and our emails
+          feeinsight.com, the Bank Fee Index, Hamilton, our reports, our API and our emails
           (together, “the Service”). By using the Service you agree to these terms. If you use it for an
           organization, you confirm that you can agree for that organization, and “you” includes it.
         </p>
