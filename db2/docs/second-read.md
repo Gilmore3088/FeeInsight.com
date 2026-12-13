@@ -1,8 +1,8 @@
 # Knox's source-line second read
 
-Completion version 2's duplicate scope, shared-account policy and remaining ambiguity are in
-`second-read-policy.md`. Its last available turn requests additions/reviews without more searches;
-unsupported source lines remain pending. Prose lessons count as applied only after a model response.
+Completion version 3 checks the cited fee against its printed source line. The duplicate and shared-account rules are in
+`second-read-policy.md`. On the final turn Knox returns decisions and leaves unsupported lines pending.
+The run records a prose lesson as applied only after a model response.
 
 `src/knox/read.ts` exports `completeDocumentRead(input, previous, options)`. It is the same
 second-read step the normal reader calls after a valid first submission, with that document's
@@ -21,7 +21,8 @@ The model can search the same source and returns `action: add`, `fees`, and `rev
 names a supplied `lineId`, its exact line `quote`, a `reason`, a `decision` and `feeIds`:
 
 - `added` cites `add:N`, zero-based additions in this reply. Each addition must pass the original
-  quote, family, price and record checks, and the cited fee must correlate with the source line.
+  quote, family, price and record checks. To resolve the line, the cited fee’s quote must cover
+  its own printed price or free/variable wording on that line of the same page.
 - `covered` cites `kept:N`, an existing fee shown in the current request. An unrelated fee,
   another PDF page or a named product absent from the shown context does not settle the line.
 - `not_a_fee` gives a source-grounded reason without fee references. This records the model's

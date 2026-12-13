@@ -9,15 +9,33 @@ Precision >= 97% and recall >= 85% on the sealed key; sealed key of >= 30 random
 published fee from a document fetched in the last 90 days; >= 90% of a defined universe covered;
 no weekly precision drop of more than 1 point.
 
-## Source-line second read (2026-12-12, #1092; code under review)
-Knox's second look has a replayable source-line queue and persisted shown-source receipts
-(`docs/second-read.md`, completion version 2). The normal read stays under five total calls; replaying that changed step
-from a saved read can spend five additional calls and reports its pending lines. Deterministic
-tests cover the normal route, preserved candidates, duplicate scopes, failure and cap behavior,
-and Deming's observed versus reconstructed evidence. Independent source-only replay/scoring is
-recorded separately outside the repo; no sealed key, production write or accuracy claim is part of this
-code checkpoint. A confirmed casebook repair or improvement beyond noise is still required to
-release a reader change.
+## Oregon second read (2026-12-12, #3109, draft)
+
+Knox now records which priced source lines it showed, which it resolved, and which still need a
+read. Version 3 checks that the cited fee's quote covers its own price on the actual line.
+The supplemental Codex run used the 60 frozen documents for the 37 affected institutions.
+Of the 114 reference fees flagged by the historical reconstruction, 42 matched new rows at the
+reference price and 72 were still missing. After the usual fee-specific holds, 36 of the 42 qualified.
+
+| Oregon development key | Precision before → after | Recall before → after |
+|---|---:|---:|
+| Knox, all sources, 3,593 priced rows | 77.58% → 77.13% | 70.11% → 76.98% |
+| After Darwin and source selection, 2,695 priced rows | 95.51% → 89.69% | 81.26% → 85.19% |
+
+Key matches rose from 2,190 to 2,296, including 66 gains and two losses outside the target set.
+Unmatched extras rose from 98 to 254. Coverage stayed at 78/86. With the previous institution
+duplicate rule applied to the identical additions, 41 targets matched, precision was 93.58%, and
+recall was 84.86%. The new duplicate rule needs more work before release. Darwin's separate
+free-allowance regression is tracked in #1110.
+
+The old first read used Claude. The supplemental Codex step could take up to five additional
+calls per document and received only source material and saved candidates. This run measures
+that combination on the Oregon development key. The usual reader shares five calls across both
+passes. Five of six frozen cases passed the fresh Codex control. Knox read the $2 monthly fee
+for declining eStatements but assigned the paper-statement family. Case C0005 expects monthly
+maintenance. Precision fell and the PR stays in draft. The production catalog was untouched.
+The report, target CSV, and receipts are under `oregon/knox-second-read-dec12-line-anchor/`
+in the private DB2 run directory.
 
 ## The crew (James, 2026-11-30)
 DB2 keeps the crew's names and roles (CLAUDE.md) but none of DB1's code or design. Each agent is new

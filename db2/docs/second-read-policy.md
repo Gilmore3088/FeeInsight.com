@@ -1,9 +1,10 @@
 # Second-read identity and remaining ambiguity
 
-Completion version 2 retains the existing early-turn instructions and source-line plan. It adds
-the original last-turn warning: give additions/reviews now, make no more searches, and leave
-unsupported lines unresolved. A no-call or refused read lists prose lessons as prose only;
-`lessons_applied` is populated only after an actual model response.
+Completion version 3 binds a cited fee to its own printed price on the reviewed page and line.
+A recurring amount such as $25 can occur beside several different services. An accepted
+`covered` or `added` decision needs the cited fee’s quote to cover that amount on this line.
+On the final turn Knox returns any supported additions and leaves the remaining lines unresolved.
+The run records `lessons_applied` only after a model response.
 
 Condition wording is not a fee identity. Rephrasing "per transaction" as "for each transaction"
 does not create another fee when its printed name, quote, price, unit, product and audience are
