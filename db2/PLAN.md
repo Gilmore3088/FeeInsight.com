@@ -23,7 +23,7 @@ text. See `docs/second-read-policy.md`.
 | Same Codex responses, revised duplicate rule | 42 | 2,296/2,539 (90.43%) | 2,296/2,695 (85.19%) |
 | Fresh Codex second read, revised duplicate rule | 36 | 2,295/2,546 (90.14%) | 2,295/2,695 (85.16%) |
 
-On the fresh read, 6 of the previous 42 fell out and 6 different fees from the original 114 matched. 36 of the controlled recoveries and 33 of the fresh recoveries passed the individual fee holds.
+On the fresh read, 6 of the previous 42 fell out and 6 different fees from the original 114 matched. Among the previous 42, 36 passed the fee holds in the controlled replay and 33 passed in the fresh read. Including the six newly matched fees, 39 of the 114 passed the holds on the fresh read.
 Neither arm reached the original precision of 2,190/2,293 (95.51% rounded).
 The controlled comparison removed 21 net unmatched scored records, with all 2,296 previous
 reference-price matches preserved. The fresh run produced 239 scored extras and 12 wrong-price
