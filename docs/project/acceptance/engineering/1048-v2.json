@@ -23,11 +23,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "60b65296e4aa6f267c8acbbcfe004faeef5feeaceebd8d5fe30990f7d17a38a4"
+      "sha256": "6157d2da4d22fca41b55c7f69fd6b2ba0d484c6c3edfad867651887ca14a3a4e"
     },
     {
       "path": "package.json",
-      "sha256": "3d2833d8764135004dec733fe68991c1b8aab3253ce0d85fcef8b8070801e38e"
+      "sha256": "bc8554510b3635758d397289fb3d2f0cf54fd32173368424e69d69fbdab91341"
     },
     {
       "path": "src/lib/agents/hoovie/AGENTS.md",

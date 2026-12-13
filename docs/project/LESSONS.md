@@ -570,6 +570,7 @@ Every finding in `findings/`, grouped by where the problem was, newest first in 
 
 ### Migrations, deploys and builds
 
+- 2026-12-13 — A migration whose result depends on today's date can pass for months and then break every fresh rebuild; the full replay runs in our CI, not only on Supabase Preview. — [finding](findings/2026-12-13-supabase-preview-partition-bootstrap.md) — Guard: `.github/workflows/test.yml` (migration replay step)
 - 2026-11-29 — Every name visitors type, `www.` included, must be added to the Vercel project, not only pointed at it in DNS, or the browser shows a certificate error before any redirect runs. — [finding](findings/2026-11-29-bank-fee-index-www-domains.md) — Guard: `src/proxy.test.ts`
 - 2026-10-25 — A green tsc job does not mean production deployed: a bare `postgres.Sql` handle assigned a custom-typed `postgres()` failed Vercel's type check at random and held production on an older build for five merges (#2657). — [finding](findings/2026-10-25-bare-postgres-sql-breaks-vercel-build.md) — Guard: `src/lib/data-store/db-test-handles.test.ts`
 - 2026-10-20 — An ISR page that reads the database gives those reads a deadline during `next build` (`readOnRequest`, 15 s) and renders its short-lived fallback past it, so a busy database never holds a page past Next's 60-second limit. — [finding](findings/2026-10-20-isr-pages-build-time-db-reads.md) — Guard: `src/app/build-time-reads.test.ts` (+1 more)
@@ -593,6 +594,7 @@ Every finding in `findings/`, grouped by where the problem was, newest first in 
 
 ### Security, auth and billing
 
+- 2026-12-07 — RLS on every new table is a CI rule, not a habit; and a public repo invites scans, so dependency advisories, even dev-only ones, get cleared rather than explained. — [finding](findings/2026-12-07-security-check-rls-and-dev-advisories.md) — Guard: `src/lib/migrations-rls.test.ts`
 - 2026-11-01 — A paid API key must not be able to page through the whole fee catalog; count institutions, not only calls. — [finding](findings/2026-11-01-security-review-bulk-feed-tier-cron.md) — Guard: `src/lib/api-v1-bulk-guard.test.ts` (+3 more)
 - 2026-10-19 — Uploaded financial tables could expand before a resource check. — [finding](findings/2026-10-19-uploaded-table-bounds.md) — Guard: `src/lib/hamilton/uploads/parse-bounds.test.ts:88` (+1 more)
 - 2026-10-19 — Remove unused sanitizer dependencies while preserving the active parser. — [finding](findings/2026-10-19-unused-html-sanitizer-removal.md) — Guard: Existing `src/lib/agents/rosetta/html-dom.test.ts`...

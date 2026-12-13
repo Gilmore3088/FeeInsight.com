@@ -56,11 +56,15 @@ async function bundledSource() {
 }
 async function windowsDenyGuard() {
   const source = await bundledSource();
-  const start = source.indexOf("function isFileLoadingAllowed(");
+  // Vite 8.4 adds a short-name helper just above the guard; take it with the guard when present.
+  const guardStart = source.indexOf("function isFileLoadingAllowed(");
+  const helperStart = source.lastIndexOf("const windowsShortNameSegmentRE", guardStart);
+  const start = helperStart > -1 && guardStart - helperStart < 1000 ? helperStart : guardStart;
   const end = source.indexOf("function checkLoadingAccess(", start);
   expect(start).toBeGreaterThan(-1); expect(end).toBeGreaterThan(start);
   // Platform/allowlist dependencies are deterministic adapters, not Windows filesystem proof.
-  const context = { isWindows: true, windowsDriveRE: /^[A-Z]:/i,
+  // Vite 8.4 bundles the flag as isWindows$1; earlier builds named it isWindows.
+  const context = { isWindows: true, isWindows$1: true, windowsDriveRE: /^[A-Z]:/i,
     isFileInTargetPath: (root: string, path: string) => root === path || path.startsWith(`${root}/`) };
   vm.runInNewContext(`${source.slice(start, end)};globalThis.actualGuard=isFileLoadingAllowed;`, context, { timeout: 1000 });
   const guard = (context as typeof context & { actualGuard: (config: object, path: string) => boolean }).actualGuard;
@@ -70,9 +74,14 @@ async function windowsDenyGuard() {
 }
 async function windowsEditor() {
   const source = await bundledSource();
-  const start = source.indexOf("var require_launch_editor = ");
-  const end = source.indexOf("//#endregion", start);
-  expect(start).toBeGreaterThan(-1); expect(end).toBeGreaterThan(start);
+  // Vite 8.4's launch-editor requires two sibling modules bundled just above it; take them too.
+  const editorStart = source.indexOf("var require_launch_editor = ");
+  const siblingStart = source.lastIndexOf("var require_construct_windows_launch_command = ", editorStart);
+  const start = siblingStart > -1 && editorStart - siblingStart < 5000 ? siblingStart : editorStart;
+  // The module ends at the close of its __commonJSMin wrapper (Vite 8.4 dropped //#endregion).
+  const close = source.indexOf("\n}));", editorStart);
+  const end = close + "\n}));".length;
+  expect(start).toBeGreaterThan(-1); expect(close).toBeGreaterThan(start);
   const fileChecks: string[] = [], errors: unknown[][] = [];
   const context = {
     __commonJSMin: (factory: (exports: object, module: { exports: unknown }) => void) => {
@@ -130,9 +139,9 @@ describe("actual test-toolchain file boundaries", () => {
   });
   it("uses the installed Vite public guard for ordinary/denied/outside/ADS paths", async () => {
     const c = await config();
-    expect(isFileLoadingAllowed(c, join(project, "allowed.js"))).toBe(true);
+    expect(isFileLoadingAllowed(c as Parameters<typeof isFileLoadingAllowed>[0], join(project, "allowed.js"))).toBe(true);
     for (const path of [join(project, ".env"), join(project, ".env::$DATA"), join(fixture, "outside.js")])
-      expect(isFileLoadingAllowed(c, path)).toBe(false);
+      expect(isFileLoadingAllowed(c as Parameters<typeof isFileLoadingAllowed>[0], path)).toBe(false);
   });
   it("uses the installed native transformer without losing zero", async () => {
     const result = await transformWithOxc("export const zero: number = 0;", "owned.ts");
