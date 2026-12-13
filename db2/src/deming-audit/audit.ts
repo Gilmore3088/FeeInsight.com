@@ -129,7 +129,7 @@ export function auditRun(input: AuditInput): Audit {
     .map((g) => ({ step: g.first.step, couldStop: g.first.couldStop, reason: g.first.reason, count: g.count, institutions: g.institutions, examples: g.examples }));
   const scored = lines.filter((l) => l.outcome !== 'unscored');
   const notes = [
-    'Knox\'s first message and second look are rebuilt with today\'s line picker; a run read with an older picker may have shown other lines.',
+    'Knox\'s first message and historical second look are rebuilt with today\'s line picker; a run read with an older picker may have shown other lines. New source-bound completion receipts use their actual shown source context, never the known-fee list.',
     ...feePagesNotes(input.feePages),
     input.magellanRan ? 'Magellan ran: its stored files are the documents.' : 'Magellan did not run: the stored texts given are the documents, so its number is their coverage.',
     Object.keys(input.ownTexts).length ? 'Key lines were checked against the stored texts they were recorded from.' : 'The key\'s own stored texts were not given, so "quote not in its own stored text" was not checked.',

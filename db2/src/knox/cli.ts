@@ -46,9 +46,11 @@ const runId = `knox-${new Date().toISOString()}`;
 const texts = Object.entries(JSON.parse(readFileSync(values.texts, 'utf8')) as Record<string, StoredText>);
 const results = new Map<number, ReadResult[]>();
 const report: object[] = [];
+let stopped = false, failed = false;
 
 async function one([id, t]: [string, StoredText]) {
   const textId = Number(id);
+  if (stopped) { report.push({ textId, institutionId: t.institutionId, note: 'not read: second-read provider stop or budget' }); return; }
   if (ledger.total() >= budget) { report.push({ textId, institutionId: t.institutionId, note: `not read: the run budget of $${budget} is spent` }); return; }
   try {
     const r = await readDocument({
@@ -56,9 +58,11 @@ async function one([id, t]: [string, StoredText]) {
       source: storedTextSource(textId, t.text, t.pageStarts), now: () => new Date(),
     });
     results.set(t.institutionId, [...(results.get(t.institutionId) ?? []), r]);
-    report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook, selection: r.selection });
+    report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook, selection: r.selection, completion: r.completion });
+    if (r.completion?.stopKind) { failed = true; if (r.completion.stopKind !== 'error') stopped = true; }
     console.error(`text ${textId}: kept ${r.fees.length}, dropped ${r.dropped.length}, ${r.turns} turns, $${r.costUsd.toFixed(4)} (${r.note})`);
   } catch (err) {
+    failed = true;
     report.push({ textId, institutionId: t.institutionId, note: `not read: ${(err as Error).name}: ${(err as Error).message}` });
     console.error(`text ${textId}: not read (${(err as Error).name})`);
   }
@@ -73,3 +77,4 @@ writeFileSync(values.out, JSON.stringify(fees, null, 1));
 writeFileSync(`${values.out}.records.json`, JSON.stringify(records, null, 1));
 writeFileSync(`${values.out}.report.json`, JSON.stringify({ runId, prompt: KNOX_PROMPT_VERSION, feePages: FEE_PAGES_VERSION, model: values.model, spentUsd: ledger.total(), documents: report }, null, 1));
 console.error(`${fees.length} fees from ${results.size} institutions; ledger total $${ledger.total().toFixed(4)}`);
+if (failed) process.exitCode = 1;

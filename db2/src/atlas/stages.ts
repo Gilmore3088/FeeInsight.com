@@ -170,12 +170,14 @@ export async function knoxStage(
       });
       if (r.notReadNoPrices) noPrices++;
       results.set(d.institutionId, [...(results.get(d.institutionId) ?? []), r]);
+      if (r.completion?.stopKind === 'error') failures.push({ item: `text ${d.textId}`, detail: `partial second read: ${r.completion.stopReason}` });
       read++;
       dropped += r.dropped.length;
       documents.push({
         ...base, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note,
         families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook,
         selection: r.selection,
+        completion: r.completion,
       });
     } catch (err) {
       documents.push({ ...base, note: `not read: ${errText(err)}` });
