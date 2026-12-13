@@ -191,6 +191,7 @@ export const MARKETING_STEP_KEYS: readonly string[] = [
   "growth-contact-picks",
   "growth-contacts",
   "growth-conversion",
+  "growth-email-tests",
   "growth-intel",
   "growth-outreach",
   "growth-withdraw",

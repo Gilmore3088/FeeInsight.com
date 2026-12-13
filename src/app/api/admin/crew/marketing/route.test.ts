@@ -72,8 +72,11 @@ describe("growth's marketing workflows", () => {
     expect(input.agent).toBe("growth");
     expect(input.triggeredBy).toBe("growth.score");
     expect(input.triggerSource).toBe("schedule");
-    expect(input.steps).toEqual([expect.objectContaining({ key: "growth-score", agent: "growth" })]);
+    expect(input.steps).toEqual([
+      expect.objectContaining({ key: "growth-score", agent: "growth" }),
+      expect.objectContaining({ key: "growth-email-tests", agent: "growth" }),
+    ]);
     expect(input.idempotencyKey).toMatch(/^growth:score:\d{4}-\d{2}-\d{2}$/);
-    expect(executeAgentRunMock).toHaveBeenCalledWith(7, { maxSteps: 1 });
+    expect(executeAgentRunMock).toHaveBeenCalledWith(7, { maxSteps: 2 });
   });
 });

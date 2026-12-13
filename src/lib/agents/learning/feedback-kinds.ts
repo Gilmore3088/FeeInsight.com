@@ -243,6 +243,7 @@ export const FEEDBACK_KINDS = {
 
   // Marketing.
   campaign_result: { readers: ["src/lib/agents/marketing/monthly.ts"] },
+  email_test_result: { readers: ["src/lib/agents/growth/email-tests.ts"] },
   market_snapshot: { readers: ["src/lib/agents/marketing/monthly.ts"] },
   campaign_plan: { readers: ["src/lib/agents/marketing/monthly.ts"] },
   skipped_by_james: { readers: ["src/lib/agents/growth/lessons.ts", "src/lib/agents/growth/draper.ts"] },

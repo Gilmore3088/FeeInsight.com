@@ -21,6 +21,7 @@ writes fee data. James approved it on 2026-10-08 (`growth-os/BUILD-PLAN.md`, pha
 | What we learned (DRAPER) | `/api/admin/crew/learning`, Mondays 14:37 UTC | `growth-learning` | below |
 | Monday plan and proposals (DRAPER) | `/api/admin/crew/draper`; not scheduled yet (proposed Mondays 14:57 UTC, waiting on James) | `growth-proposals`, `growth-plan` | below |
 | Market brief (SHERLOCK) | `/api/admin/crew/intel`, daily 14:17 UTC | `growth-intel` | below |
+| Email A/B tests (NIELSEN) | with the weekly scores (`/api/admin/crew/growth-score`), Mondays 13:07 UTC; also in the daily loop | `growth-email-tests` | below |
 | Conversion check (NORMAN) | `/api/admin/crew/conversion`, Mondays 13:47 UTC | `growth-conversion` | below |
 | Press pitches (BERNAYS) | `/api/admin/crew/press` (admin or cron secret; not scheduled yet, waits for James) | `growth-press` | below |
 | Price check (EDISON) | in the daily loop below | `growth-tools` | runs `src/lib/price-check.ts` for one state a day, read-only |
@@ -375,3 +376,23 @@ The provider (`global`) stop still blocks growth's paid step, `marketing-write`.
 - The qualified mark is two columns on `leads` (migration `20270110000032`); quote drafts go to
   `content_drafts` like every other draft.
 - No other tables for marketing results.
+
+### Email A/B tests (`email-tests.ts`, `email-test-rules.ts`)
+
+James asked for it on 2026-12-13 (DECISIONS). MailerLite's automation A/B split step is not on the
+account's plan, so a sequence splits on the subscriber field `ab_bucket`: A is the control email,
+B the challenger. The lead sync (`src/lib/email/mailerlite.ts`) writes the bucket only when
+`MAILERLITE_AB_TESTS=true`, and the bucket is fixed per address (`abBucket`). Tests are listed in
+`EMAIL_TESTS`; a test is live once both email ids and a start date are set, which happens only
+after James says yes to its split. None is live yet.
+
+The `growth-email-tests` step reads each live test's two emails from MailerLite (reads only),
+judges it with `judgeEmailTest` (click rate decides, opens never do; no call below 100 sends a
+side; a winner at 95% likely and one point of lift; a stop when the challenger's unsubscribes and
+spam reports run half a point higher at 90%; the control stays at 1,000 sends a side or 60 days),
+and for a decided test saves an `email_test_result` lesson (`pipeline_feedback`, reported by
+growth) and files one internal note in the queue with the change to approve. It reads those
+lessons back to name each sequence's next variable (the least-tested of subject, opening, CTA,
+length and delay) and the hypotheses already lost there. The `email-ab-test` skill
+(`.claude/skills/email-ab-test`) writes the next challenger, checked by `preSendProblems` before
+any send. Nothing here sends, edits an email or changes an automation.

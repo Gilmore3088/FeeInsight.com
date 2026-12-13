@@ -60,6 +60,7 @@ export function growthAgentForStep(stepKey: string, runParams: unknown, stepInpu
   if (stepKey === "growth-learning" || stepKey === "growth-plan" || stepKey === "growth-proposals") return "draper";
   if (stepKey === "growth-intel") return "sherlock";
   if (stepKey === "growth-conversion") return "norman";
+  if (stepKey === "growth-email-tests") return "nielsen";
   if (stepKey === "growth-tools") return "edison";
   if (stepKey === "growth-press") return "bernays";
   if (stepKey.startsWith("content-")) return "murrow";

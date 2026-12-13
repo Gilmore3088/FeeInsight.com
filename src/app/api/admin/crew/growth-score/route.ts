@@ -18,7 +18,8 @@ async function caller(request: NextRequest): Promise<"schedule" | "admin" | null
 
 /**
  * The weekly growth scoring run (growth-os BUILD-PLAN 1.12): scores posted queue items from
- * tracked visits and leads, and sent outreach emails by journey stage. Free, no model calls,
+ * tracked visits and leads, and sent outreach emails by journey stage; then reads the live email
+ * A/B tests (`growth-email-tests`) and files each decided one for James. Free, no model calls,
  * nothing posts or sends. Runs Mondays from vercel.json (James turned the weekly schedules on,
  * 15:33 UTC Oct 8); an admin can also start it by hand.
  */
@@ -36,11 +37,14 @@ async function handleGET(request: NextRequest) {
     triggeredBy: "growth.score",
     triggerSource,
     idempotencyKey: `growth:score:${day}`,
-    steps: [{ key: "growth-score", agent: "growth", title: "Score posted queue items from tracked visits and leads" }],
+    steps: [
+      { key: "growth-score", agent: "growth", title: "Score posted queue items from tracked visits and leads" },
+      { key: "growth-email-tests", agent: "growth", title: "Read live email A/B tests and file decided ones for James" },
+    ],
   });
   const result = started.reused
     ? { runId: started.run.id, status: started.run.status, message: "Today's scoring run already exists." }
-    : await executeAgentRun(started.run.id, { maxSteps: 1 });
+    : await executeAgentRun(started.run.id, { maxSteps: 2 });
   return NextResponse.json({ ok: true, runId: started.run.id, reused: started.reused, result });
 }
 

@@ -150,6 +150,15 @@ describe("MailerLite sync", () => {
     });
   });
 
+  it("writes the email A/B bucket only once MAILERLITE_AB_TESTS is on", () => {
+    expect(buildMailerLitePayload({ email: "a@b.co", subscribed: true }).fields).toBeUndefined();
+    vi.stubEnv("MAILERLITE_AB_TESTS", "true");
+    const fields = buildMailerLitePayload({ email: "a@b.co", subscribed: true }).fields as Record<string, string>;
+    expect(["A", "B"]).toContain(fields.ab_bucket);
+    expect(buildMailerLitePayload({ email: " A@B.co ", subscribed: true }).fields).toEqual(fields);
+    expect(buildMailerLitePayload({ email: "a@b.co", subscribed: false }).fields).toBeUndefined();
+  });
+
   it("routes each lead to one group by its highest-intent source", () => {
     vi.stubEnv("MAILERLITE_GROUP_ID", "news");
     vi.stubEnv("MAILERLITE_REPORT_GROUP_ID", "report");

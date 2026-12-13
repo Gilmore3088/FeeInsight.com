@@ -13,6 +13,7 @@ import {
   stateGroupName,
   toStateGroups,
 } from "@/lib/agents/marketing/mailerlite-campaigns";
+import { abBucketField } from "@/lib/agents/growth/email-test-rules";
 import { PRO_MONTHLY_OFFER } from "./monthly-offer";
 
 const MAILERLITE_SUBSCRIBERS_ENDPOINT = "https://connect.mailerlite.com/api/subscribers";
@@ -106,6 +107,8 @@ export function buildMailerLitePayload(input: MailerLiteLeadInput, stateGroupId?
   const fields: Record<string, string> = {};
   if (sourceField && input.source) fields[sourceField] = input.source;
   for (const [key, value] of Object.entries(input.fields ?? {})) if (value) fields[key] = value;
+  // The email A/B bucket (A or B, fixed per address), only once James switches tests on.
+  if (input.subscribed) Object.assign(fields, abBucketField(input.email));
   if (Object.keys(fields).length) payload.fields = fields;
   return payload;
 }
