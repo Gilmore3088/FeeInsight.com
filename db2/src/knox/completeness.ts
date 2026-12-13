@@ -5,7 +5,8 @@ import { normalizeText } from '../rosetta/normalize.ts';
 import { pickLines } from './tools.ts';
 import type { FeeRecord } from '../fees/record.ts';
 import { coveredMask, hasUnquotedPrice } from './second-look.ts';
-export const COMPLETENESS_VERSION = 'knox-completeness-2';
+import { scanFigures, FREE_PHRASE } from '../fees/quote-check.ts';
+export const COMPLETENESS_VERSION = 'knox-completeness-3';
 export const BATCH_CHARS = 6_000;
 export interface SourceLine { id: string; page: number | null; text: string; context: string; unquoted: boolean }
 export interface LineReview { lineId: string; decision: 'added' | 'covered' | 'not_a_fee' | 'unresolved'; quote: string; reason: string; feeIds: string[] }
@@ -18,6 +19,30 @@ export interface Completion {
   stopKind?: 'provider_limit' | 'budget' | 'error';
 }
 export const sourceHash = (s: StandardSource) => createHash('sha256').update(JSON.stringify(s)).digest('hex');
+/** Bind the fee's full quote and its own price to this exact page/line occurrence. Cache each
+ * quote/page mask once; matching a bare "$25" elsewhere is never evidence for this row. */
+export function lineWitness(source: StandardSource): (line: SourceLine, record: FeeRecord) => boolean {
+  const spans = new Map<string, { pageIndex: number; from: number; to: number }>(), masks = new Map<string, Uint8Array>();
+  source.pages.forEach((page, pageIndex) => { let from = 0; page.text.split('\n').forEach((text, i) => {
+    spans.set(`p${pageIndex + 1}:l${i + 1}`, { pageIndex, from, to: from + text.length }); from += text.length + 1;
+  }); });
+  return (line, record) => {
+    const span = spans.get(line.id); if (!span) return false;
+    const page = source.pages[span.pageIndex]; if (record.page != null && record.page !== page.page) return false;
+    const key = `${span.pageIndex}|${record.quote}`; let mask = masks.get(key);
+    if (!mask) { mask = coveredMask(page.text, [record.quote]); masks.set(key, mask); }
+    const covered = (start: number, end: number) => end > start && mask!.subarray(span.from + start, span.from + end).every((c) => c === 1);
+    // Token positions stay in the original source, including indentation. The shared scanner
+    // interprets each whole token; a quote ending at "$2" cannot cover a printed "$25".
+    const tokens = /(?:\$\s*)?(?<![\p{L}\p{N}.,])\.?\d{1,6}(?:,\d{3}){0,3}(?:\.\d{1,4})?(?:\s*(?:%|percent\b|¢|cents?\b))?(?![\p{L}\p{N}]|[.,]\d)/giu;
+    for (const token of line.text.matchAll(tokens)) for (const f of scanFigures(token[0]).figures) {
+      const own = f.kind === 'percent' ? [record.ratePct] : record.priceKind === 'free' ? [0] : [record.amountUsd, record.amountMaxUsd, record.rateMinUsd, record.rateMaxUsd];
+      if (own.some((v) => v != null && Math.abs(v - f.value) < 1e-9) && covered(token.index!, token.index! + token[0].length)) return true;
+    }
+    const word = record.priceKind === 'free' ? FREE_PHRASE.exec(line.text) : record.priceKind === 'varies' ? /\b(?:varies|at cost)\b/i.exec(line.text) : null;
+    return !!word && covered(word.index, word.index + word[0].length);
+  };
+}
 const PRICE = /\$\s*\.?\d|\d\s*%|\b(?:free|none|waived|varies|at cost|no (?:fee|charge|cost)|n\/c)\b/i;
 export function sourceLines(source: StandardSource, quotes: string[] = []): SourceLine[] {
   return source.pages.flatMap((p, pageIndex) => {

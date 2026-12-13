@@ -12,7 +12,7 @@ import { settleUnit } from '../fees/units.ts';
 import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
 import { NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages } from './fee-pages.ts';
-import { COMPLETENESS_VERSION, completionMessage, nextBatch, reviewsOf, sourceHash, sourceLines, type Completion } from './completeness.ts';
+import { COMPLETENESS_VERSION, completionMessage, nextBatch, reviewsOf, sourceHash, sourceLines, lineWitness, type Completion } from './completeness.ts';
 import { ROLE_LESSONS } from './role-lessons.ts';
 import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
 
@@ -270,6 +270,7 @@ export async function completeDocumentRead(input: ReadInput, previous: Pick<Read
   const out: ReadResult = { fees: [...previous.fees], families: [...previous.families], dropped: [], turns: 0, costUsd: 0, note: '', searches: [], secondLook: null, selection: null, notReadNoPrices: false, completion };
   if (options.maxTurns != null && (!Number.isInteger(options.maxTurns) || options.maxTurns < 0)) throw new Error('Invalid second-read turn budget');
   const maxTurns = Math.min(MAX_TURNS, options.maxTurns ?? MAX_TURNS), seen = new Set<string>();
+  const witnesses = lineWitness(input.source);
   let batch = nextBatch(lines, decided), messages: Message[] = [];
   for (let turn = 0; turn < maxTurns && batch.length; turn++) {
     if (!messages.length) messages = [{ role: 'user', content: completionMessage(batch, known) }];
@@ -303,7 +304,7 @@ export async function completeDocumentRead(input: ReadInput, previous: Pick<Read
       if (review.decision !== 'not_a_fee' && (review.feeIds.some((id) => review.decision === 'added' ? !validAdds.has(id) : !/^kept:\d+$/.test(id) || !known[Number(id.slice(5))]) || !referenced.length || !referenced.some((f) => {
         if (line.page != null && f.record.page !== line.page) return false;
         if (review.decision === 'covered' && f.record.product && !line.context.toLowerCase().includes(f.record.product.toLowerCase())) return false;
-        const q = f.record.quote.replace(/\s/g, ''), text = line.text.replace(/\s/g, ''); return q.includes(text) || text.includes(q);
+        return witnesses(line, f.record);
       }))) continue;
       if (review.decision === 'not_a_fee' && review.feeIds.length) continue;
       decided.add(review.lineId); receipt.decidedLineIds.push(review.lineId);

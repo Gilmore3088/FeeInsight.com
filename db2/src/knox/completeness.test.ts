@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { completeDocumentRead, readDocument, toRecord, dedupe, MAX_TURNS } from './read.ts';
-import { sourceLines, nextBatch, sourceHash } from './completeness.ts';
+import { sourceLines, nextBatch, sourceHash, lineWitness } from './completeness.ts';
 import { docView, squash } from '../deming-audit/text.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { check } from './tools.ts';
@@ -74,6 +74,21 @@ test('unmatched IDs, unrelated additions, empty reasons and unresolved reviews n
   const x = setup((r) => JSON.stringify({ action: 'add', fees: [raw('Stop Payment', 25, 'stop_payment')], reviews: lines(r).map((l: any) => review(l, 'added', ['add:99'])) }));
   const r = await completeDocumentRead(x.input, saved(x.input), { maxTurns: 1 });
   assert.equal(r.fees.length, 2); assert.equal(r.completion!.decidedLineIds.length, 0); assert.equal(r.completion!.remainingLineIds.length, 3);
+});
+test('same amount elsewhere cannot settle a price-only row; the owning split-row quote can', async () => {
+  const s = storedTextSource(7, 'Wire Transfer $25.00\nLegal Process\n$25.00', null);
+  const x = setup((r) => JSON.stringify({ action: 'add', fees: [], reviews: lines(r).filter((l: any) => l.id === 'p1:l3').map((l: any) => review(l, 'covered', ['kept:0'])) }), s);
+  const wrong = await completeDocumentRead(x.input, saved(x.input, raw('Wire Transfer', 25, 'wire')), { maxTurns: 1 });
+  assert.ok(wrong.completion!.remainingLineIds.includes('p1:l3'));
+  assert.ok(!wrong.completion!.decidedLineIds.includes('p1:l3'));
+  const y = setup((r) => JSON.stringify({ action: 'add', fees: [], reviews: lines(r).filter((l: any) => l.id === 'p1:l3').map((l: any) => review(l, 'covered', ['kept:0'])) }), s);
+  const owned = saved(y.input, { ...raw('Legal Process', 25, 'legal_process'), quote: 'Legal Process\n$25.00' });
+  const right = await completeDocumentRead(y.input, owned, { maxTurns: 1 });
+  assert.ok(right.completion!.decidedLineIds.includes('p1:l3'));
+  const indented = storedTextSource(7, 'Legal Process\n   $25.00', null);
+  const witness = lineWitness(indented), price = sourceLines(indented).find((l) => l.id === 'p1:l2')!;
+  assert.equal(witness(price, { ...owned.fees[0], quote: 'Legal Process\n   $25.00' }), true, 'source indentation does not shift witness positions');
+  assert.equal(witness(price, { ...owned.fees[0], amountUsd: 2, quote: 'Legal Process\n   $2' }), false, 'a prefix of a price is not its whole printed token');
 });
 test('cap is shared with normal reads; replay refuses changed source checkpoints before calling', async () => {
   const x = setup(() => JSON.stringify({ action: 'add', fees: [], reviews: [] }));
