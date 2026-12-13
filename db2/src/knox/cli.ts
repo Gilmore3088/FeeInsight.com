@@ -14,7 +14,8 @@ import { anthropicTransport, APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createMode
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine } from '../fees/record.ts';
-import { institutionRecords, readDocument, type ReadResult } from './read.ts';
+import { institutionReconciliation, readDocument, type ReadResult } from './read.ts';
+import { reconciliationReceipt } from './reprints.ts';
 import { KNOX_PROMPT_VERSION } from './prompt.ts';
 import { FEE_PAGES_VERSION } from './fee-pages.ts';
 
@@ -71,10 +72,11 @@ async function one([id, t]: [string, StoredText]) {
 const queue = [...texts];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
-const records = [...results.values()].flatMap((r) => institutionRecords(r));
+const reconciliation = [...results.values()].map((r) => institutionReconciliation(r));
+const records = reconciliation.flatMap((r) => r.records);
 const fees = records.map(({ record }) => toFeeLine(record));
 writeFileSync(values.out, JSON.stringify(fees, null, 1));
 writeFileSync(`${values.out}.records.json`, JSON.stringify(records, null, 1));
-writeFileSync(`${values.out}.report.json`, JSON.stringify({ runId, prompt: KNOX_PROMPT_VERSION, feePages: FEE_PAGES_VERSION, model: values.model, spentUsd: ledger.total(), documents: report }, null, 1));
+writeFileSync(`${values.out}.report.json`, JSON.stringify({ runId, prompt: KNOX_PROMPT_VERSION, feePages: FEE_PAGES_VERSION, model: values.model, spentUsd: ledger.total(), documents: report, reconciliation: reconciliation.map(reconciliationReceipt) }, null, 1));
 console.error(`${fees.length} fees from ${results.size} institutions; ledger total $${ledger.total().toFixed(4)}`);
 if (failed) process.exitCode = 1;

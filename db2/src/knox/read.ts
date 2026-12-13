@@ -14,7 +14,9 @@ import { check, excerpt, search } from './tools.ts';
 import { NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages } from './fee-pages.ts';
 import { COMPLETENESS_VERSION, completionMessage, nextBatch, reviewsOf, sourceHash, sourceLines, lineWitness, type Completion } from './completeness.ts';
 import { ROLE_LESSONS } from './role-lessons.ts';
-import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
+import { dedupe } from './identity.ts';
+export { dedupe } from './identity.ts';
+import { reconcileReprints } from './reprints.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -125,45 +127,7 @@ function checkAll(fees: unknown[], input: ReadInput) {
   return { kept, dropped, lines };
 }
 
-/** One fee of one family at one price is kept once: a second row with the same quote (one line
- * split over products), or the same name and product, at the same price is the same fee printed
- * twice, not a new fee. The first row read is kept. */
-export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
-  const seen = new Set<string>(), quotes = new Map<string, FeeRecord[]>();
-  return items.filter(({ record: r, family }) => {
-    // Model-written condition prose is not a fee identity. Printed tier/service labels belong
-    // in feeName/product; different unit/product/audience records remain available to Darwin.
-    const dimensions = [r.unit, r.product, r.audience].map((s) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()).join('|');
-    const price = `${family ?? ''}|${priceKey(r)}|${dimensions}`;
-    const byQuote = `q|${price}|${r.quote.replace(/\s+/g, '').toLowerCase()}`;
-    const byName = `n|${price}|${r.feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${(r.product ?? '').toLowerCase()}`;
-    const prior = quotes.get(byQuote) ?? [];
-    if (seen.has(byName) || prior.some((old) => !distinctPrintedLabels(old, r))) return false;
-    quotes.set(byQuote, [...prior, r]); seen.add(byName);
-    return true;
-  });
-}
 
-/** Distinct names on one row need distinct literal source labels, not a model's paraphrase.
- * A shared heading may occur once ("Safe Deposit Boxes: Gold ... Silver ..."). */
-function distinctPrintedLabels(a: FeeRecord, b: FeeRecord): boolean {
-  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/);
-  const x = words(a.feeName), y = words(b.feeName), source = ` ${words(a.quote).join(' ')} `;
-  const ax = source.indexOf(` ${x.join(' ')} `), by = source.indexOf(` ${y.join(' ')} `);
-  if (ax >= 0 && by >= 0 && (ax + x.join(' ').length <= by || by + y.join(' ').length <= ax)) return true;
-  let prefix = 0; while (prefix < x.length && prefix < y.length && x[prefix] === y[prefix]) prefix++;
-  let suffix = 0; while (suffix < x.length - prefix && suffix < y.length - prefix && x[x.length - 1 - suffix] === y[y.length - 1 - suffix]) suffix++;
-  const left = x.slice(prefix, x.length - suffix).join(' '), right = y.slice(prefix, y.length - suffix).join(' ');
-  if (!left || !right || left === right || left.includes(right) || right.includes(left)) return false;
-  const at = source.indexOf(` ${left} `), bt = source.indexOf(` ${right} `);
-  if (!(at >= 0 && bt >= 0 && (at + left.length <= bt || bt + right.length <= at)
-    && x.every((w) => source.includes(` ${w} `)) && y.every((w) => source.includes(` ${w} `)))) return false;
-  const locate = (s: string) => new RegExp(`\\b${s.split(' ').join('[^\\p{L}\\p{N}]+')}\\b`, 'iu').exec(a.quote);
-  const aa = locate(left), bb = locate(right); if (!aa || !bb) return false;
-  const [first, second] = aa.index < bb.index ? [aa, bb] : [bb, aa];
-  const priced = (s: string) => { const f = figuresIn(s); return f.money.length + f.percents.length > 0 || FREE_PHRASE.test(s); };
-  return priced(a.quote.slice(first.index + first[0].length, second.index)) && priced(a.quote.slice(second.index + second[0].length));
-}
 
 const rejectedText = (c: ReturnType<typeof checkAll>, what: string) =>
   `The quote check kept ${c.kept.length}${what} and rejected ${c.lines.length}:\n${c.lines.join('\n')}\n`;
@@ -322,20 +286,15 @@ export async function completeDocumentRead(input: ReadInput, previous: Pick<Read
   return out;
 }
 
-/** The kept fees of every document of one institution with their family, once each. This is
- * what Darwin checks, and the same rows the scorer reads. A fee printed on two documents keeps the
- * copy on a publishing document (Hamilton's sources rule, known from the labels before Knox
- * reads), then the copy on the lowest document id: documents are read in parallel, so the order
- * they finish in must not choose, or the kept copy can land on a set-aside document and the fee
- * is published nowhere. */
-export function institutionRecords(
-  results: ReadResult[], publishing: ReadonlySet<number> = new Set(),
-): { family?: Family; record: FeeRecord }[] {
-  const docOf = (r: ReadResult) => r.fees[0]?.sourceDocumentId ?? Number.MAX_SAFE_INTEGER;
-  const rank = (r: ReadResult) => (publishing.has(docOf(r)) ? 0 : 1);
-  const ordered = [...results].sort((a, b) => rank(a) - rank(b) || docOf(a) - docOf(b));
-  return dedupe(ordered.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
-    .map(({ record, family }) => ({ family, record }));
+/** Source-grounded institution reconciliation, including receipts for every removed copy.
+ * Publishing documents win before document id; no model call or record mutation happens here. */
+export function institutionReconciliation(results: ReadResult[], publishing: ReadonlySet<number> = new Set()) {
+  return reconcileReprints(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))), publishing);
+}
+
+/** The exact reconciled rows Darwin checks and the scorer reads. */
+export function institutionRecords(results: ReadResult[], publishing: ReadonlySet<number> = new Set()): { family?: Family; record: FeeRecord }[] {
+  return institutionReconciliation(results, publishing).records;
 }
 
 /** The kept fees of every document of one institution, as the scorer reads them, once each. */

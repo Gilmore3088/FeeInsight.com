@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { ProviderLimitError, SpendCapError, SpendPausedError } from '../model/wrapper.ts';
 import { convertSource, type StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
-import { institutionRecords, readDocument, type ReadResult } from '../knox/read.ts';
+import { institutionReconciliation, readDocument, type ReadResult } from '../knox/read.ts';
+import { reconciliationReceipt } from '../knox/reprints.ts';
 import {
   checkDocument, keptByDocument, markTwins, reasonCounts, unchecked, type FeeToCheck, type Verdict,
 } from '../darwin/check.ts';
@@ -146,6 +147,7 @@ export interface KnoxOut {
   documents: Record<string, unknown>[];
   counts: Record<string, number>;
   failures: Failure[];
+  reconciliation: ReturnType<typeof reconciliationReceipt>[];
 }
 
 /** `stopped()` is asked before each document; once true, the rest are listed as not reached.
@@ -185,11 +187,12 @@ export async function knoxStage(
       else failures.push({ item: `text ${d.textId}`, detail: `not read: ${errText(err)}` });
     }
   });
-  const records = [...results.values()].flatMap((r) => institutionRecords(r, publishing))
+  const reconciliation = [...results.values()].map((r) => institutionReconciliation(r, publishing));
+  const records = reconciliation.flatMap((r) => r.records)
     .map((r) => ({ family: r.family ?? 'unknown', record: r.record }));
   const fees = familyFeeLines(records);
   return {
-    records, fees, documents, failures,
+    records, fees, documents, failures, reconciliation: reconciliation.map(reconciliationReceipt),
     counts: {
       documents: docs.length, read, notRead: failures.length, notReached, notReadNoPrices: noPrices,
       feesKept: fees.length, feesDroppedByQuoteCheck: dropped,

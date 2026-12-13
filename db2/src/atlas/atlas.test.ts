@@ -122,6 +122,20 @@ function setup(o: SetupOptions = {}) {
 const stage = (r: RunRecord, name: string) => r.stages.find((s) => s.name === name)!;
 const hasDraft = (r: RunRecord, ending: string) => r.issues.some((p) => p.endsWith(ending));
 
+test('should_persist_thin_reprint_receipts_separately_and_keep_one_report_row_per_real_document', async () => {
+  const { input, ledger } = setup({ texts: { 7: TEXTS[7], 90: { ...TEXTS[7] } } });
+  const { record } = await runCycle(input); ledger.release();
+  const s = stage(record, 'knox');
+  const report = JSON.parse(readFileSync(s.outputs.report, 'utf8'));
+  assert.deepEqual(report.documents.map((d: { textId: number }) => d.textId).sort((a: number, b: number) => a - b), [7, 90]);
+  assert.equal(report.documents.length, 2);
+  const receipts = JSON.parse(readFileSync(s.outputs.reconciliation, 'utf8'));
+  assert.equal(receipts.flatMap((r: { duplicates: unknown[] }) => r.duplicates).length, 2);
+  assert.ok(receipts.every((r: any) => !('records' in r)));
+  assert.ok(receipts[0].duplicates.every((d: any) => d.dropped.sourceDocumentId === 90
+    && d.kept.sourceDocumentId === 7 && /^[a-f0-9]{64}$/.test(d.dropped.rowSha256)));
+});
+
 test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async () => {
   const { input, ledger, ledgerPath } = setup();
   const { record, recordPath } = await runCycle(input);
