@@ -2,6 +2,11 @@
  * Signed, stateless links for email confirmation (double opt-in) and unsubscribe.
  * The token is an HMAC of `action:email`, so a link only works for the address it
  * was sent to and cannot be forged or replayed against another address.
+ *
+ * Confirm tokens carry the time they were issued (`<base36 seconds>.<hmac>`, the HMAC also
+ * covering that time) and stop working CONFIRM_TOKEN_MAX_AGE_MS later. Confirm tokens sent
+ * before this format (a bare HMAC) keep working, so links already in inboxes don't break.
+ * Unsubscribe tokens never expire: an unsubscribe link must keep working.
  */
 import { createHmac, timingSafeEqual } from "crypto";
 import { SITE_URL } from "@/lib/constants";
@@ -54,8 +59,16 @@ function safeEqual(expected: string, token: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function signSubscriptionToken(action: SubscriptionAction, email: string, secret: string) {
-  return sign(action, normalizeSubscriptionEmail(email), secret);
+/** How long a confirm link works after it was sent. */
+export const CONFIRM_TOKEN_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** A token stamped slightly in the future (another server's clock) still counts. */
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+export function signSubscriptionToken(action: SubscriptionAction, email: string, secret: string, issuedAt: Date = new Date()) {
+  const normalized = normalizeSubscriptionEmail(email);
+  if (action !== "confirm") return sign(action, normalized, secret);
+  const stamp = Math.floor(issuedAt.getTime() / 1000).toString(36);
+  return `${stamp}.${sign(action, `${normalized}:${stamp}`, secret)}`;
 }
 
 export function verifySubscriptionToken(
@@ -63,9 +76,20 @@ export function verifySubscriptionToken(
   email: string,
   token: string,
   secret: string,
+  now: Date = new Date(),
 ): boolean {
   if (!secret || !token) return false;
-  return safeEqual(signSubscriptionToken(action, email, secret), token);
+  const normalized = normalizeSubscriptionEmail(email);
+  // base64url never contains ".", so a dotted token is the stamped confirm format.
+  if (action === "confirm" && token.includes(".")) {
+    const [stamp, mac, ...rest] = token.split(".");
+    if (rest.length > 0 || !mac || !/^[0-9a-z]{1,10}$/.test(stamp)) return false;
+    if (!safeEqual(sign(action, `${normalized}:${stamp}`, secret), mac)) return false;
+    const age = now.getTime() - parseInt(stamp, 36) * 1000;
+    return age >= -CLOCK_SKEW_MS && age <= CONFIRM_TOKEN_MAX_AGE_MS;
+  }
+  // Unsubscribe links, and confirm links sent before confirm tokens carried a time.
+  return safeEqual(sign(action, normalized, secret), token);
 }
 
 /**

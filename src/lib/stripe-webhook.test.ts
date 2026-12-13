@@ -60,6 +60,25 @@ describe("subscription events reconcile authoritative customer state", () => {
     for (const query of updates()) expect(query).toContain("subscription_status = 'canceled'");
   });
 
+  it("names the users whose Pro ended, so they leave the MailerLite Pro group", async () => {
+    listSubscriptions.mockResolvedValue({ data: [], has_more: false });
+    tx.mockImplementation(async (strings: TemplateStringsArray) =>
+      strings.join("?").includes("SELECT email FROM users") ? [{ email: "pro@bank.example" }] : [],
+    );
+    const effects = await applyStripeEvent(tx as never, event("customer.subscription.deleted", { id: "sub_1", customer: "cus_1" }));
+    expect(effects.proEnded).toEqual(["pro@bank.example"]);
+    expect(issued().find((query) => query.includes("SELECT email FROM users"))).toContain("role = 'viewer'");
+  });
+
+  it("names nobody while the subscription is still active or past due", async () => {
+    for (const status of ["active", "past_due"]) {
+      listSubscriptions.mockResolvedValue(live(status));
+      const effects = await applyStripeEvent(tx as never, event("customer.subscription.updated", { customer: "cus_1", status }));
+      expect(effects.proEnded).toEqual([]);
+    }
+    expect(issued().some((query) => query.includes("SELECT email FROM users"))).toBe(false);
+  });
+
   it("keeps access when any other current subscription is active", async () => {
     listSubscriptions.mockResolvedValue({ data: [{ id: "sub_old", status: "canceled" }, { id: "sub_new", status: "active" }], has_more: false });
     await applyStripeEvent(tx as never, event("customer.subscription.deleted", { id: "sub_old", customer: "cus_1" }));

@@ -105,6 +105,7 @@ describe("POST /api/leads", () => {
         email: "vp@bank.example",
         scope: { kind: "district", district: 12 },
         src: "for-institutions",
+        alreadyConfirmed: false,
       });
       expect(reportNotifyMock).not.toHaveBeenCalled();
     });
@@ -179,6 +180,24 @@ describe("POST /api/leads", () => {
       .mockResolvedValue([]);
     await post({ email: "vp@bank.example", source: "capture_state", state: "TX" });
     expect(syncMock).toHaveBeenCalledWith({ email: "vp@bank.example", subscribed: true, source: "newsletter,capture_state", state: "TX", fields: expect.objectContaining({ follow_name: "Texas" }) });
+  });
+
+  it("does not send an already-confirmed reader another confirm email", async () => {
+    captureNotifyMock.mockClear();
+    sqlMock
+      .mockResolvedValueOnce([{ id: 7, source: "newsletter", use_case: null, email_confirmed_at: "2026-10-01", email_unsubscribed_at: null }])
+      .mockResolvedValue([]);
+    await post({ email: "vp@bank.example", source: "capture_state", state: "TX" });
+    expect(captureNotifyMock).toHaveBeenCalledWith(expect.objectContaining({ alreadyConfirmed: true }));
+  });
+
+  it("asks a reader who unsubscribed to confirm again", async () => {
+    captureNotifyMock.mockClear();
+    sqlMock
+      .mockResolvedValueOnce([{ id: 7, source: "newsletter", use_case: null, email_confirmed_at: "2026-10-01", email_unsubscribed_at: "2026-11-01" }])
+      .mockResolvedValue([]);
+    await post({ email: "vp@bank.example", source: "capture_state", state: "TX" });
+    expect(captureNotifyMock).toHaveBeenCalledWith(expect.objectContaining({ alreadyConfirmed: false }));
   });
 
   it("waits for the confirm click when the reader hasn't confirmed", async () => {
@@ -554,6 +573,7 @@ describe("POST /api/leads", () => {
         institutionId: 4802,
         institutionName: "Example CU",
         stateCode: "TX",
+        alreadyConfirmed: false,
       });
     });
 

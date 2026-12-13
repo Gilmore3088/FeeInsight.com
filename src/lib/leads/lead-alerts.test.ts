@@ -8,7 +8,7 @@ vi.mock("@/lib/email/resend", async (importOriginal) => ({
 
 import { sql } from "@/lib/data-store/connection";
 import { sendResendEmail } from "@/lib/email/resend";
-import { handleLeadDeliveryOutcome, leadWatchAlert, runLeadWatch, summarizeLeadWatch } from "./lead-alerts";
+import { handleLeadDeliveryOutcome, leadWatchAlert, reportMailerLiteSync, runLeadWatch, summarizeLeadWatch } from "./lead-alerts";
 
 const sqlMock = sql as unknown as ReturnType<typeof vi.fn>;
 const sendMock = sendResendEmail as unknown as ReturnType<typeof vi.fn>;
@@ -110,5 +110,44 @@ describe("lead alerts", () => {
     expect(select.text).toContain("status = 'email_failed'");
     expect(select.text).toContain("status IN ('new', 'in_progress')");
     expect(select.values).toContain(24);
+  });
+});
+
+describe("reportMailerLiteSync", () => {
+  beforeEach(() => {
+    sendMock.mockReset();
+    sendMock.mockResolvedValue(SENT);
+  });
+
+  it("stays quiet on a sync that worked", async () => {
+    await reportMailerLiteSync("test", "vp@bank.example", { status: "synced", subscriberId: "1" });
+    await reportMailerLiteSync("test", "vp@bank.example", null);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("logs a switched-off sync without alerting", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await reportMailerLiteSync("api/leads signup", "vp@bank.example", { status: "disabled", reason: "off" });
+    expect(warn).toHaveBeenCalledWith("[mailerlite] sync skipped", { where: "api/leads signup", what: "sync", reason: "off" });
+    expect(sendMock).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("logs a failed sync and emails the inbox with the address and reason", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await reportMailerLiteSync("stripe-webhook", "vp@bank.example", { status: "failed", error: "HTTP 503" }, "Pro sync");
+    expect(error).toHaveBeenCalledWith("[mailerlite] sync failed", { where: "stripe-webhook", what: "Pro sync", error: "HTTP 503" });
+    const [message, label] = sendMock.mock.calls[0] as [{ subject: string; text: string }, string];
+    expect(message.subject).toBe("MailerLite Pro sync failed: vp@bank.example");
+    expect(message.text).toContain("Reason: HTTP 503");
+    expect(label).toBe("the lead alert");
+    error.mockRestore();
+  });
+
+  it("never throws when the alert itself can't go out", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    sendMock.mockRejectedValue(new Error("resend down"));
+    await expect(reportMailerLiteSync("x", "vp@bank.example", { status: "failed", error: "bad" })).resolves.toBeUndefined();
+    error.mockRestore();
   });
 });

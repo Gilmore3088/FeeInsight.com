@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ verify:vi.fn(), tx:vi.fn(), record:vi.fn(), apply:vi.fn(), stage:vi.fn(), drain:vi.fn(), status:vi.fn(), headers:vi.fn(), analytics:vi.fn() }));
+const m = vi.hoisted(() => ({ verify:vi.fn(), tx:vi.fn(), record:vi.fn(), apply:vi.fn(), stage:vi.fn(), drain:vi.fn(), status:vi.fn(), headers:vi.fn(), analytics:vi.fn(), proSync:vi.fn(), proRemove:vi.fn(), report:vi.fn() }));
 vi.mock("@/lib/api-hardening/route-wrapper",()=>({ withApiRoutePolicy:(_id:string,_method:string,handler:unknown)=>handler }));
 vi.mock("@/lib/stripe",()=>({ getStripe:()=>({webhooks:{constructEvent:m.verify}}), getWebhookSecret:()=>"fixture" }));
 vi.mock("@/lib/data-store/connection",()=>({ withTransaction:m.tx }));
@@ -8,6 +8,8 @@ vi.mock("@/lib/stripe-webhook",()=>({recordStripeEvent:m.record,applyStripeEvent
 vi.mock("@/lib/billing/payment-delivery",()=>({stagePaymentEmails:m.stage,drainPaymentEmails:m.drain,paymentEmailStatus:m.status}));
 vi.mock("@/lib/analytics-server",()=>({trackServerEvent:m.analytics}));
 vi.mock("next/headers",()=>({headers:m.headers}));
+vi.mock("@/lib/email/mailerlite",()=>({syncProCustomerToMailerLite:m.proSync,removeProCustomerFromMailerLite:m.proRemove}));
+vi.mock("@/lib/leads/lead-alerts",()=>({reportMailerLiteSync:m.report}));
 import { POST } from "./route";
 const request=()=>new Request("https://example.invalid/webhook",{method:"POST",body:"{}"});
 beforeEach(()=>{
@@ -16,6 +18,7 @@ beforeEach(()=>{
   m.record.mockResolvedValue(true);m.apply.mockResolvedValue({welcome:[],reportPaid:[],reportDuplicate:[],reportRefunded:[]});
   m.stage.mockResolvedValue([]);m.drain.mockResolvedValue(undefined);m.status.mockResolvedValue({pending:0,review:0});
   m.tx.mockImplementation(async(callback:(tx:unknown)=>Promise<unknown>)=>callback("transaction"));
+  m.proSync.mockResolvedValue({status:"synced",subscriberId:"sub_1"});m.proRemove.mockResolvedValue({status:"synced",subscriberId:"sub_1"});m.report.mockResolvedValue(undefined);
 });
 describe("transactional webhook delivery",()=>{
   it("stages the obligation in the payment transaction before draining",async()=>{
@@ -54,5 +57,19 @@ describe("transactional webhook delivery",()=>{
   it("rejects missing or invalid signatures before any database access",async()=>{
     m.headers.mockResolvedValueOnce(new Map());expect((await POST(request())).status).toBe(400);
     m.verify.mockImplementationOnce(()=>{throw new Error("bad signature");});expect((await POST(request())).status).toBe(400);expect(m.tx).not.toHaveBeenCalled();
+  });
+  it("reports a Pro sync that still failed after its own retries, once per activation",async()=>{
+    m.stage.mockResolvedValue(["fixture@example.invalid"]);
+    m.proSync.mockResolvedValue({status:"failed",error:"MailerLite Pro sync failed: HTTP 503"});
+    expect((await POST(request())).status).toBe(200);
+    expect(m.report).toHaveBeenCalledWith("stripe-webhook checkout.session.completed","fixture@example.invalid",{status:"failed",error:"MailerLite Pro sync failed: HTTP 503"},"Pro sync");
+  });
+  it("takes a cancelled customer out of the MailerLite Pro group after commit",async()=>{
+    m.verify.mockReturnValue({id:"evt_end",type:"customer.subscription.deleted"});
+    m.apply.mockResolvedValue({welcome:[],reportPaid:[],reportDuplicate:[],reportRefunded:[],proEnded:["fixture@example.invalid"]});
+    expect((await POST(request())).status).toBe(200);
+    expect(m.proRemove).toHaveBeenCalledWith("fixture@example.invalid");expect(m.proSync).not.toHaveBeenCalled();
+    expect(m.report).toHaveBeenCalledWith("stripe-webhook customer.subscription.deleted","fixture@example.invalid",{status:"synced",subscriberId:"sub_1"},"Pro removal");
+    m.record.mockResolvedValue(false);m.proRemove.mockClear();await POST(request());expect(m.proRemove).not.toHaveBeenCalled();
   });
 });

@@ -6,7 +6,7 @@ vi.mock("@/lib/data-store/email-send-log", () => ({
 }));
 
 import { emailSendLogConfigured, insertEmailSendLog } from "@/lib/data-store/email-send-log";
-import { sendLogLabel, sendResendEmail, withSenderName } from "./resend";
+import { describeTransactionalEmailConfig, sendLogLabel, sendResendEmail, withSenderName } from "./resend";
 
 const insertMock = insertEmailSendLog as unknown as ReturnType<typeof vi.fn>;
 const configuredMock = emailSendLogConfigured as unknown as ReturnType<typeof vi.fn>;
@@ -74,5 +74,23 @@ describe("withSenderName", () => {
   it("sends every message as Fee Insight", () => {
     expect(withSenderName("hello@feeinsight.com")).toBe("Fee Insight <hello@feeinsight.com>");
     expect(withSenderName("FeeInsight. com <hello@bankfeeindex.com>")).toBe("Fee Insight <hello@bankfeeindex.com>");
+  });
+});
+
+describe("describeTransactionalEmailConfig", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("names the address alerts, digests and the brief send from, and where it came from", () => {
+    vi.stubEnv("TRANSACTIONAL_EMAIL_FROM", "Fee Insight <alerts@Example.com>");
+    vi.stubEnv("EMAIL_FROM", "other@example.org");
+    expect(describeTransactionalEmailConfig()).toEqual({ from: "Fee Insight <alerts@Example.com>", fromSource: "TRANSACTIONAL_EMAIL_FROM", fromDomain: "example.com" });
+    vi.stubEnv("TRANSACTIONAL_EMAIL_FROM", "");
+    expect(describeTransactionalEmailConfig()).toEqual({ from: "other@example.org", fromSource: "EMAIL_FROM", fromDomain: "example.org" });
+  });
+
+  it("says so when neither variable is set", () => {
+    vi.stubEnv("TRANSACTIONAL_EMAIL_FROM", "");
+    vi.stubEnv("EMAIL_FROM", "");
+    expect(describeTransactionalEmailConfig()).toEqual({ from: null, fromSource: null, fromDomain: null });
   });
 });

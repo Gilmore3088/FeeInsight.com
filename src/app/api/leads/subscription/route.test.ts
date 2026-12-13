@@ -114,6 +114,18 @@ describe("POST /api/leads/subscription", () => {
     expect(sqlMock).not.toHaveBeenCalled();
   });
 
+  it("refuses a confirm link older than 30 days but keeps an old unsubscribe link working", async () => {
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    const confirm = signSubscriptionToken("confirm", "vp@bank.example", SECRET, old);
+    const res = await postJson({ action: "confirm", email: "vp@bank.example", token: confirm });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "This link is invalid or has expired" });
+    expect(sqlMock).not.toHaveBeenCalled();
+    sqlMock.mockResolvedValueOnce([{ source: "newsletter", use_case: null }]);
+    const unsubscribe = signSubscriptionToken("unsubscribe", "vp@bank.example", SECRET, old);
+    expect((await postJson({ action: "unsubscribe", email: "vp@bank.example", token: unsubscribe })).status).toBe(200);
+  });
+
   it("rejects everything when no secret is configured", async () => {
     vi.stubEnv("LEAD_EMAIL_TOKEN_SECRET", "");
     vi.stubEnv("BFI_COOKIE_SECRET", "");

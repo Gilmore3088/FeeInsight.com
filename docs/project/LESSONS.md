@@ -666,6 +666,7 @@ Every finding in `findings/`, grouped by where the problem was, newest first in 
 
 ### Site, pages and copy
 
+- 2026-12-13 — A call to an email provider that can fail needs a bounded retry, a visible failure and an honest result; a console line nobody reads is not a record. — [finding](findings/2026-12-13-email-pipeline-silent-failures.md) — Guard: `src/lib/email/mailerlite.test.ts` (+2 more)
 - 2026-10-19 — `font-mono` and `font-sans` resolve to nothing on the public site. — [finding](findings/2026-10-19-font-mono-undefined-var.md) — Guard: none yet; #2166 adds a check for `globals.css` custom properties nothing defines
 - 2026-10-19 — Named segment rows quote an institution median as a published fee. — [finding](findings/2026-10-19-segment-median-as-published-price.md) — Guard: `src/lib/data-store/segment-stated-prices.db.test.ts` (+7 more)
 - 2026-10-19 — Public fee-index applicability and source attribution. — [finding](findings/2026-10-19-public-fee-index-applicability.md) — Guard: `src/lib/data-store/public-fee-applicability.db.test.ts` (+5 more); 1 more Guard line(s)

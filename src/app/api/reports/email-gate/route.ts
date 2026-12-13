@@ -11,9 +11,10 @@ import { withApiRoutePolicy } from "@/lib/api-hardening/route-wrapper";
  *   T-16-07 — A returning lead is updated in place, never duplicated
  */
 
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getSql } from "@/lib/data-store/connection";
 import { generatePresignedUrl } from "@/lib/report-engine/presign";
+import { sendReportDownloadConfirmation } from "@/lib/email/lead-capture";
 
 export const dynamic = "force-dynamic";
 
@@ -92,11 +93,15 @@ async function handlePOST(request: Request) {
   // Store the lead in `leads` (the table the admin leads page reads); failure stays
   // non-blocking so the download still works. A returning lead gains this source and
   // report instead of being duplicated, matching /api/leads.
+  // A reader who hasn't confirmed gets the double opt-in after the response, like the other
+  // report forms; on confirm they join the report sequence (source report_download).
+  let askToConfirm = false;
+  const leadEmail = email.trim().toLowerCase();
   try {
-    const leadEmail = email.trim().toLowerCase();
     const useCase = `Downloaded report: ${slug.trim()}`;
-    const existing = await sql<{ id: number }[]>`
-      SELECT id FROM leads WHERE lower(email) = ${leadEmail} LIMIT 1`;
+    const existing = await sql<{ id: number; email_confirmed_at?: string | Date | null; email_unsubscribed_at?: string | Date | null }[]>`
+      SELECT id, email_confirmed_at, email_unsubscribed_at FROM leads WHERE lower(email) = ${leadEmail}`;
+    askToConfirm = !existing.some((row) => row.email_confirmed_at && !row.email_unsubscribed_at);
     if (existing.length > 0) {
       await sql`
         UPDATE leads SET
@@ -117,6 +122,7 @@ async function handlePOST(request: Request) {
         VALUES (${REPORT_DOWNLOAD_LEAD_NAME}, ${leadEmail}, ${useCase}, ${REPORT_DOWNLOAD_SOURCE})`;
     }
   } catch (err) {
+    askToConfirm = false;
     console.error("[/api/reports/email-gate] Lead storage failed:", err);
   }
 
@@ -130,6 +136,21 @@ async function handlePOST(request: Request) {
       { error: "Failed to generate download link" },
       { status: 500 }
     );
+  }
+
+  if (askToConfirm) {
+    const confirm = async () => {
+      const result = await sendReportDownloadConfirmation(leadEmail);
+      if (result.status !== "sent") {
+        console.warn("[/api/reports/email-gate] confirmation not sent", { status: result.status, reason: result.status === "failed" ? result.error : result.reason });
+      }
+    };
+    try {
+      after(confirm);
+    } catch {
+      // Outside a request (tests): send now; the download never waits on it.
+      void confirm().catch(() => undefined);
+    }
   }
 
   return NextResponse.json({ downloadUrl }, { status: 200 });

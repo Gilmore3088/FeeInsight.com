@@ -12,11 +12,13 @@ import {
   renderLeadEmailText,
   type LeadEmailContent,
   type LeadNotificationOutcome,
+  type SkippedEmail,
 } from "@/lib/email/lead-notification";
 import { sendResendEmail, type EmailDeliveryResult } from "@/lib/email/resend";
+import type { MailerLiteSyncResult } from "@/lib/email/mailerlite";
 import { LEAD_RESPONSE_HOURS, isLeadOverdue, isTestLead } from "./lead-status";
 
-function failureReason(result: EmailDeliveryResult): string | null {
+function failureReason(result: EmailDeliveryResult | SkippedEmail): string | null {
   if (result.status === "not_configured") return result.reason;
   if (result.status === "failed") return result.error;
   return null;
@@ -33,6 +35,41 @@ export async function sendLeadAlert(content: LeadEmailContent): Promise<EmailDel
     },
     "the lead alert",
   );
+}
+
+/**
+ * Makes a MailerLite sync's outcome visible. "disabled" is logged (so a switched-off sync shows
+ * in the logs instead of nothing); "failed", already retried inside the sync, is logged and
+ * emailed to the CONTACT_EMAIL inbox with the address, so the reader can be added by hand.
+ * The alert itself lands in email_send_log ("lead alert"). Never throws.
+ */
+export async function reportMailerLiteSync(
+  where: string,
+  email: string,
+  result: MailerLiteSyncResult | null,
+  what = "sync",
+): Promise<void> {
+  if (!result || result.status === "synced") return;
+  if (result.status === "disabled") {
+    console.warn("[mailerlite] sync skipped", { where, what, reason: result.reason });
+    return;
+  }
+  console.error("[mailerlite] sync failed", { where, what, error: result.error });
+  try {
+    await sendLeadAlert({
+      subject: `MailerLite ${what} failed: ${email}`,
+      lines: [
+        `The MailerLite ${what} for ${email} (${where}) failed after retries, so MailerLite does not match the site.`,
+        "",
+        `Reason: ${result.error}`,
+        "",
+        "Fix it in MailerLite by hand; nothing retries it later.",
+      ],
+      cta: { label: "Open leads", href: adminLeadsUrl() },
+    });
+  } catch (error) {
+    console.error("[mailerlite] failure alert not sent", { where, error: error instanceof Error ? error.message : String(error) });
+  }
 }
 
 /**

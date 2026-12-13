@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildCaptureConfirmation, describeCaptureOffer, sendLeadCaptureNotifications } from "./lead-capture";
+import { buildCaptureConfirmation, describeCaptureOffer, sendLeadCaptureNotifications, sendReportDownloadConfirmation } from "./lead-capture";
 import { verifySubscriptionToken } from "./subscription-token";
 
 const base = { email: "vp@bank.example", institutionId: null, institutionName: null, stateCode: null };
@@ -78,6 +78,36 @@ describe("lead capture emails", () => {
     vi.stubGlobal("fetch", fetchMock);
     const outcome = await sendLeadCaptureNotifications({ ...base, placement: "national_index" });
     expect(outcome.confirmation.status).toBe("not_configured");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not ask an already-confirmed reader to confirm again, but still tells the inbox", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "em_1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const outcome = await sendLeadCaptureNotifications({ ...base, placement: "state_benchmark", stateCode: "OH", alreadyConfirmed: true });
+    expect(outcome.confirmation).toEqual({ status: "skipped", reason: "The address is already confirmed." });
+    expect(outcome.notification.status).toBe("sent");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string).to).not.toBe("vp@bank.example");
+  });
+
+  it("sends a report downloader the double opt-in, with a working confirm link", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "em_2" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await sendReportDownloadConfirmation("vp@bank.example")).toEqual({ status: "sent", providerId: "em_2" });
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.to).toBe("vp@bank.example");
+    expect(body.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    const confirmUrl = new URL(/https?:\/\/[^\s"<]+email-preferences\?action=confirm[^\s"<]*/.exec(body.text)![0]);
+    expect(verifySubscriptionToken("confirm", "vp@bank.example", confirmUrl.searchParams.get("token")!, "secret")).toBe(true);
+  });
+
+  it("sends no report-download opt-in without a link secret", async () => {
+    vi.stubEnv("LEAD_EMAIL_TOKEN_SECRET", "");
+    vi.stubEnv("BFI_COOKIE_SECRET", "");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await sendReportDownloadConfirmation("vp@bank.example")).status).toBe("not_configured");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

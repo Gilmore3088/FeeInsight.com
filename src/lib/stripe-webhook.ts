@@ -38,6 +38,12 @@ export interface StripeEventEffects {
    * charge was the recorded payment, which closes the report link; a duplicate's refund doesn't.
    */
   reportRefunded: Array<{ leadId: number; name: string; email: string; cents: number; chargeId: string; revoked: boolean }>;
+  /**
+   * Addresses whose Pro subscription ended (reconciled to canceled): after commit they leave
+   * the MailerLite Pro group and lose the Pro offer fields. Optional so callers that build
+   * effects by hand need not name it.
+   */
+  proEnded?: string[];
 }
 
 /**
@@ -61,7 +67,7 @@ export async function recordStripeEvent(tx: Tx, event: Stripe.Event): Promise<bo
  * reset by later failures) and clears whenever the subscription is active or ends.
  */
 export async function applyStripeEvent(tx: Tx, event: Stripe.Event): Promise<StripeEventEffects> {
-  const effects: StripeEventEffects = { welcome: [], reportPaid: [], reportDuplicate: [], reportRefunded: [] };
+  const effects: StripeEventEffects = { welcome: [], reportPaid: [], reportDuplicate: [], reportRefunded: [], proEnded: [] };
   await applyEvent(tx, event, effects);
   return effects;
 }
@@ -265,7 +271,14 @@ async function applyEvent(tx: Tx, event: Stripe.Event, effects: StripeEventEffec
     case "customer.subscription.resumed": {
       const sub = event.data.object as Stripe.Subscription;
       const customerId = customerIdOf(sub.customer);
-      if (customerId) await reconcileSubscription(tx, customerId);
+      if (!customerId) return;
+      const status = await reconcileSubscription(tx, customerId);
+      if (status === "canceled") {
+        const ended = await tx<Array<{ email: string | null }>>`
+          SELECT email FROM users WHERE stripe_customer_id = ${customerId} AND role = 'viewer' AND email IS NOT NULL
+        `;
+        for (const user of ended) if (user.email) (effects.proEnded ??= []).push(user.email);
+      }
       return;
     }
 

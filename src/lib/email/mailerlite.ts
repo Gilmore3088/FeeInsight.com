@@ -4,7 +4,9 @@
  * after double opt-in (confirm) and are marked unsubscribed on unsubscribe, so
  * MailerLite never holds an address that has not confirmed.
  *
- * Plain fetch, no SDK. Never throws into request paths.
+ * Plain fetch, no SDK. Never throws into request paths. A call that fails for a passing
+ * reason (network, 429, 5xx) is tried up to three times; a group change that still fails makes
+ * the result "failed", so callers never report a sync that only half happened.
  */
 import {
   STATE_GROUP_PREFIX,
@@ -14,9 +16,11 @@ import {
   toStateGroups,
 } from "@/lib/agents/marketing/mailerlite-campaigns";
 import { abBucketField } from "@/lib/agents/growth/email-test-rules";
-import { PRO_MONTHLY_OFFER } from "./monthly-offer";
+import { MONTHLY_OFFER_FIELDS, PRO_MONTHLY_OFFER } from "./monthly-offer";
 
 const MAILERLITE_SUBSCRIBERS_ENDPOINT = "https://connect.mailerlite.com/api/subscribers";
+/** Per try, in the Stripe webhook: one call's three tries and two waits take about 11 seconds at most. */
+const PRO_SYNC_TIMEOUT_MS = 3_000;
 
 export type MailerLiteSyncResult =
   | { status: "synced"; subscriberId: string | null }
@@ -57,7 +61,8 @@ export function isMailerLiteSyncEnabled() {
 // Pro customers, then report requests, then institution/state followers, then free research
 // subscribers. Sources outside these sets (account sign-ups, contact forms, paid report quotes)
 // join no lifecycle group; they still get the monthly edition.
-const REPORT_GROUP_SOURCES = new Set(["report_national", "report_district", "capture_report_sample", "capture_homepage"]);
+// report_download: a reader who downloaded a published report through its email gate.
+const REPORT_GROUP_SOURCES = new Set(["report_national", "report_district", "capture_report_sample", "capture_homepage", "report_download"]);
 const WATCHER_GROUP_SOURCES = new Set(["capture_institution", "capture_state"]);
 const NEWSLETTER_GROUP_SOURCES = new Set(["newsletter", "capture_national_index"]);
 
@@ -125,6 +130,54 @@ function authHeaders() {
   };
 }
 
+/** Waits before the second and third try of a call that failed for a reason worth retrying. */
+export const MAILERLITE_RETRY_DELAYS_MS = [400, 1_200] as const;
+
+/** Network errors, rate limits and server errors pass; anything else (a 4xx) won't on a retry. */
+export function isTransientMailerLiteStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * One MailerLite call, tried up to three times when it fails for a passing reason (network
+ * error, timeout, 429 or 5xx). Each try gets its own timeout. The last answer is returned
+ * and the last network error is thrown, so callers still see what happened.
+ */
+async function mailerLiteFetch(url: string, init: RequestInit, timeoutMs?: number): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= MAILERLITE_RETRY_DELAYS_MS.length;
+    try {
+      const response = await fetch(url, timeoutMs ? { ...init, signal: AbortSignal.timeout(timeoutMs) } : init);
+      if (last || !isTransientMailerLiteStatus(response.status)) return response;
+    } catch (error) {
+      if (last) throw error;
+    }
+    await wait(MAILERLITE_RETRY_DELAYS_MS[attempt]);
+  }
+}
+
+/**
+ * Adds or removes one group membership. Returns null when it worked, else what went wrong.
+ * Leaving a group the subscriber is not in (404) counts as done.
+ */
+async function changeGroup(id: string, groupId: string, method: "POST" | "DELETE", timeoutMs?: number): Promise<string | null> {
+  try {
+    const response = await mailerLiteFetch(`${apiBase()}/subscribers/${id}/groups/${groupId}`, { method, headers: authHeaders() }, timeoutMs);
+    if (response.ok || (method === "DELETE" && response.status === 404)) return null;
+    return `${method === "POST" ? "joining" : "leaving"} group ${groupId} failed: HTTP ${response.status}`;
+  } catch (error) {
+    return `${method === "POST" ? "joining" : "leaving"} group ${groupId} failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+/** The subscriber was saved but some group changes failed: an honest "failed" naming them. */
+function groupFailure(prefix: string, errors: Array<string | null>): MailerLiteSyncResult | null {
+  const failed = errors.filter((error): error is string => Boolean(error));
+  return failed.length ? { status: "failed", error: `${prefix}: subscriber saved, but ${failed.join("; ")}` } : null;
+}
+
 /** The chosen state's group (made the first time) and every other state group. */
 async function stateGroups(state: string): Promise<{ target: string; others: string[] }> {
   const all = toStateGroups(await listGroups());
@@ -143,15 +196,13 @@ async function stateGroups(state: string): Promise<{ target: string; others: str
 }
 
 /** Puts the subscriber in the national group when they have no state, and takes them out when they do. */
-async function syncNationalGroup(id: string, inState: boolean, joined: Set<string> | null): Promise<void> {
+async function syncNationalGroup(id: string, inState: boolean, joined: Set<string> | null): Promise<string | null> {
   const national = await nationalGroupId();
-  if (!national) return;
+  if (!national) return null;
   const isIn = joined ? joined.has(national) : null;
-  if (inState && isIn !== false) {
-    await fetch(`${apiBase()}/subscribers/${id}/groups/${national}`, { method: "DELETE", headers: authHeaders() });
-  } else if (!inState && !isIn) {
-    await fetch(`${apiBase()}/subscribers/${id}/groups/${national}`, { method: "POST", headers: authHeaders() });
-  }
+  if (inState && isIn !== false) return changeGroup(id, national, "DELETE");
+  if (!inState && !isIn) return changeGroup(id, national, "POST");
+  return null;
 }
 
 /** Upserts the subscriber (MailerLite's POST /subscribers is create-or-update). */
@@ -164,7 +215,7 @@ export async function syncLeadToMailerLite(input: MailerLiteLeadInput): Promise<
     const state = input.subscribed && input.state
       ? await stateGroups(input.state).catch(() => null)
       : null;
-    const response = await fetch(process.env.MAILERLITE_SUBSCRIBERS_ENDPOINT || MAILERLITE_SUBSCRIBERS_ENDPOINT, {
+    const response = await mailerLiteFetch(process.env.MAILERLITE_SUBSCRIBERS_ENDPOINT || MAILERLITE_SUBSCRIBERS_ENDPOINT, {
       method: "POST",
       headers: authHeaders(),
       body: JSON.stringify(buildMailerLitePayload(input, state?.target ?? null)),
@@ -184,6 +235,7 @@ export async function syncLeadToMailerLite(input: MailerLiteLeadInput): Promise<
     if (stored && stored !== wanted) {
       return { status: "failed", error: `MailerLite kept this subscriber as "${stored}" instead of "${wanted}".` };
     }
+    const groupErrors: Array<string | null> = [];
     // A reader belongs to the one state they picked last: leave every other state group.
     if (id && state) {
       // The upsert answers with the subscriber's groups; when it does, only those are touched.
@@ -191,13 +243,11 @@ export async function syncLeadToMailerLite(input: MailerLiteLeadInput): Promise<
         ? new Set(body.data.groups.map((group) => String(group.id)))
         : null;
       const leave = joined ? state.others.filter((groupId) => joined.has(groupId)) : state.others;
-      await Promise.all(leave.map((groupId) =>
-        fetch(`${apiBase()}/subscribers/${id}/groups/${groupId}`, { method: "DELETE", headers: authHeaders() }).catch(() => null),
-      ));
+      groupErrors.push(...await Promise.all(leave.map((groupId) => changeGroup(id, groupId, "DELETE"))));
     }
     if (id && input.subscribed && Array.isArray(body?.data?.groups)) {
       const current = new Set(body.data.groups.map((group) => String(group.id)));
-      await applyLifecycleGroups(id, planLifecycleGroups(mailerLiteGroupForSource(input.source), current)).catch(() => null);
+      groupErrors.push(...await applyLifecycleGroups(id, planLifecycleGroups(mailerLiteGroupForSource(input.source), current)));
     }
     // One marketing email a month: a reader with no state gets the national email (its own
     // group); a reader in a state group gets that state's edition instead.
@@ -206,10 +256,11 @@ export async function syncLeadToMailerLite(input: MailerLiteLeadInput): Promise<
       const inState = Boolean(state) || Boolean(joined?.some((group) => String(group.name ?? "").startsWith(STATE_GROUP_PREFIX)));
       // Without the groups in the answer (and no state picked now) there's no telling; leave it.
       if (state || joined) {
-        await syncNationalGroup(id, inState, joined ? new Set(joined.map((group) => String(group.id))) : null).catch(() => null);
+        groupErrors.push(await syncNationalGroup(id, inState, joined ? new Set(joined.map((group) => String(group.id))) : null)
+          .catch((error) => `national group lookup failed: ${error instanceof Error ? error.message : String(error)}`));
       }
     }
-    return { status: "synced", subscriberId: id };
+    return groupFailure("MailerLite sync", groupErrors) ?? { status: "synced", subscriberId: id };
   } catch (error) {
     return {
       status: "failed",
@@ -218,11 +269,15 @@ export async function syncLeadToMailerLite(input: MailerLiteLeadInput): Promise<
   }
 }
 
-async function applyLifecycleGroups(id: string, plan: { join: string | null; leave: string[] }): Promise<void> {
-  await Promise.all(plan.leave.map((groupId) =>
-    fetch(`${apiBase()}/subscribers/${id}/groups/${groupId}`, { method: "DELETE", headers: authHeaders() }).catch(() => null),
-  ));
-  if (plan.join) await fetch(`${apiBase()}/subscribers/${id}/groups/${plan.join}`, { method: "POST", headers: authHeaders() });
+/** Leaves the lower sequences, then joins the planned one; returns each change's error or null. */
+async function applyLifecycleGroups(
+  id: string,
+  plan: { join: string | null; leave: string[] },
+  timeoutMs?: number,
+): Promise<Array<string | null>> {
+  const errors = await Promise.all(plan.leave.map((groupId) => changeGroup(id, groupId, "DELETE", timeoutMs)));
+  if (plan.join) errors.push(await changeGroup(id, plan.join, "POST", timeoutMs));
+  return errors;
 }
 
 /**
@@ -236,14 +291,13 @@ export async function syncProCustomerToMailerLite(email: string): Promise<Mailer
     return { status: "disabled", reason: "MailerLite sync is off or MAILERLITE_PRO_GROUP_ID is unset." };
   }
   try {
-    const response = await fetch(process.env.MAILERLITE_SUBSCRIBERS_ENDPOINT || MAILERLITE_SUBSCRIBERS_ENDPOINT, {
+    const response = await mailerLiteFetch(process.env.MAILERLITE_SUBSCRIBERS_ENDPOINT || MAILERLITE_SUBSCRIBERS_ENDPOINT, {
       method: "POST",
       headers: authHeaders(),
       // The monthly edition reads these fields to swap its report offer for a Hamilton line.
       body: JSON.stringify({ email, fields: PRO_MONTHLY_OFFER }),
       // Runs inside the Stripe webhook response; a slow MailerLite must not hold it.
-      signal: AbortSignal.timeout(5_000),
-    });
+    }, PRO_SYNC_TIMEOUT_MS);
     const body = (await response.json().catch(() => null)) as {
       data?: { id?: unknown; groups?: Array<{ id?: unknown }> };
       message?: unknown;
@@ -255,9 +309,50 @@ export async function syncProCustomerToMailerLite(email: string): Promise<Mailer
     const id = typeof body?.data?.id === "string" || typeof body?.data?.id === "number" ? String(body.data.id) : null;
     if (!id) return { status: "failed", error: "MailerLite returned no subscriber id." };
     const current = new Set((body?.data?.groups ?? []).map((group) => String(group.id)));
-    await applyLifecycleGroups(id, planLifecycleGroups(pro, current));
-    return { status: "synced", subscriberId: id };
+    const errors = await applyLifecycleGroups(id, planLifecycleGroups(pro, current), PRO_SYNC_TIMEOUT_MS);
+    return groupFailure("MailerLite Pro sync", errors) ?? { status: "synced", subscriberId: id };
   } catch (error) {
     return { status: "failed", error: error instanceof Error ? error.message : "MailerLite Pro sync failed." };
+  }
+}
+
+/** The Pro offer fields cleared, so the monthly edition falls back to its free-reader wording. */
+export const CLEARED_MONTHLY_OFFER: Record<string, null> = Object.fromEntries(
+  Object.values(MONTHLY_OFFER_FIELDS).map((field) => [field, null]),
+);
+
+/**
+ * A Pro customer whose subscription ended leaves the Pro customers group and loses the Pro
+ * offer fields. Gated like the Pro sync. Only an address MailerLite already holds is touched:
+ * it is looked up, never created, and its status is never set.
+ */
+export async function removeProCustomerFromMailerLite(email: string): Promise<MailerLiteSyncResult> {
+  const pro = env("MAILERLITE_PRO_GROUP_ID");
+  if (!isMailerLiteSyncEnabled() || !pro) {
+    return { status: "disabled", reason: "MailerLite sync is off or MAILERLITE_PRO_GROUP_ID is unset." };
+  }
+  try {
+    const found = await mailerLiteFetch(`${apiBase()}/subscribers/${encodeURIComponent(email)}`, { method: "GET", headers: authHeaders() }, PRO_SYNC_TIMEOUT_MS);
+    // Not in MailerLite at all: there is nothing to take away.
+    if (found.status === 404) return { status: "synced", subscriberId: null };
+    const body = (await found.json().catch(() => null)) as { data?: { id?: unknown }; message?: unknown } | null;
+    if (!found.ok) {
+      const message = typeof body?.message === "string" ? body.message : `HTTP ${found.status}`;
+      return { status: "failed", error: `MailerLite Pro removal failed: ${message}` };
+    }
+    const id = typeof body?.data?.id === "string" || typeof body?.data?.id === "number" ? String(body.data.id) : null;
+    if (!id) return { status: "failed", error: "MailerLite returned no subscriber id." };
+    const cleared = await mailerLiteFetch(`${apiBase()}/subscribers/${id}`, {
+      method: "PUT",
+      headers: authHeaders(),
+      body: JSON.stringify({ fields: CLEARED_MONTHLY_OFFER }),
+    }, PRO_SYNC_TIMEOUT_MS);
+    const errors = [
+      cleared.ok ? null : `clearing the Pro offer fields failed: HTTP ${cleared.status}`,
+      await changeGroup(id, pro, "DELETE", PRO_SYNC_TIMEOUT_MS),
+    ];
+    return groupFailure("MailerLite Pro removal", errors) ?? { status: "synced", subscriberId: id };
+  } catch (error) {
+    return { status: "failed", error: error instanceof Error ? error.message : "MailerLite Pro removal failed." };
   }
 }

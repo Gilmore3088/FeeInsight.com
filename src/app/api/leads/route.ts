@@ -31,6 +31,7 @@ import { lifecycleFields } from "@/lib/email/lifecycle-fields";
 import { lifecycleDeps } from "@/lib/email/lifecycle-deps";
 import { isRequestLead } from "@/lib/leads/lead-status";
 import { knownReaderEmail } from "@/lib/leads/known-reader";
+import { reportMailerLiteSync } from "@/lib/leads/lead-alerts";
 import { STATE_TO_DISTRICT } from "@/lib/fed-districts";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -205,7 +206,8 @@ async function handlePOST(request: NextRequest) {
 
     // A reader who already confirmed doesn't wait for another click: the new source and
     // state go to MailerLite now (the confirm sync does this for everyone else).
-    const confirmed = existing && existing.email_confirmed_at && !existing.email_unsubscribed_at;
+    // The confirm and unsubscribe links update every row for an address, so any row will do.
+    const confirmed = known.some((row) => row.email_confirmed_at && !row.email_unsubscribed_at);
     if (confirmed && !isRequestLead(source)) {
       const sources = [...new Set([...known.map((row) => row.source ?? ""), source].join(",").split(",").map((s) => s.trim()).filter(Boolean))];
       const sync = await syncLeadToMailerLite({
@@ -218,7 +220,7 @@ async function handlePOST(request: NextRequest) {
         // This form first, then the older rows (newest first), for the lifecycle emails' fields.
         fields: await lifecycleFields([{ source, use_case: useCase, created_at: new Date() }, ...known], lifecycleDeps),
       });
-      if (sync.status === "failed") console.error("[api/leads] MailerLite sync failed", { error: sync.error });
+      await reportMailerLiteSync("api/leads signup", email, sync);
     }
 
     // Storage is done; email is best-effort and its status rides along for the client.
@@ -239,6 +241,8 @@ async function handlePOST(request: NextRequest) {
       heldDistrict,
       reportState,
       competitors,
+      // A confirmed reader is not asked to confirm again; their signup synced above.
+      alreadyConfirmed: Boolean(confirmed) && !isRequestLead(source),
     });
 
     return NextResponse.json(notifications ? { success: true, notifications } : { success: true });

@@ -44,6 +44,10 @@ export interface ResendEmailEvent {
   type: string;
   providerId: string;
   at: Date;
+  /** The message's `to` addresses, lower-cased. */
+  recipients: string[];
+  /** email.bounced only: Resend's bounce type ("Permanent", "Transient", "Undetermined"), when given. */
+  bounceType: string | null;
 }
 
 /** The event to record, or null when the payload is not an `email.*` event with an email id. */
@@ -55,5 +59,21 @@ export function parseResendEvent(payload: unknown): ResendEmailEvent | null {
   const providerId = typeof data.email_id === "string" ? data.email_id.trim() : "";
   if (!providerId) return null;
   const at = new Date(String(root.created_at ?? ""));
-  return { type, providerId, at: Number.isNaN(at.getTime()) ? new Date() : at };
+  const to = Array.isArray(data.to) ? data.to : typeof data.to === "string" ? [data.to] : [];
+  const recipients = to.filter((value): value is string => typeof value === "string" && value.includes("@")).map((value) => value.trim().toLowerCase());
+  const bounce = (data.bounce ?? {}) as Record<string, unknown>;
+  const bounceType = typeof bounce.type === "string" && bounce.type.trim() ? bounce.type.trim() : null;
+  return { type, providerId, at: Number.isNaN(at.getTime()) ? new Date() : at, recipients, bounceType };
+}
+
+/**
+ * The addresses to stop mailing after this event: the recipient of a spam complaint or a
+ * permanent (hard) bounce. A transient or undetermined bounce, or one with no type, suppresses
+ * nothing; it may deliver next time. Only a single-recipient message is acted on, because a
+ * bounce on a message to several people doesn't say which address failed.
+ */
+export function addressesToSuppress(event: ResendEmailEvent): string[] {
+  const hard = event.type === "email.complained"
+    || (event.type === "email.bounced" && event.bounceType?.toLowerCase() === "permanent");
+  return hard && event.recipients.length === 1 ? event.recipients : [];
 }

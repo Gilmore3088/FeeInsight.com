@@ -2,7 +2,7 @@ import { withApiRoutePolicy } from "@/lib/api-hardening/route-wrapper";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { describeLeadEmailConfig } from "@/lib/email/lead-notification";
-import { getResendApiKey } from "@/lib/email/resend";
+import { TRANSACTIONAL_EMAIL_SENDERS, describeTransactionalEmailConfig, getResendApiKey } from "@/lib/email/resend";
 import { getSubscriptionTokenSecret } from "@/lib/email/subscription-token";
 import { sendEmailConfirmation } from "@/lib/email/email-confirm";
 
@@ -11,7 +11,7 @@ export const revalidate = 0;
 
 /**
  * Admin check for outgoing email (password reset, email confirmation, alerts). Shows which
- * From address and key the server uses (key: last 4 characters only), asks Resend which
+ * From addresses (lead and transactional) and key the server uses (key: last 4 characters only), asks Resend which
  * sending domains that key can use and whether they are verified, and with ?send=1 emails the
  * admin their own confirmation link, returning Resend's exact answer. Nothing else is sent.
  */
@@ -22,6 +22,7 @@ async function handleGET(request: NextRequest) {
   }
 
   const config = describeLeadEmailConfig();
+  const transactional = describeTransactionalEmailConfig();
   const key = getResendApiKey();
   const fromDomain = /@([^>\s]+)>?\s*$/.exec(config.from)?.[1]?.toLowerCase() ?? null;
 
@@ -50,6 +51,19 @@ async function handleGET(request: NextRequest) {
     fromDomainVerified: domains && fromDomain ? domains.some((d) => d.name === fromDomain && d.status === "verified") : null,
     domains,
     domainsError,
+    // Fee alerts, the Pro digest, the daily brief and Sunday maintenance send from this address
+    // and skip (not_configured) without it, so it is checked here too.
+    transactional: {
+      set: Boolean(transactional.from),
+      from: transactional.from,
+      fromSource: transactional.fromSource,
+      fromDomain: transactional.fromDomain,
+      fromDomainVerified: domains && transactional.fromDomain
+        ? domains.some((d) => d.name === transactional.fromDomain && d.status === "verified")
+        : null,
+      usedBy: TRANSACTIONAL_EMAIL_SENDERS,
+      problem: transactional.from ? null : "TRANSACTIONAL_EMAIL_FROM (or EMAIL_FROM) is not set: these emails are not sent.",
+    },
     tokenSecretSet: Boolean(getSubscriptionTokenSecret()),
     adminHasEmail: Boolean(user.email),
     testSend: send ? (test ?? { status: "skipped", reason: "this admin account has no email" }) : "add ?send=1 to email yourself a confirmation link",

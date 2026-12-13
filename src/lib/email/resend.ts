@@ -37,6 +37,25 @@ export function getTransactionalFromAddress() {
   return (process.env.TRANSACTIONAL_EMAIL_FROM || process.env.EMAIL_FROM || "").trim();
 }
 
+/** The senders that go quiet (not_configured) while no transactional From address is set. */
+export const TRANSACTIONAL_EMAIL_SENDERS = ["fee-change alerts", "Pro Monday digest", "daily brief", "Sunday maintenance report"] as const;
+
+/**
+ * Which transactional From address is in use, where it came from and its domain, for
+ * /api/admin/email-check. Without one, the senders above send nothing.
+ */
+export function describeTransactionalEmailConfig(): {
+  from: string | null;
+  fromSource: "TRANSACTIONAL_EMAIL_FROM" | "EMAIL_FROM" | null;
+  fromDomain: string | null;
+} {
+  const own = (process.env.TRANSACTIONAL_EMAIL_FROM || "").trim();
+  const from = getTransactionalFromAddress() || null;
+  const fromSource = own ? "TRANSACTIONAL_EMAIL_FROM" : from ? "EMAIL_FROM" : null;
+  const fromDomain = from ? /@([^>\s]+)>?\s*$/.exec(from)?.[1]?.toLowerCase() ?? null : null;
+  return { from, fromSource, fromDomain };
+}
+
 /**
  * Every message goes out as "Fee Insight <address>", whatever display name (or none) the
  * From env var carries, so readers see one sender name across transactional and marketing mail.

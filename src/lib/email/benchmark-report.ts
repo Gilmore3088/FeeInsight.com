@@ -11,6 +11,8 @@ export interface BenchmarkReportEmailInput {
   email: string;
   scope: BenchmarkScope;
   src: string | null;
+  /** A confirmed reader's report email carries no "confirm your address" line. */
+  alreadyConfirmed?: boolean;
 }
 
 export function benchmarkReportUrl(scope: BenchmarkScope): string {
@@ -41,7 +43,7 @@ export async function sendBenchmarkReportNotifications(
         "",
         "Want to see where your own institution stands against its competitors? That is the institution report, linked at the end of this one.",
         "To track competitors every month with up to 5 people on your team, see Hamilton at the end of the report.",
-        ...emailOptInLines(input.email),
+        ...emailOptInLines(input.email, input.alreadyConfirmed),
       ],
       cta: { label: "Open your report", href: url },
     },

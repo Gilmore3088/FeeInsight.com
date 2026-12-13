@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CLEARED_MONTHLY_OFFER,
+  MAILERLITE_RETRY_DELAYS_MS,
   buildMailerLitePayload,
   mailerLiteGroupForSource,
   planLifecycleGroups,
+  removeProCustomerFromMailerLite,
   syncLeadToMailerLite,
   syncProCustomerToMailerLite,
 } from "./mailerlite";
@@ -12,6 +15,7 @@ describe("MailerLite sync", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("is disabled unless the flag and API key are both set", async () => {
@@ -28,7 +32,10 @@ describe("MailerLite sync", () => {
     vi.stubEnv("MAILERLITE_API_KEY", "key");
     vi.stubEnv("MAILERLITE_GROUP_ID", "123");
     vi.stubEnv("MAILERLITE_SOURCE_FIELD", "lead_source");
-    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ data: { id: "sub_1", groups: [] } }), { status: 201 }));
+    const fetchMock = vi.fn().mockImplementation(async (url: string) =>
+      url.includes("/groups?")
+        ? new Response(JSON.stringify({ data: [{ id: "50", name: "Fee Insight · Monthly · National" }], meta: { last_page: 1 } }))
+        : new Response(JSON.stringify({ data: { id: "sub_1", groups: [] } }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
     const result = await syncLeadToMailerLite({
       email: "a@b.co",
@@ -46,7 +53,8 @@ describe("MailerLite sync", () => {
       fields: { lead_source: "newsletter", follow_name: "Texas" },
     });
     const joined = fetchMock.mock.calls.filter(([u, i]) => String(u).includes("/subscribers/sub_1/groups/") && (i as RequestInit)?.method === "POST");
-    expect(joined.map(([u]) => String(u).split("/").pop())).toEqual(["123"]);
+    // The lifecycle group, then the national monthly edition.
+    expect(joined.map(([u]) => String(u).split("/").pop())).toEqual(["123", "50"]);
   });
 
   it("adds a reader who picked a state to that state's group, creating it the first time", async () => {
@@ -230,5 +238,91 @@ describe("MailerLite sync", () => {
       status: "failed",
       error: "MailerLite sync failed: bad",
     });
+  });
+
+  it("does not retry a refused request (4xx)", async () => {
+    vi.stubEnv("MAILERLITE_SYNC_ENABLED", "true");
+    vi.stubEnv("MAILERLITE_API_KEY", "key");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ message: "bad" }), { status: 422 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await syncLeadToMailerLite({ email: "a@b.co", subscribed: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a passing failure (network, 429, 5xx) twice, then reports it", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("MAILERLITE_SYNC_ENABLED", "true");
+    vi.stubEnv("MAILERLITE_API_KEY", "key");
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new TypeError("fetch failed");
+      if (calls === 2) return new Response(null, { status: 429 });
+      return new Response(JSON.stringify({ data: { id: "sub_1", status: "unsubscribed" } }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const pending = syncLeadToMailerLite({ email: "a@b.co", subscribed: false });
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ status: "synced", subscriberId: "sub_1" });
+    expect(fetchMock).toHaveBeenCalledTimes(1 + MAILERLITE_RETRY_DELAYS_MS.length);
+
+    calls = 0;
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ message: "down" }), { status: 503 }));
+    const failing = syncLeadToMailerLite({ email: "a@b.co", subscribed: false });
+    await vi.runAllTimersAsync();
+    expect(await failing).toEqual({ status: "failed", error: "MailerLite sync failed: down" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("reports a failed group join instead of a sync, and counts leaving a group it's not in as done", async () => {
+    vi.stubEnv("MAILERLITE_SYNC_ENABLED", "true");
+    vi.stubEnv("MAILERLITE_API_KEY", "key");
+    vi.stubEnv("MAILERLITE_PRO_GROUP_ID", "pro");
+    vi.stubEnv("MAILERLITE_GROUP_ID", "news");
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/groups/news")) return new Response(null, { status: 404 });
+      if (url.endsWith("/groups/pro")) return new Response(JSON.stringify({ message: "nope" }), { status: init?.method === "POST" ? 400 : 204 });
+      return new Response(JSON.stringify({ data: { id: "sub_1", groups: [{ id: "news" }] } }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await syncProCustomerToMailerLite("a@b.co");
+    expect(result.status).toBe("failed");
+    expect(result.status === "failed" && result.error).toBe("MailerLite Pro sync: subscriber saved, but joining group pro failed: HTTP 400");
+  });
+
+  it("takes a cancelled Pro customer out of the Pro group and clears the Pro offer fields", async () => {
+    vi.stubEnv("MAILERLITE_SYNC_ENABLED", "true");
+    vi.stubEnv("MAILERLITE_API_KEY", "key");
+    vi.stubEnv("MAILERLITE_PRO_GROUP_ID", "pro");
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      init?.method === "GET"
+        ? new Response(JSON.stringify({ data: { id: "sub_1" } }), { status: 200 })
+        : new Response(init?.method === "DELETE" ? null : JSON.stringify({ data: { id: "sub_1" } }), { status: init?.method === "DELETE" ? 204 : 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await removeProCustomerFromMailerLite("a+b@b.co")).toEqual({ status: "synced", subscriberId: "sub_1" });
+    const calls = fetchMock.mock.calls.map(([url, init]) => `${init?.method} ${String(url).replace("https://connect.mailerlite.com/api", "")}`);
+    expect(calls).toEqual(["GET /subscribers/a%2Bb%40b.co", "PUT /subscribers/sub_1", "DELETE /subscribers/sub_1/groups/pro"]);
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ fields: CLEARED_MONTHLY_OFFER });
+    expect(CLEARED_MONTHLY_OFFER).toEqual({ monthly_offer_text: null, monthly_offer_cta: null, monthly_offer_url: null });
+  });
+
+  it("never creates a subscriber when removing one MailerLite doesn't hold, and is gated like the Pro sync", async () => {
+    vi.stubEnv("MAILERLITE_SYNC_ENABLED", "true");
+    vi.stubEnv("MAILERLITE_API_KEY", "key");
+    vi.stubEnv("MAILERLITE_PRO_GROUP_ID", "pro");
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ message: "Resource not found." }), { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await removeProCustomerFromMailerLite("a@b.co")).toEqual({ status: "synced", subscriberId: null });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.stubEnv("MAILERLITE_PRO_GROUP_ID", "");
+    expect((await removeProCustomerFromMailerLite("a@b.co")).status).toBe("disabled");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("routes report downloads to the report sequence", () => {
+    vi.stubEnv("MAILERLITE_REPORT_GROUP_ID", "report");
+    expect(mailerLiteGroupForSource("report_download")).toBe("report");
   });
 });
