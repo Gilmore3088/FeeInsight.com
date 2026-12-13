@@ -1,8 +1,9 @@
 # Keeps the free DB2 Supabase project (feeinsight-db2) from being paused for inactivity.
 # Supabase pauses a free project after 7 days without enough activity. This job makes one
 # read-only API request a day. RLS hides every row from the publishable key, so it reads nothing.
-# Needs two repository secrets: DB2_SUPABASE_URL (the project's API URL) and
-# DB2_SUPABASE_KEY (its publishable key). Remove this file if DB2 moves to a paid plan.
+# The URL and publishable key below are meant to be public (they ship in browser code), so they
+# live here instead of in repository secrets. Never put a secret or service-role key in this file.
+# Remove this file if DB2 moves to a paid plan.
 name: db2-keepalive
 on:
   schedule:
@@ -16,9 +17,8 @@ jobs:
     steps:
       - name: One read-only request to DB2
         env:
-          DB2_URL: ${{ secrets.DB2_SUPABASE_URL }}
-          DB2_KEY: ${{ secrets.DB2_SUPABASE_KEY }}
+          DB2_URL: https://vayaniqpcajefequqlok.supabase.co
+          DB2_KEY: sb_publishable_M-KGGBShCb0xz3L_zp2Ldw_iuL7yOQC
         run: |
-          test -n "$DB2_URL" && test -n "$DB2_KEY" || { echo "DB2 secrets are not set"; exit 1; }
           curl --fail --silent --show-error --max-time 30 -o /dev/null -w "DB2 answered %{http_code}\n" \
             -H "apikey: $DB2_KEY" "$DB2_URL/rest/v1/institutions?select=id&limit=1"
