@@ -14,6 +14,7 @@ import { check, excerpt, search } from './tools.ts';
 import { NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages } from './fee-pages.ts';
 import { COMPLETENESS_VERSION, completionMessage, nextBatch, reviewsOf, sourceHash, sourceLines, type Completion } from './completeness.ts';
 import { ROLE_LESSONS } from './role-lessons.ts';
+import { figuresIn, FREE_PHRASE } from '../fees/quote-check.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -128,16 +129,40 @@ function checkAll(fees: unknown[], input: ReadInput) {
  * split over products), or the same name and product, at the same price is the same fee printed
  * twice, not a new fee. The first row read is kept. */
 export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
-  const seen = new Set<string>();
+  const seen = new Set<string>(), quotes = new Map<string, FeeRecord[]>();
   return items.filter(({ record: r, family }) => {
-    const dimensions = [r.unit, r.product, r.audience, r.conditions].map((s) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()).join('|');
+    // Model-written condition prose is not a fee identity. Printed tier/service labels belong
+    // in feeName/product; different unit/product/audience records remain available to Darwin.
+    const dimensions = [r.unit, r.product, r.audience].map((s) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase()).join('|');
     const price = `${family ?? ''}|${priceKey(r)}|${dimensions}`;
     const byQuote = `q|${price}|${r.quote.replace(/\s+/g, '').toLowerCase()}`;
     const byName = `n|${price}|${r.feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${(r.product ?? '').toLowerCase()}`;
-    if (seen.has(byQuote) || seen.has(byName)) return false;
-    seen.add(byQuote).add(byName);
+    const prior = quotes.get(byQuote) ?? [];
+    if (seen.has(byName) || prior.some((old) => !distinctPrintedLabels(old, r))) return false;
+    quotes.set(byQuote, [...prior, r]); seen.add(byName);
     return true;
   });
+}
+
+/** Distinct names on one row need distinct literal source labels, not a model's paraphrase.
+ * A shared heading may occur once ("Safe Deposit Boxes: Gold ... Silver ..."). */
+function distinctPrintedLabels(a: FeeRecord, b: FeeRecord): boolean {
+  const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/);
+  const x = words(a.feeName), y = words(b.feeName), source = ` ${words(a.quote).join(' ')} `;
+  const ax = source.indexOf(` ${x.join(' ')} `), by = source.indexOf(` ${y.join(' ')} `);
+  if (ax >= 0 && by >= 0 && (ax + x.join(' ').length <= by || by + y.join(' ').length <= ax)) return true;
+  let prefix = 0; while (prefix < x.length && prefix < y.length && x[prefix] === y[prefix]) prefix++;
+  let suffix = 0; while (suffix < x.length - prefix && suffix < y.length - prefix && x[x.length - 1 - suffix] === y[y.length - 1 - suffix]) suffix++;
+  const left = x.slice(prefix, x.length - suffix).join(' '), right = y.slice(prefix, y.length - suffix).join(' ');
+  if (!left || !right || left === right || left.includes(right) || right.includes(left)) return false;
+  const at = source.indexOf(` ${left} `), bt = source.indexOf(` ${right} `);
+  if (!(at >= 0 && bt >= 0 && (at + left.length <= bt || bt + right.length <= at)
+    && x.every((w) => source.includes(` ${w} `)) && y.every((w) => source.includes(` ${w} `)))) return false;
+  const locate = (s: string) => new RegExp(`\\b${s.split(' ').join('[^\\p{L}\\p{N}]+')}\\b`, 'iu').exec(a.quote);
+  const aa = locate(left), bb = locate(right); if (!aa || !bb) return false;
+  const [first, second] = aa.index < bb.index ? [aa, bb] : [bb, aa];
+  const priced = (s: string) => { const f = figuresIn(s); return f.money.length + f.percents.length > 0 || FREE_PHRASE.test(s); };
+  return priced(a.quote.slice(first.index + first[0].length, second.index)) && priced(a.quote.slice(second.index + second[0].length));
 }
 
 const rejectedText = (c: ReturnType<typeof checkAll>, what: string) =>
@@ -241,13 +266,14 @@ export async function completeDocumentRead(input: ReadInput, previous: Pick<Read
   if (options.checkedLineIds?.length && (options.sourceHash !== hash || options.checkedLineIds.some((id) => !ids.has(id)))) throw new Error('Line checkpoint is not bound to this source');
   const decided = new Set(options.checkedLineIds ?? []), initial = previous.fees.length;
   const known = previous.fees.map((record, i) => ({ record, family: previous.families[i] }));
-  const completion: Completion = { version: COMPLETENESS_VERSION, sourceHash: hash, shown: [], decidedLineIds: [], remainingLineIds: [], added: 0, lessons_applied: ROLE_LESSONS.map((l) => l.id) };
+  const completion: Completion = { version: COMPLETENESS_VERSION, sourceHash: hash, shown: [], decidedLineIds: [], remainingLineIds: [], added: 0, lessons_applied: [], lessons_prose_only: ROLE_LESSONS.map((l) => l.id) };
   const out: ReadResult = { fees: [...previous.fees], families: [...previous.families], dropped: [], turns: 0, costUsd: 0, note: '', searches: [], secondLook: null, selection: null, notReadNoPrices: false, completion };
   if (options.maxTurns != null && (!Number.isInteger(options.maxTurns) || options.maxTurns < 0)) throw new Error('Invalid second-read turn budget');
   const maxTurns = Math.min(MAX_TURNS, options.maxTurns ?? MAX_TURNS), seen = new Set<string>();
   let batch = nextBatch(lines, decided), messages: Message[] = [];
   for (let turn = 0; turn < maxTurns && batch.length; turn++) {
     if (!messages.length) messages = [{ role: 'user', content: completionMessage(batch, known) }];
+    if (turn === maxTurns - 1) messages[messages.length - 1] = { ...messages.at(-1)!, content: messages.at(-1)!.content + '\nYour next reply is your last turn: send the added fees and source-line reviews now, with no more searches. Leave unsupported lines unresolved.' };
     const receipt = { lineIds: batch.map((l) => l.id), text: JSON.stringify(batch), lines: [...batch], reviews: [] as ReturnType<typeof reviewsOf>, decidedLineIds: [] as string[] };
     let res;
     try { res = await input.client.call({ agent: 'knox', runId: input.runId, model: input.model,
@@ -257,6 +283,7 @@ export async function completeDocumentRead(input: ReadInput, previous: Pick<Read
       completion.stopKind = e.name === 'ProviderLimitError' ? 'provider_limit' : /SpendCapError|SpendPausedError|CycleStoppedError/.test(e.name) ? 'budget' : 'error'; break;
     }
     completion.shown.push(receipt); batch.forEach((l) => seen.add(l.id));
+    completion.lessons_applied = ROLE_LESSONS.map((l) => l.id); completion.lessons_prose_only = [];
     out.turns++; out.costUsd += res.costUsd; messages.push({ role: 'assistant', content: res.text });
     const reply = parseReply(res.text);
     if (reply?.action === 'search') {

@@ -7,6 +7,7 @@ import { storedTextSource } from '../rosetta/stored-text.ts';
 import { check } from './tools.ts';
 import { applyCheck } from '../fees/publish.ts';
 import { createModelClient, InMemoryLedger } from '../model/wrapper.ts';
+import { markTwins } from '../darwin/check.ts';
 const text = 'Schedule of Fees\nNSF Fee $30.00\nStop Payment $25.00\nWire Transfer $20.00';
 const source = storedTextSource(7, text, null), now = () => new Date('2026-12-12T00:00:00Z');
 const raw = (name = 'NSF Fee', amount = 30, family = 'nsf') => ({ feeName: name, quote: `${name} $${amount}.00`, family, amountUsd: amount, priceKind: 'flat', unit: 'per_item', audience: 'consumer' });
@@ -41,10 +42,26 @@ test('saved duplicate baseline cannot suppress a new fee; later failure retains 
   assert.equal(r.fees[2].amountUsd, 25); assert.equal(r.completion!.stopKind, 'error');
   assert.equal(r.completion!.shown.length, 1, 'a failed call is not a shown-line receipt');
 });
-test('same quote retains distinct pricing units, products, audiences and tier conditions', () => {
+test('same quote retains units/products/audiences; condition paraphrases are not new fees', () => {
   const x = setup(() => ''); const base = saved(x.input).fees[0];
   const rows = [base, { ...base, unit: 'per_month' as const }, { ...base, product: 'Other Account' }, { ...base, audience: 'business' as const }, { ...base, conditions: 'Gold tier' }];
-  assert.equal(dedupe(rows.map((record) => ({ family: 'nsf', record }))).length, 5);
+  assert.equal(dedupe(rows.map((record) => ({ family: 'nsf', record }))).length, 4);
+  assert.equal(dedupe([{ record: { ...base, conditions: 'per transaction' } }, { record: { ...base, conditions: 'for each transaction' } }]).length, 1);
+});
+test('distinct source-named services and tiers on a shared price row survive; invented labels do not', () => {
+  const base = saved(setup(() => '').input).fees[0];
+  const pair = (quote: string, a: string, b: string) => dedupe([{ family: 'wire', record: { ...base, quote, feeName: a } }, { family: 'wire', record: { ...base, quote, feeName: b } }]);
+  assert.equal(pair('Incoming Wire $30.00 Outgoing Wire $30.00', 'Incoming Wire', 'Outgoing Wire').length, 2);
+  assert.equal(pair('Safe Deposit Box Gold $30.00 Silver $30.00', 'Safe Deposit Box Gold', 'Safe Deposit Box Silver').length, 2);
+  assert.equal(pair('Wire Transfer $30.00', 'Wire Transfer', 'Wire Transfer Special').length, 1);
+  assert.equal(pair('Monthly Service Maintenance Fee $30.00', 'Monthly Maintenance Fee', 'Service Maintenance Fee').length, 1, 'fragments of one service name are not distinct priced tier labels');
+});
+test('Knox retains named audience facts; existing Darwin shared-row reconciliation remains authoritative', () => {
+  const base = { ...saved(setup(() => '').input).fees[0], quote: 'Consumer and Business NSF Fee $30.00' };
+  const rows = dedupe([{ family: 'nsf', record: base }, { family: 'nsf', record: { ...base, audience: 'business' as const } }]);
+  assert.equal(rows.length, 2, 'Knox does not invent both lineage or discard a named audience');
+  const verdicts = markTwins(rows.map((r) => ({ ...r, verdict: 'kept' as const, reason: 'confirmed' as const, note: '', correction: null })));
+  assert.equal(verdicts.filter((v) => v.verdict === 'kept').length, 1);
 });
 test('unresolved front rows rotate behind unseen rows; no source line is clipped to fit', () => {
   const s = storedTextSource(7, Array.from({ length: 150 }, (_, i) => `Wire Transfer ${i} $20.00`).join('\n'), null);
@@ -64,6 +81,20 @@ test('cap is shared with normal reads; replay refuses changed source checkpoints
   const prior = x.calls.length;
   await assert.rejects(completeDocumentRead(x.input, saved(x.input), { checkedLineIds: ['p1:l2'], sourceHash: 'changed' }), /checkpoint/);
   assert.equal(x.calls.length, prior);
+});
+test('last available turn disallows further searches in its instructions, without forcing a fee', async () => {
+  const x = setup((r, n) => n === 1 ? JSON.stringify({ action: 'search', query: 'wire' }) : JSON.stringify({ action: 'add', fees: [], reviews: [] }));
+  const r = await completeDocumentRead(x.input, saved(x.input), { maxTurns: 2 });
+  assert.doesNotMatch(x.calls[0].messages.at(-1).content, /Your next reply is your last turn/);
+  assert.match(x.calls[1].messages.at(-1).content, /last turn[^]*no more searches[^]*unresolved/);
+  assert.ok(r.completion!.remainingLineIds.length > 0);
+});
+test('no model response means no applied prose lessons; an actual read records them', async () => {
+  const x = setup(() => JSON.stringify({ action: 'add', fees: [], reviews: [] }));
+  const zero = await completeDocumentRead(x.input, saved(x.input), { maxTurns: 0 });
+  assert.equal(x.calls.length, 0); assert.deepEqual(zero.completion!.lessons_applied, []); assert.ok(zero.completion!.lessons_prose_only.length);
+  const read = await completeDocumentRead(x.input, saved(x.input), { maxTurns: 1 });
+  assert.ok(read.completion!.lessons_applied.length); assert.deepEqual(read.completion!.lessons_prose_only, []);
 });
 test('audit uses actual source contexts, never final quote reconstruction or the known-fee list', async () => {
   const x = setup((r) => JSON.stringify({ action: 'add', fees: [], reviews: lines(r).map((l: any) => review(l)) }));

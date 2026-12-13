@@ -5,7 +5,7 @@ import { normalizeText } from '../rosetta/normalize.ts';
 import { pickLines } from './tools.ts';
 import type { FeeRecord } from '../fees/record.ts';
 import { coveredMask, hasUnquotedPrice } from './second-look.ts';
-export const COMPLETENESS_VERSION = 'knox-completeness-1';
+export const COMPLETENESS_VERSION = 'knox-completeness-2';
 export const BATCH_CHARS = 6_000;
 export interface SourceLine { id: string; page: number | null; text: string; context: string; unquoted: boolean }
 export interface LineReview { lineId: string; decision: 'added' | 'covered' | 'not_a_fee' | 'unresolved'; quote: string; reason: string; feeIds: string[] }
@@ -13,6 +13,7 @@ export interface CompletionReceipt { lineIds: string[]; text: string; lines: Sou
 export interface Completion {
   version: string; sourceHash: string; shown: CompletionReceipt[]; decidedLineIds: string[];
   remainingLineIds: string[]; added: number; lessons_applied: string[];
+  lessons_prose_only: string[];
   stopReason?: string;
   stopKind?: 'provider_limit' | 'budget' | 'error';
 }
