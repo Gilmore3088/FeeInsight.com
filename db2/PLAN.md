@@ -9,6 +9,16 @@ Precision >= 97% and recall >= 85% on the sealed key; sealed key of >= 30 random
 published fee from a document fetched in the last 90 days; >= 90% of a defined universe covered;
 no weekly precision drop of more than 1 point.
 
+## Source-line second read (2026-12-12, #1092; code under review)
+Knox's second look has a replayable source-line queue and persisted shown-source receipts
+(`docs/second-read.md`, completion version 2). The normal read stays under five total calls; replaying that changed step
+from a saved read can spend five additional calls and reports its pending lines. Deterministic
+tests cover the normal route, preserved candidates, duplicate scopes, failure and cap behavior,
+and Deming's observed versus reconstructed evidence. Independent source-only replay/scoring is
+recorded separately outside the repo; no sealed key, production write or accuracy claim is part of this
+code checkpoint. A confirmed casebook repair or improvement beyond noise is still required to
+release a reader change.
+
 ## The crew (James, 2026-11-30)
 DB2 keeps the crew's names and roles (CLAUDE.md) but none of DB1's code or design. Each agent is new
 code in `db2/src/<name>/`, one job each (plain-code checks such as the quote check and publish rule stay shared in `src/fees`), and the pipeline runs without a person except at the gates.

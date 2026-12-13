@@ -77,9 +77,11 @@ with an extra word ("Fax", "Foreign") pass. When the reader's quote only sits in
 at the key's price and not in another known family; otherwise it is another fee of the run-on line,
 and the key line is "nothing reported".
 
-Knox's first message and second look are rebuilt with today's line picker (`src/knox/tools.ts`,
-`src/knox/second-look.ts`). For a run read by an older picker that is an estimate, and `audit.md`
-says so. The second look is rebuilt only for documents where Knox's report says it was asked.
+Knox's first message and historical second look are rebuilt with today's line picker
+(`src/knox/tools.ts`, `src/knox/second-look.ts`). That is an estimate. New source-bound completion
+receipts retain the actual shown source lines/context, so Deming uses those instead of rebuilding
+from final quotes. The known-fee list is excluded. `secondLookEvidence` says `observed`,
+`reconstructed` or `not_asked`; an observed receipt must match the complete standard source hash.
 
 ## Extras
 Every reader fee left after Deming's pairing that is not on an unscored key line is traced:
