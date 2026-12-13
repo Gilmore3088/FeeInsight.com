@@ -24,6 +24,7 @@ export const FOOTER_LINKS: readonly { label: string; href: string }[] = [
 export const FOOTER_LEGAL_LINKS: readonly { label: string; href: string }[] = [
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
+  { label: "Data disclaimer", href: "/data-disclaimer" },
 ];
 
 const LINK_CLASS = "text-warm-ink-300 transition-colors hover:text-warm-ink-50";
