@@ -744,6 +744,16 @@ C 90.3%; main source only P 78.4% R 61.6% C 90.3%; 56 institutions, 46 with more
 and 8565 chose a smaller document whose fees publish); institutions with a published fee 56 either way. The first publish will need
 James's approval of removals over the 10% limit (`approvals.json`).
 
+## Three-model agreement experiment (2026-12-13, branch claude/project-thread-ego4x3, draft PR)
+James: "we should experiment and optimize", then "yes" to up to $60 for two test runs. Two
+versions of a three-model vote (Claude, OpenAI, Gemini) replacing Darwin's single checker, built
+side by side (`docs/darwin.md`, "The three-model agreement experiment"): checkers (Claude reads,
+the other two check blind) and readers (all three read, plain code pairs them, singles re-checked).
+OpenAI and Gemini transports added to the one wrapper under the same cap and ledger. Not run yet:
+James runs both on his Mac, about $33 and $27 (each budget a hard cap). The winner on accuracy for
+the money stays; the other is deleted before any merge. The 12-hour email of disagreements waits
+for the winner.
+
 ## Waiting on James
 - Check 20% of the sealed key (6 institutions) so it can be sealed. Done in a separate
   session with James supervising and confirming each line; never in a session that builds agents.
