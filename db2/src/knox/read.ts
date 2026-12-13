@@ -16,7 +16,7 @@ import { COMPLETENESS_VERSION, completionMessage, nextBatch, reviewsOf, sourceHa
 import { ROLE_LESSONS } from './role-lessons.ts';
 import { dedupe } from './identity.ts';
 export { dedupe } from './identity.ts';
-import { reconcileReprints } from './reprints.ts';
+import { reconcileReprints, type SourceIndex } from './reprints.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -288,13 +288,13 @@ export async function completeDocumentRead(input: ReadInput, previous: Pick<Read
 
 /** Source-grounded institution reconciliation, including receipts for every removed copy.
  * Publishing documents win before document id; no model call or record mutation happens here. */
-export function institutionReconciliation(results: ReadResult[], publishing: ReadonlySet<number> = new Set()) {
-  return reconcileReprints(results.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))), publishing);
+export function institutionReconciliation(results: ReadResult[], publishing: ReadonlySet<number> = new Set(), sources?: SourceIndex) {
+  return reconcileReprints(results.flatMap((r) => r.fees.map((record, i) => ({ family: r.families[i], record }))), publishing, sources);
 }
 
 /** The exact reconciled rows Darwin checks and the scorer reads. */
-export function institutionRecords(results: ReadResult[], publishing: ReadonlySet<number> = new Set()): { family?: Family; record: FeeRecord }[] {
-  return institutionReconciliation(results, publishing).records;
+export function institutionRecords(results: ReadResult[], publishing: ReadonlySet<number> = new Set(), sources?: SourceIndex): { family?: Family; record: FeeRecord }[] {
+  return institutionReconciliation(results, publishing, sources).records;
 }
 
 /** The kept fees of every document of one institution, as the scorer reads them, once each. */

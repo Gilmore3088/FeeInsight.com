@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { institutionReconciliation, institutionRecords, type ReadResult } from './read.ts';
-import { reconcileReprints, REPRINT_LESSON } from './reprints.ts';
+import { reconcileReprints, REPRINT_LESSON, feeRowHash } from './reprints.ts';
 import type { FeeRecord } from '../fees/record.ts';
 import type { Family } from './prompt.ts';
+import { storedTextSource } from '../rosetta/stored-text.ts';
 
 const base: FeeRecord = {
   institutionId: 1, sourceDocumentId: 10, page: 1, quote: 'Wire Transfer $25.00', feeName: 'Wire Transfer',
@@ -91,6 +92,55 @@ test('receipts resolve a local then cross-document suppression to the final surv
   assert.ok(result.duplicates.every((d) => d.kept === final));
   assert.deepEqual(result.duplicates.find((d) => d.dropped === b)?.via, [a]);
 });
+test('named-account monthly reprints need matching explicit daily-balance waiver facts beyond their names', () => {
+  const schedule = row({ feeName: 'Service Charge', quote: 'Service Charge $10 Per Month', product: 'Money Market',
+    amountUsd: 10, unit: 'per_month', conditions: 'Minimum Daily Balance to Waive Service Charge $1,000' }, 'monthly_maintenance');
+  const page = row({ ...schedule.record, sourceDocumentId: 90, feeName: 'service charge', quote: 'earn interest and avoid $10 service charge.',
+    conditions: '$1,000 minimum daily balance to avoid' }, 'monthly_maintenance');
+  const scheduleText = 'Money Market\nService Charge $10 Per Month\nMinimum Daily Balance to Waive Service Charge $1,000';
+  const pageText = 'Money Market:\n$1,000 minimum daily balance to\nearn interest and avoid $10 service charge.';
+  const sources = new Map([[10, storedTextSource(10, scheduleText, [0])], [90, storedTextSource(90, pageText, [0])]]);
+  const withSources = (rows: ReturnType<typeof row>[]) => reconcileReprints(rows, new Set(), sources);
+  assert.deepEqual(withSources([page, schedule]).records, [schedule]);
+  assert.equal(reconcile([page, schedule]).records.length, 2, 'model-written conditions alone are insufficient');
+  for (const overrides of [{ product: 'High Yield Money Market' }, { conditions: '$2,000 minimum daily balance to avoid' },
+    { conditions: '$1,000 minimum average daily balance to avoid' }, { conditions: '$1,000 minimum to avoid' },
+    { conditions: '$1,000 minimum daily balance or direct deposit to avoid' }, { conditions: null }, { audience: 'business' as const }]) {
+    assert.equal(withSources([schedule, { ...page, record: { ...page.record, ...overrides } }]).records.length, 2);
+  }
+  assert.equal(withSources([schedule, page, { ...schedule, record: { ...schedule.record, product: 'High Yield Money Market' } },
+    { ...schedule, record: { ...schedule.record, product: 'Indexed Money Market' } }]).records.length, 3);
+  for (const bad of [pageText.replace('$1,000', '$2,000'), 'Money Market:\nearn interest and avoid $10 service charge.']) {
+    const contradictory = new Map(sources); contradictory.set(90, storedTextSource(90, bad, [0]));
+    assert.equal(reconcileReprints([schedule, page], new Set(), contradictory).records.length, 2, 'invented matching conditions cannot override the actual source');
+  }
+  const adjacent = new Map(sources); adjacent.set(10, storedTextSource(10,
+    'Money Market                                      Other Account\nMinimum Daily Balance to Waive Service Charge $1,000\n                                                  Service Charge $10 Per Month', [0]));
+  assert.equal(reconcileReprints([schedule, page], new Set(), adjacent).records.length, 2, 'a quote in the adjacent account column cannot borrow this heading or waiver');
+  for (const bad of ['Money Market                                      Other Account\nService Charge $10 Per Month\n                                                  Minimum Daily Balance to Waive Service Charge $1,000',
+    'Money Market\nService Charge $10 Per Month\nOther Account\nMinimum Daily Balance to Waive Service Charge $1,000']) {
+    const neighbor = new Map(sources); neighbor.set(10, storedTextSource(10, bad, [0]));
+    assert.equal(reconcileReprints([schedule, page], new Set(), neighbor).records.length, 2, 'a neighboring column or later account heading cannot supply this waiver');
+  }
+});
+test('receipt hashes use persisted row contents independent of wrapper and record key ordering', () => {
+  const value = row(), reordered = { record: Object.fromEntries(Object.entries(value.record).reverse()) as unknown as FeeRecord, family: value.family };
+  assert.equal(feeRowHash(value), feeRowHash(reordered));
+});
+test('a uniquely located row on identical full sources proves missing contextual detail; differing or repeated contexts do not', () => {
+  const a = row({ conditions: 'Cash Management Online Services; services subject to approval' }), b = row({ sourceDocumentId: 90 });
+  const text = 'Cash Management Online Services; services subject to approval\nWire Transfer $25.00\nOther Service $10.00';
+  const sources = new Map([[10, storedTextSource(10, text, null)], [90, storedTextSource(90, text, null)]]);
+  assert.equal(reconcile([a, b]).records.length, 2, 'legacy callers remain conservative without source context');
+  assert.equal(reconcileReprints([a, b], new Set(), sources).records.length, 1);
+  for (const changed of [text.replace('subject to approval', 'only for existing customers'), text + '\nWire Transfer $25.00']) {
+    const altered = new Map(sources); altered.set(90, storedTextSource(90, changed, null));
+    assert.equal(reconcileReprints([a, b], new Set(), altered).records.length, 2);
+  }
+  const repeated = new Map([10, 90].map((id) => [id, storedTextSource(id, text + '\nWire Transfer $25.00', null)]));
+  assert.equal(reconcileReprints([a, b], new Set(), repeated).records.length, 2, 'identical words can occur under different account/section owners');
+  assert.equal(reconcileReprints([a, row({ sourceDocumentId: 90, conditions: 'only for existing customers' })], new Set(), sources).records.length, 2, 'different asserted terms are not adjudicated by this duplicate check');
+});
 test('a third document cannot join two original same-document occurrences that local dedupe keeps', () => {
   const original = [row(), row({ product: 'Checking' })], copy = row({ sourceDocumentId: 90, product: 'Checking' });
   assert.equal(reconcile(original).records.length, 2);
@@ -104,10 +154,18 @@ test('a third document cannot join two original same-document occurrences that l
 test('a supported broader audience covers narrower copies; opposing named audiences cannot cover one another', () => {
   const consumer = row(), business = row({ sourceDocumentId: 20, audience: 'business' }), both = row({ sourceDocumentId: 30, audience: 'both' }), unknown = row({ sourceDocumentId: 5, audience: 'unknown' });
   assert.deepEqual(reconcile([consumer, business]).records, [consumer, business]);
-  assert.deepEqual(reconcile([unknown, consumer]).records, [consumer]);
+  assert.deepEqual(reconcile([unknown, consumer]).records, [unknown, consumer], 'unknown scope is not a consumer assignment');
+  const shared = new Map([5, 10].map((id) => [id, storedTextSource(id, base.quote, [0])]));
+  assert.deepEqual(reconcileReprints([unknown, consumer], new Set(), shared).records, [consumer]);
   for (const rows of [[consumer, business, both, unknown], [unknown, both, business, consumer]]) assert.deepEqual(reconcile(rows).records, [both]);
   assert.deepEqual(reconcile([both, consumer], new Set([10])).records, [consumer, both], 'a set-aside broad source cannot erase the publishing consumer witness');
   assert.deepEqual(reconcile([consumer, both], new Set([30])).records, [both]);
+});
+test('unknown scope cannot erase separately printed business evidence via a consumer row', () => {
+  const unknown = row({ sourceDocumentId: 5, audience: 'unknown' }), consumer = row();
+  const sources = new Map([[5, storedTextSource(5, `BUSINESS ACCOUNTS\n${base.quote}`, [0])],
+    [10, storedTextSource(10, `PERSONAL ACCOUNTS\n${base.quote}`, [0])]]);
+  assert.deepEqual(reconcileReprints([unknown, consumer], new Set(), sources).records, [unknown, consumer]);
 });
 test('a deterministic lesson is recorded only on actual removals and never sent as a model instruction', () => {
   assert.deepEqual(reconcile([row()]).lessons_applied, []);

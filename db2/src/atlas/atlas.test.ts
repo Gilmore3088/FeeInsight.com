@@ -16,6 +16,7 @@ import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops } from './gates.ts';
 import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
+import { feeRowHash } from '../knox/reprints.ts';
 
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item';
 const TEXTS: Record<string, StoredText> = {
@@ -60,7 +61,7 @@ function key(extra: KeyLine[] = []): KeyFile {
 }
 
 /** A fake model: Knox and Darwin each get their own canned reply. No network, no spend. */
-function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit?: boolean } = {}) {
+function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit?: boolean; differentConditions?: boolean } = {}) {
   const requests: TransportRequest[] = [];
   let knoxCalls = 0, magellanCalls = 0;
   const transport: Transport = async (r) => {
@@ -77,7 +78,8 @@ function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit
     }
     const completion = isKnox && r.messages[0].content.includes('<known>');
     const batch = completion ? JSON.parse(/<lines>\n([^]*?)\n<\/lines>/.exec(r.messages[0].content)![1]) : [];
-    const text = completion ? JSON.stringify({ action: 'add', fees: [], reviews: batch.map((l: { id: string; text: string }) => ({ lineId: l.id, decision: 'covered', quote: l.text, reason: 'Same source fee already in the passed list', feeIds: [l.text.startsWith('NSF') ? 'kept:0' : 'kept:1'] })) }) : isKnox ? KNOX_REPLY : (opts.darwin ?? keepAll);
+    const reply = opts.differentConditions && knoxCalls === 1 ? JSON.stringify({ action: 'submit', fees: JSON.parse(KNOX_REPLY).fees.map((f: object) => ({ ...f, conditions: 'Services subject to approval' })) }) : KNOX_REPLY;
+    const text = completion ? JSON.stringify({ action: 'add', fees: [], reviews: batch.map((l: { id: string; text: string }) => ({ lineId: l.id, decision: 'covered', quote: l.text, reason: 'Same source fee already in the passed list', feeIds: [l.text.startsWith('NSF') ? 'kept:0' : 'kept:1'] })) }) : isKnox ? reply : (opts.darwin ?? keepAll);
     return { text, usage: { inputTokens: 1000, outputTokens: 100 } };
   };
   return { transport, requests };
@@ -88,6 +90,7 @@ let tick = 0;
 const now = () => new Date(T0.getTime() + 1000 * tick++);
 
 interface SetupOptions {
+  differentConditions?: boolean;
   accountLimit?: boolean;
   outDir?: string;
   budget?: number;
@@ -109,7 +112,7 @@ function setup(o: SetupOptions = {}) {
     writeFileSync(ledgerPath, `${JSON.stringify(entry)}\n`);
   }
   const ledger = new FileLedger(ledgerPath);
-  const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails, accountLimit: o.accountLimit });
+  const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails, accountLimit: o.accountLimit, differentConditions: o.differentConditions });
   const budget = o.budget ?? 5;
   const client = cycleClient({ transport: fake.transport, prices: PRICES, ledger, budgetUsd: budget, now });
   const input: CycleInput = {
@@ -123,7 +126,8 @@ const stage = (r: RunRecord, name: string) => r.stages.find((s) => s.name === na
 const hasDraft = (r: RunRecord, ending: string) => r.issues.some((p) => p.endsWith(ending));
 
 test('should_persist_thin_reprint_receipts_separately_and_keep_one_report_row_per_real_document', async () => {
-  const { input, ledger } = setup({ texts: { 7: TEXTS[7], 90: { ...TEXTS[7] } } });
+  const withContext = { ...TEXTS[7], text: `Services subject to approval\n${TEXT}` };
+  const { input, ledger } = setup({ differentConditions: true, texts: { 7: withContext, 90: { ...withContext } } });
   const { record } = await runCycle(input); ledger.release();
   const s = stage(record, 'knox');
   const report = JSON.parse(readFileSync(s.outputs.report, 'utf8'));
@@ -134,6 +138,8 @@ test('should_persist_thin_reprint_receipts_separately_and_keep_one_report_row_pe
   assert.ok(receipts.every((r: any) => !('records' in r)));
   assert.ok(receipts[0].duplicates.every((d: any) => d.dropped.sourceDocumentId === 90
     && d.kept.sourceDocumentId === 7 && /^[a-f0-9]{64}$/.test(d.dropped.rowSha256)));
+  const records = JSON.parse(readFileSync(s.outputs.records, 'utf8'));
+  assert.ok(receipts[0].duplicates.every((d: any) => records.some((r: any) => feeRowHash({ record: r.record, family: r.family }) === d.kept.rowSha256)));
 });
 
 test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async () => {

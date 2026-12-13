@@ -16,6 +16,7 @@ import { storedTextSource } from '../rosetta/stored-text.ts';
 import { toFeeLine } from '../fees/record.ts';
 import { institutionReconciliation, readDocument, type ReadResult } from './read.ts';
 import { reconciliationReceipt } from './reprints.ts';
+import type { StandardSource } from '../rosetta/convert.ts';
 import { KNOX_PROMPT_VERSION } from './prompt.ts';
 import { FEE_PAGES_VERSION } from './fee-pages.ts';
 
@@ -46,6 +47,7 @@ const client = createModelClient({
 const runId = `knox-${new Date().toISOString()}`;
 const texts = Object.entries(JSON.parse(readFileSync(values.texts, 'utf8')) as Record<string, StoredText>);
 const results = new Map<number, ReadResult[]>();
+const sources = new Map<number, StandardSource>();
 const report: object[] = [];
 let stopped = false, failed = false;
 
@@ -54,9 +56,10 @@ async function one([id, t]: [string, StoredText]) {
   if (stopped) { report.push({ textId, institutionId: t.institutionId, note: 'not read: second-read provider stop or budget' }); return; }
   if (ledger.total() >= budget) { report.push({ textId, institutionId: t.institutionId, note: `not read: the run budget of $${budget} is spent` }); return; }
   try {
+    const source = storedTextSource(textId, t.text, t.pageStarts); sources.set(textId, source);
     const r = await readDocument({
       client, model: values.model!, runId, institutionId: t.institutionId, sourceDocumentId: textId,
-      source: storedTextSource(textId, t.text, t.pageStarts), now: () => new Date(),
+      source, now: () => new Date(),
     });
     results.set(t.institutionId, [...(results.get(t.institutionId) ?? []), r]);
     report.push({ textId, institutionId: t.institutionId, kept: r.fees.length, turns: r.turns, costUsd: r.costUsd, note: r.note, families: r.families, dropped: r.dropped, searches: r.searches, secondLook: r.secondLook, selection: r.selection, completion: r.completion });
@@ -72,7 +75,7 @@ async function one([id, t]: [string, StoredText]) {
 const queue = [...texts];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
-const reconciliation = [...results.values()].map((r) => institutionReconciliation(r));
+const reconciliation = [...results.values()].map((r) => institutionReconciliation(r, undefined, sources));
 const records = reconciliation.flatMap((r) => r.records);
 const fees = records.map(({ record }) => toFeeLine(record));
 writeFileSync(values.out, JSON.stringify(fees, null, 1));

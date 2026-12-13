@@ -187,7 +187,8 @@ export async function knoxStage(
       else failures.push({ item: `text ${d.textId}`, detail: `not read: ${errText(err)}` });
     }
   });
-  const reconciliation = [...results.values()].map((r) => institutionReconciliation(r, publishing));
+  const sources = new Map(docs.map((d) => [d.textId, d.source]));
+  const reconciliation = [...results.values()].map((r) => institutionReconciliation(r, publishing, sources));
   const records = reconciliation.flatMap((r) => r.records)
     .map((r) => ({ family: r.family ?? 'unknown', record: r.record }));
   const fees = familyFeeLines(records);
