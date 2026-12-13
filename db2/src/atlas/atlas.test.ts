@@ -60,7 +60,7 @@ function key(extra: KeyLine[] = []): KeyFile {
 }
 
 /** A fake model: Knox and Darwin each get their own canned reply. No network, no spend. */
-function fakeTransport(opts: { darwin?: string; knoxFails?: number } = {}) {
+function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit?: boolean } = {}) {
   const requests: TransportRequest[] = [];
   let knoxCalls = 0, magellanCalls = 0;
   const transport: Transport = async (r) => {
@@ -70,6 +70,7 @@ function fakeTransport(opts: { darwin?: string; knoxFails?: number } = {}) {
         : { action: 'store', docs: [{ n: 1, contentKind: 'consumer_fee_schedule', role: 'primary' }] });
       return { text, usage: { inputTokens: 1000, outputTokens: 100 } };
     }
+    if (opts.accountLimit) throw new TransportError('provider error 400', { status: 400, accountLimit: true });
     const isKnox = r.system.startsWith('You are Knox');
     if (isKnox && ++knoxCalls <= (opts.knoxFails ?? 0)) {
       throw new TransportError('bad request', { status: 400 });
@@ -85,6 +86,7 @@ let tick = 0;
 const now = () => new Date(T0.getTime() + 1000 * tick++);
 
 interface SetupOptions {
+  accountLimit?: boolean;
   outDir?: string;
   budget?: number;
   darwin?: string;
@@ -105,7 +107,7 @@ function setup(o: SetupOptions = {}) {
     writeFileSync(ledgerPath, `${JSON.stringify(entry)}\n`);
   }
   const ledger = new FileLedger(ledgerPath);
-  const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails });
+  const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails, accountLimit: o.accountLimit });
   const budget = o.budget ?? 5;
   const client = cycleClient({ transport: fake.transport, prices: PRICES, ledger, budgetUsd: budget, now });
   const input: CycleInput = {
@@ -226,6 +228,19 @@ test('should_stop_cleanly_and_say_where_when_the_pause_point_is_reached', async 
   assert.equal(record.score.final, null);
   assert.ok(hasDraft(record, '-knox-stopped.md'));
   assert.ok(!hasDraft(record, '-gates-failed.md'), 'no gate draft when there is no score');
+});
+
+test('should_stop_and_say_so_when_the_provider_account_limit_is_reached', async () => {
+  const { input, ledger } = setup({ accountLimit: true });
+  const { record } = await runCycle(input);
+  ledger.release();
+  assert.equal(record.status, 'stopped');
+  assert.equal(record.stoppedAt!.reason, 'provider_limit');
+  assert.equal(stage(record, 'knox').counts.notRead, 0, 'a stop is not a reader failure');
+  const draft = readFileSync(record.issues.find((p) => p.endsWith('-knox-stopped.md'))!, 'utf8');
+  assert.match(draft, /usage limit/);
+  assert.match(draft, /provider console/);
+  assert.doesNotMatch(draft, /pause point/);
 });
 
 test('should_stop_in_darwin_at_the_cycle_budget_and_give_every_fee_a_verdict', async () => {

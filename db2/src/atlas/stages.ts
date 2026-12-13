@@ -4,7 +4,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SpendCapError, SpendPausedError } from '../model/wrapper.ts';
+import { ProviderLimitError, SpendCapError, SpendPausedError } from '../model/wrapper.ts';
 import { convertSource, type StandardSource } from '../rosetta/convert.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
 import { institutionRecords, readDocument, type ReadResult } from '../knox/read.ts';
@@ -28,14 +28,14 @@ export const PARALLEL = 4;
 /** Thrown to an agent's call once the cycle has stopped, so no stage spends after the stop. */
 export class CycleStoppedError extends Error {
   constructor() {
-    super('the cycle has stopped at the spend cap or pause; no more calls');
+    super('the cycle has stopped (spend cap, pause or provider usage limit); no more calls');
     this.name = 'CycleStoppedError';
   }
 }
 
 /** A refusal for money, not a fault: the cap, the pause, or the cycle already stopped. */
 export const isStopError = (err: unknown) => err instanceof SpendCapError
-  || err instanceof SpendPausedError || err instanceof CycleStoppedError;
+  || err instanceof SpendPausedError || err instanceof CycleStoppedError || err instanceof ProviderLimitError;
 
 /** A document ready to read: its standard text and whose it is. */
 export interface Doc {
@@ -151,7 +151,7 @@ export interface KnoxOut {
 /** `stopped()` is asked before each document; once true, the rest are listed as not reached.
  * A refusal for money is not a reader failure; any other error is, stop or no stop. */
 export async function knoxStage(
-  ctx: StageContext, docs: Doc[], stopped: () => boolean,
+  ctx: StageContext, docs: Doc[], stopped: () => boolean, publishing: ReadonlySet<number> = new Set(),
 ): Promise<KnoxOut> {
   const results = new Map<number, ReadResult[]>();
   const documents: Record<string, unknown>[] = [];
@@ -183,7 +183,7 @@ export async function knoxStage(
       else failures.push({ item: `text ${d.textId}`, detail: `not read: ${errText(err)}` });
     }
   });
-  const records = [...results.values()].flatMap(institutionRecords)
+  const records = [...results.values()].flatMap((r) => institutionRecords(r, publishing))
     .map((r) => ({ family: r.family ?? 'unknown', record: r.record }));
   const fees = familyFeeLines(records);
   return {

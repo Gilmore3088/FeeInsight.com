@@ -46,7 +46,13 @@ run by Atlas right after Darwin and before Deming's score:
 5. The rule runs on Darwin's verdicts before its twin and reprint rule, which then runs on what is
    kept, so a fee printed on both schedules is published once, and a reprint's copy on a set-aside
    page cannot take the fee away from the schedule.
-6. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
+6. Knox removes a fee read on two documents of one institution before Darwin sees it. It keeps the
+   copy on a publishing document (from the same labels, known before Knox reads), then the copy on
+   the lowest document id. Until 2026-12-10 the copy that finished reading first was kept, and Knox
+   reads in parallel: Oregon run 2 (atlas-2026-12-08T16-28-27-091Z) credited up to 601 of the 2,910
+   fees Knox kept on publishing documents to a set-aside copy (a second copy of the same schedule
+   fetched under another `?cb=` address, or a page), so they were published nowhere.
+7. Fees from casebook texts are tests and are left alone. Rejected fees stay where they were.
 
 Deming's `score.final` (and so the gates) scores every fee Darwin kept from the publishing
 documents against the answer key cut to the same documents (`src/deming/scope.ts`): key lines

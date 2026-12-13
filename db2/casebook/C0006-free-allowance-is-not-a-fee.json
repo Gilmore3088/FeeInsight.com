@@ -1,0 +1,33 @@
+{
+ "id": "C0006-free-allowance-is-not-a-fee",
+ "causedBy": "knox",
+ "cause": "An allowance of free items (\"3 free cashier's checks per month\") was read as a free fee of its own. It is a condition of that fee, never a row.",
+ "text": {
+  "institutionId": 900000006,
+  "textId": 900000006,
+  "page": null,
+  "excerpt": "1st standard box of checks free\n3 free cashier’s checks per month",
+  "from": "fixture: db2/casebook/fixtures/oregon-knox-prompt-14.txt"
+ },
+ "expect": [
+  {
+   "outcome": "absent",
+   "feeName": "cashier’s checks",
+   "quote": "3 free cashier’s checks per month",
+   "priceKind": null,
+   "amountUsd": null,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "official_check"
+  }
+ ],
+ "confirmed": {
+  "how": "person",
+  "by": "James Gilmore",
+  "on": "2026-12-07",
+  "record": "Free-allowance decision of 2026-12-07 (as C0005). Seen in Oregon run atlas-2026-12-08T16-28-27-091Z (knox-prompt-13) on this text. The excerpt is copied from Oregon institution 23007's stored text 1566106199471; the case uses its own ids so a run never takes the real document for a test text."
+ }
+}

@@ -3,7 +3,24 @@
 Newest first. Each entry: date, what was decided, who, why, and what it means for the work.
 Seeded 2026-10-05 from the project's working memory; earlier decisions were not recorded here.
 
+## 2026-12-10
+
+**DB2 spend cap and pause raised to $620 for Oregon's full third run (DB2).** James, 2026-12-10, in
+chat, choosing "Raise to $620 and run" over "Not now". The run (about $70, all 86 Oregon
+institutions, on main plus #3101 knox-prompt-14) is to prove #3099 (Knox keeps a fee's copy on a
+publishing document) and the prompt, and to get real gate numbers. The ledger stood at $537.50,
+leaving $12.50 under $550. `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
+`db2/src/model/wrapper.ts` go from 550 to 620 (#3102). The same day James accepted the extended
+Oregon key ("Accept it"): 3,709 lines covering every document DB2 publishes from.
+
 ## 2026-12-08
+
+**DB2 spend cap and pause raised to $550 for Oregon's full second run (DB2).** James, 2026-12-08,
+choosing to read every document over reading only the publishing ones: "i want everythig". Magellan
+now records every fee source (752 Oregon documents, twice the first run), so a full Atlas run was estimated
+at about $80 (run 1 cost $40.39 for 403 documents), and the ledger stood at $435.19, leaving $64.81
+under $500. `APPROVED_CAP_USD` and `APPROVED_PAUSE_AT_USD` in
+`db2/src/model/wrapper.ts`; the run's own budget stays the lower pause point.
 
 **Fees come from the fee schedules: consumer and business; pages when there is no schedule
 (DB2).** James, 2026-12-08: "our system should be looking at the fee schedules. consumer fee

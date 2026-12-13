@@ -67,7 +67,7 @@ async function one([id, t]: [string, StoredText]) {
 const queue = [...texts];
 await Promise.all(Array.from({ length: PARALLEL }, async () => { while (queue.length) await one(queue.shift()!); }));
 
-const records = [...results.values()].flatMap(institutionRecords);
+const records = [...results.values()].flatMap((r) => institutionRecords(r));
 const fees = records.map(({ record }) => toFeeLine(record));
 writeFileSync(values.out, JSON.stringify(fees, null, 1));
 writeFileSync(`${values.out}.records.json`, JSON.stringify(records, null, 1));

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createModelClient, anthropicTransport, InMemoryLedger, TransportError, SpendCapError, SpendPausedError,
-  UnknownModelError, ModelCallError, type Transport, type TransportRequest,
+  UnknownModelError, ModelCallError, ProviderLimitError, type Transport, type TransportRequest,
 } from './wrapper.ts';
 
 const prices = { m1: { inputPerMillion: 3, outputPerMillion: 15 } };
@@ -177,4 +177,23 @@ test('calls sent at the same time cannot jointly pass the cap', async () => {
   release();
   await first;
   assert.ok(client.remaining() < 0.02);
+});
+
+test('an account usage limit stops at once with our own words, never provider text', async () => {
+  let calls = 0;
+  const limited = (async () => {
+    calls++;
+    return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error',
+      message: 'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.' } }), { status: 400 });
+  }) as unknown as typeof fetch;
+  const ledger = new InMemoryLedger();
+  const client = createModelClient({ transport: anthropicTransport({ apiKey: 'k', fetch: limited }), prices, capUsd: 10, pauseAtUsd: 5, ledger, now: () => T0, sleep: async () => {} });
+  await assert.rejects(client.call(input), (e: Error) => e instanceof ProviderLimitError && !e.message.includes('2027'));
+  assert.equal(calls, 1, 'not retried');
+  assert.match(ledger.entries.at(-1)!.note, /usage limit/);
+  assert.ok(!JSON.stringify(ledger.entries).includes('2027'), 'no provider text in the ledger');
+  // Any other 400 stays an ordinary failed call.
+  const other = (async () => new Response(JSON.stringify({ error: { message: 'prompt is too long' } }), { status: 400 })) as unknown as typeof fetch;
+  const c2 = createModelClient({ transport: anthropicTransport({ apiKey: 'k', fetch: other }), prices, capUsd: 10, pauseAtUsd: 5, ledger: new InMemoryLedger(), now: () => T0, sleep: async () => {} });
+  await assert.rejects(c2.call(input), (e: Error) => e instanceof ModelCallError);
 });

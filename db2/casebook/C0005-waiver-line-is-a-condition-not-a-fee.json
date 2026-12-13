@@ -1,0 +1,59 @@
+{
+ "id": "C0005-waiver-line-is-a-condition-not-a-fee",
+ "causedBy": "knox",
+ "cause": "A waiver printed on its own line (\"Enrolled in eStatements ... No Fee\", \"Item $5 or less ... No Fee\") was read as a free fee of its own. It is a condition of the priced fee it waives.",
+ "text": {
+  "institutionId": 900000005,
+  "textId": 900000005,
+  "page": null,
+  "excerpt": "    Item $5 or less ........................................................... No Fee        Transaction $2,000 or less ..................................... $15 each\n     Item over $5 .......................................................... $30/item        Transaction over $2,000 ....................... 3% of transaction\n   Enrolled in eStatements ........................................... No Fee             Incoming Wire ............................................................ $10 each\n   Not enrolled in eStatements ............................. $2/month                     Returned Wire ............................................................ $35 each",
+  "from": "fixture: db2/casebook/fixtures/oregon-knox-prompt-14.txt"
+ },
+ "expect": [
+  {
+   "outcome": "present",
+   "feeName": "Not enrolled in eStatements",
+   "quote": "Not enrolled in eStatements ............................. $2/month",
+   "priceKind": "flat",
+   "amountUsd": 2,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "monthly_maintenance"
+  },
+  {
+   "outcome": "absent",
+   "feeName": "Enrolled in eStatements",
+   "quote": "Enrolled in eStatements ........................................... No Fee",
+   "priceKind": "free",
+   "amountUsd": null,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "monthly_maintenance"
+  },
+  {
+   "outcome": "absent",
+   "feeName": "Item $5 or less",
+   "quote": "Item $5 or less ........................................................... No Fee",
+   "priceKind": "free",
+   "amountUsd": null,
+   "amountMaxUsd": null,
+   "ratePct": null,
+   "product": null,
+   "audience": null,
+   "unit": null,
+   "family": "overdraft"
+  }
+ ],
+ "confirmed": {
+  "how": "person",
+  "by": "James Gilmore",
+  "on": "2026-12-07",
+  "record": "Free-allowance decision of 2026-12-07 (Claude memory, feeinsight-db2-go-live-yeses): free uses of a priced fee are a condition, not a line; the Oregon key brief (oregon/key/run2/BRIEF.md) applies it. Seen in Oregon run atlas-2026-12-08T16-28-27-091Z (knox-prompt-13) on this text. The excerpt is copied from Oregon institution 10063971's stored text 1187995488394; the case uses its own ids so a run never takes the real document for a test text."
+ }
+}

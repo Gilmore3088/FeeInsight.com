@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient, SpendCapError, SpendPausedError,
+  APPROVED_CAP_USD, APPROVED_PAUSE_AT_USD, createModelClient, ProviderLimitError, SpendCapError, SpendPausedError,
   type CallInput, type ModelClient, type PriceTable, type SpendLedger, type Transport,
 } from '../model/wrapper.ts';
 import { CONVERTER_VERSION } from '../rosetta/convert.ts';
@@ -22,7 +22,7 @@ import { familyFeeLines } from '../fees/record.ts';
 import { reportLists } from '../darwin/check.ts';
 import { publishRun } from '../hamilton/publish.ts';
 import { runBlock, type DocumentInfo } from '../hamilton/rule.ts';
-import { choosePublishSources, PUBLISH_SOURCES_VERSION, type PublishSourcesResult } from '../hamilton/publish-sources.ts';
+import { choosePublishSources, publishingDocuments, PUBLISH_SOURCES_VERSION, type PublishSourcesResult } from '../hamilton/publish-sources.ts';
 import { scopeKey, type InstitutionDocuments } from '../deming/scope.ts';
 import { auditRun } from '../deming-audit/audit.ts';
 import { matchDocuments, scoreBySource, type BySource } from '../deming/by-source.ts';
@@ -60,7 +60,7 @@ export function cycleClient(o: {
  * call after it is refused. Atlas changes nothing else about a call. */
 function guard(
   client: ModelClient,
-  onStop: (reason: 'cap' | 'pause', message: string) => void,
+  onStop: (reason: 'cap' | 'pause' | 'provider_limit', message: string) => void,
   isStopped: () => boolean,
 ): ModelClient {
   return {
@@ -72,6 +72,7 @@ function guard(
       } catch (err) {
         if (err instanceof SpendCapError) onStop('cap', err.message);
         if (err instanceof SpendPausedError) onStop('pause', err.message);
+        if (err instanceof ProviderLimitError) onStop('provider_limit', err.message);
         throw err;
       }
     },
@@ -144,7 +145,7 @@ export async function runCycle(
   const ledgerAtStartUsd = ledger.total();
   let stop: Stop | null = null;
   let current: StageName = 'magellan';
-  const setStop = (reason: 'cap' | 'pause', message: string) => {
+  const setStop = (reason: 'cap' | 'pause' | 'provider_limit', message: string) => {
     stop ??= { stage: current, reason, message, spentUsd: ledger.total() };
   };
   const stopped = () => stop !== null;
@@ -191,7 +192,7 @@ export async function runCycle(
       Object.assign(s.counts, r.counts, { files: r.files.length });
       s.failures.push(...r.failures);
       s.outputs = { ...r.outputs, files: writeJson(stageDir, 'magellan-files.json', r.files) };
-      if (r.stoppedBy) setStop(/cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
+      if (r.stoppedBy) setStop(/usage limit/i.test(r.stoppedBy) ? 'provider_limit' : /cap/i.test(r.stoppedBy) ? 'cap' : 'pause', r.stoppedBy);
     });
   } else {
     stages.set('magellan', newStage('magellan', 'skipped',
@@ -251,7 +252,9 @@ export async function runCycle(
   const feePagesVersion = FEE_PAGES_VERSION; // Knox always sees only a long document's fee pages
   let knox: KnoxOut | null = null;
   await stage('knox', { documents: docs.length, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion }, async (s) => {
-    const k = await knoxStage(ctx, docs, stopped);
+    // A fee on two documents keeps its copy on a publishing document (src/knox/read.ts).
+    const publishing = new Set(publishingDocuments(documents).flatMap((i) => i.documents));
+    const k = await knoxStage(ctx, docs, stopped, publishing);
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);
@@ -309,7 +312,7 @@ export async function runCycle(
       version: PUBLISH_SOURCES_VERSION, institutions: m.institutions.length,
       fromSchedules: m.institutions.filter((i) => i.basis === 'schedules').length,
       fromPages: m.institutions.filter((i) => i.basis === 'pages').length,
-      setAside: m.setAside.length, keyLinesLeftOut: scoped.linesLeftOut, keyDocumentsLeftOut: scoped.documentsLeftOut,
+      setAside: m.setAside.length, keyLinesLeftOut: scoped.linesLeftOut, keyDocumentsLeftOut: scoped.documentsLeftOut, keyRepeatsFolded: scoped.repeatsFolded,
       chosen: writeJson(stageDir, 'publish-sources.json', m.institutions),
       setAsideFile: writeJson(stageDir, 'not-a-schedule.json', m.setAside),
     };

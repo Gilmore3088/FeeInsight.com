@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createModelClient, InMemoryLedger, type Transport, type TransportRequest } from '../model/wrapper.ts';
 import { FileLedger } from '../model/file-ledger.ts';
 import { storedTextSource } from '../rosetta/stored-text.ts';
-import { dedupe, institutionFeeLines, MAX_TURNS, parseReply, readDocument, splitSlashPrices, toRecord } from './read.ts';
+import { dedupe, institutionFeeLines, institutionRecords, MAX_TURNS, parseReply, readDocument, splitSlashPrices, toRecord } from './read.ts';
 import { check, excerpt, namePart, search } from './tools.ts';
 
 const PAGE1 = 'Schedule of Fees\nWire transfer $25.00\nStop payment $30.00';
@@ -195,6 +195,22 @@ test('the same fee read twice is kept once, and institution lines are in the sco
   assert.equal(dedupe([{ record: f, family: 'nsf' }, { record: { ...f, amountUsd: 35 }, family: 'nsf' }]).length, 2);
 });
 
+test('a fee read on two documents keeps the copy on a publishing document, whatever the read order', async () => {
+  const { c } = client([submit([fee()])]);
+  const r = await readDocument(input(c));
+  const onDoc = (id: number) => ({ ...r, fees: r.fees.map((f) => ({ ...f, sourceDocumentId: id })) });
+  const copyOf = (out: ReturnType<typeof institutionRecords>) => out.map((x) => x.record.sourceDocumentId);
+  const publishing = new Set([20]);
+  // Read in either order, the copy on the publishing document 20 is the one kept.
+  assert.deepEqual(copyOf(institutionRecords([onDoc(10), onDoc(20)], publishing)), [20]);
+  assert.deepEqual(copyOf(institutionRecords([onDoc(20), onDoc(10)], publishing)), [20]);
+  // With no publishing documents named, the lowest document id wins, so a run is repeatable.
+  assert.deepEqual(copyOf(institutionRecords([onDoc(30), onDoc(10)])), [10]);
+  assert.deepEqual(copyOf(institutionRecords([onDoc(10), onDoc(30)])), [10]);
+  // Two publishing documents (a consumer and a business schedule): the lower id among them wins.
+  assert.deepEqual(copyOf(institutionRecords([onDoc(40), onDoc(10), onDoc(30)], new Set([30, 40]))), [30]);
+});
+
 test('the file ledger carries spending from one run to the next', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'knox-')), 'ledger.jsonl');
   const a = new FileLedger(path);
@@ -291,7 +307,16 @@ test('should_leave_one_accounts_monthly_fee_on_two_lines_to_darwin_so_no_row_dro
 test('should_tell_knox_a_monthly_card_fee_is_not_monthly_maintenance', async () => {
   const { SYSTEM_PROMPT, KNOX_PROMPT_VERSION } = await import('./prompt.ts');
   assert.match(SYSTEM_PROMPT, /a monthly or inactivity fee on a gift, prepaid or travel card \(a card is not a\s+deposit account\)/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-14');
+});
+
+test('should_tell_knox_the_knox_prompt_14_rules', async () => {
+  const { SYSTEM_PROMPT } = await import('./prompt.ts');
+  assert.match(SYSTEM_PROMPT, /is that account's\s+monthly_maintenance row, with the balance in "conditions"/);
+  assert.match(SYSTEM_PROMPT, /minimum_balance is only a fee printed\s+under its own name/);
+  assert.match(SYSTEM_PROMPT, /a waiver printed on its own line/);
+  assert.match(SYSTEM_PROMPT, /is a\s+condition of the fee it waives/);
+  assert.match(SYSTEM_PROMPT, /buying or\s+ordering rolled coin or currency straps/);
 });
 
 test('should_tell_knox_to_name_a_near_tier_row_by_heading_and_label_and_fall_back_to_the_label', async () => {
@@ -300,5 +325,5 @@ test('should_tell_knox_to_name_a_near_tier_row_by_heading_and_label_and_fall_bac
   assert.match(SYSTEM_PROMPT, /"feeName" is the heading's fee name with the row's own\s+label after it/);
   assert.match(SYSTEM_PROMPT, /Otherwise "feeName" is the row's own label as printed, which must be\s+in the quote, and the heading goes in "conditions"/);
   assert.match(SYSTEM_PROMPT, /In any other table of sizes or tiers/);
-  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-13');
+  assert.equal(KNOX_PROMPT_VERSION, 'knox-prompt-14');
 });

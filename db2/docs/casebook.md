@@ -94,6 +94,17 @@ cases use the repo fixture that holds the same pattern, and say so in `confirmed
 | C0001-slash-cell-is-two-prices | Knox | A "$0/$25" cell read as one range from $0 to $25 | fixture `src/knox/knox.test.ts` |
 | C0002-dormant-fee-is-not-monthly-maintenance | Knox | A dormant account fee filed as monthly maintenance | fixture `src/rosetta/fixtures/tabs.html` |
 | C0003-missing-product-is-not-a-rejection | Darwin | Real fees at the right price rejected because the record left the product empty | fixture `src/darwin/darwin.test.ts` |
+| C0004-below-minimum-account-fee-is-monthly-maintenance | Knox | An account's below-minimum monthly fee filed as minimum_balance | fixture `casebook/fixtures/oregon-knox-prompt-14.txt` (Oregon stored text 1088791648480) |
+| C0005-waiver-line-is-a-condition-not-a-fee | Knox | A waiver line ("Enrolled in eStatements ... No Fee") read as a free fee | fixture `casebook/fixtures/oregon-knox-prompt-14.txt` (Oregon stored text 1187995488394) |
+| C0006-free-allowance-is-not-a-fee | Knox | "3 free cashier's checks per month" read as a free fee | fixture `casebook/fixtures/oregon-knox-prompt-14.txt` (Oregon stored text 1566106199471) |
+
+C0004 to C0006 come from Oregon run 2 (`atlas-2026-12-08T16-28-27-091Z`, knox-prompt-13), where all
+three fail. On run 3 (`atlas-2026-12-10T18-14-43-799Z`, knox-prompt-14) all six cases pass. Each
+was confirmed by a decision of James's (2026-12-07 free allowances, 2026-12-08 below-minimum fees).
+Their lines are copied from the stored Oregon texts into a repo fixture, and each case has its own
+fixture ids (900000004 to 900000006). Atlas treats a case's text id as a test text, so a case keyed
+to a real document would take that document out of the run's score and publishing. The run-2 and run-3 results above were
+measured with the cases keyed to the real text ids, before they were given their own.
 
 C0002 also needs the real monthly service fee on the same text ($10.00, as the fixture prints it)
 kept as monthly maintenance, so a run that keeps nothing fails it instead of passing.

@@ -21,11 +21,13 @@ export type Transport = (request: TransportRequest) => Promise<TransportResponse
 export class TransportError extends Error {
   status?: number;
   usage?: Usage;
-  constructor(message: string, opts: { status?: number; usage?: Usage } = {}) {
+  accountLimit?: boolean;   // the provider says the API account's usage limit is reached
+  constructor(message: string, opts: { status?: number; usage?: Usage; accountLimit?: boolean } = {}) {
     super(message);
     this.name = 'TransportError';
     this.status = opts.status;
     this.usage = opts.usage;
+    this.accountLimit = opts.accountLimit;
   }
 }
 
@@ -75,6 +77,16 @@ export class SpendPausedError extends Error {
   }
 }
 
+/** The provider refuses every call because the API account's usage limit is reached. Only a person
+ * can raise it, in the provider's console, so a cycle stops here like a spend pause. The message is
+ * our own words: provider text could echo a secret. */
+export class ProviderLimitError extends Error {
+  constructor() {
+    super("stopped: the API account's usage limit is reached; a person must raise it in the provider console");
+    this.name = 'ProviderLimitError';
+  }
+}
+
 export class UnknownModelError extends Error {
   model: string;
   constructor(model: string) {
@@ -118,10 +130,10 @@ export interface ModelClientOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-/** The cap and pause James raised to $500 on 2026-12-07 for the Oregon state audit
+/** The cap and pause James raised to $620 on 2026-12-10 for Oregon's full third run
  * (docs/model-wrapper.md). Every CLI that builds a client uses these; raising either needs his yes. */
-export const APPROVED_CAP_USD = 500;
-export const APPROVED_PAUSE_AT_USD = 500;
+export const APPROVED_CAP_USD = 620;
+export const APPROVED_PAUSE_AT_USD = 620;
 
 export const MAX_RETRIES = 2;
 const FIRST_WAIT_MS = 1000;
@@ -192,6 +204,10 @@ export function createModelClient(opts: ModelClientOptions) {
         const status = err instanceof TransportError ? err.status : undefined;
         const usage = err instanceof TransportError ? err.usage : undefined;
         const cost = usage ? usd(usage.inputTokens, price.inputPerMillion) + usd(usage.outputTokens, price.outputPerMillion) : 0;
+        if (err instanceof TransportError && err.accountLimit) {
+          log(input, 'error', `attempt ${attempt + 1} failed (status ${status}): the API account's usage limit is reached`, usage, cost);
+          throw new ProviderLimitError();
+        }
         // Only the status goes in the note: provider text could echo a secret.
         log(input, 'error', `attempt ${attempt + 1} failed${status ? ` (status ${status})` : ''}`, usage, cost);
         if (attempt >= MAX_RETRIES || !isRetryable(err)) throw new ModelCallError(status);
@@ -239,7 +255,9 @@ export function anthropicTransport(opts: { apiKey: string; fetch?: typeof fetch 
     const usage = u && typeof u.input_tokens === 'number'
       ? { inputTokens: u.input_tokens, outputTokens: Number(u.output_tokens) || 0 }
       : undefined;
-    if (!res.ok) throw new TransportError(`provider error ${res.status}`, { status: res.status, usage });
+    // Read only to recognise the account limit; the provider's words are never kept.
+    const accountLimit = !res.ok && /usage limit|credit balance/i.test(String(body?.error?.message ?? ''));
+    if (!res.ok) throw new TransportError(`provider error ${res.status}`, { status: res.status, usage, accountLimit });
     if (!usage) throw new TransportError('provider reply had no usage', { status: res.status });
     const text = Array.isArray(body.content) ? body.content.filter((b: any) => b?.type === 'text').map((b: any) => b.text).join('') : '';
     return { text, usage };

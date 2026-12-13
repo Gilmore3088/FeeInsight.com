@@ -2,6 +2,9 @@
  "ids": [
   "C0001-slash-cell-is-two-prices",
   "C0002-dormant-fee-is-not-monthly-maintenance",
-  "C0003-missing-product-is-not-a-rejection"
+  "C0003-missing-product-is-not-a-rejection",
+  "C0004-below-minimum-account-fee-is-monthly-maintenance",
+  "C0005-waiver-line-is-a-condition-not-a-fee",
+  "C0006-free-allowance-is-not-a-fee"
  ]
 }
