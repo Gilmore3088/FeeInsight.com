@@ -9,6 +9,58 @@ Precision >= 97% and recall >= 85% on the sealed key; sealed key of >= 30 random
 published fee from a document fetched in the last 90 days; >= 90% of a defined universe covered;
 no weekly precision drop of more than 1 point.
 
+## Oregon cross-schedule duplicates (#3109, draft)
+
+Knox reconciles fees across schedules after reading each document. It preserves the source
+record for the surviving fee and a receipt for each discarded copy. A fee with a missing account
+needs source evidence for the same product on both sides or a unique fee row in identical source
+text. See `docs/second-read-policy.md`.
+
+| Oregon development key after Darwin | Previous 42 matched | Precision | Recall |
+|---|---:|---:|---:|
+| Original frozen run | 0 | 2,190/2,293 (95.51%) | 2,190/2,695 (81.26%) |
+| Previous second read | 42 | 2,296/2,560 (89.69%) | 2,296/2,695 (85.19%) |
+| Same Codex responses, revised duplicate rule | 42 | 2,296/2,539 (90.43%) | 2,296/2,695 (85.19%) |
+| Fresh Codex second read, revised duplicate rule | 36 | 2,295/2,546 (90.14%) | 2,295/2,695 (85.16%) |
+
+On the fresh read, 6 of the previous 42 fell out and 6 different fees from the original 114 matched. Among the previous 42, 36 passed the fee holds in the controlled replay and 33 passed in the fresh read. Including the six newly matched fees, 39 of the 114 passed the holds on the fresh read.
+Neither arm reached the original precision of 2,190/2,293 (95.51% rounded).
+The controlled comparison removed 21 net unmatched scored records, with all 2,296 previous
+reference-price matches preserved. The fresh run produced 239 scored extras and 12 wrong-price
+rows. Both used the same 60 frozen documents from 37 institutions and the same original first-read
+records. The controlled pass reproduced the 266 prior Codex responses; the fresh one made
+265 new calls. All new candidates reaching the scorer had independent Darwin decisions.
+The examples and the per-fee outcomes are under `oregon/knox-schedule-dedupe-dec12/evaluation/`
+in the private run directory.
+
+## Oregon second read (2026-12-12, #3109, draft)
+
+Knox now records which priced source lines it showed, which it resolved, and which still need a
+read. Version 3 checks that the cited fee's quote covers its own price on the actual line.
+The supplemental Codex run used the 60 frozen documents for the 37 affected institutions.
+Of the 114 reference fees flagged by the historical reconstruction, 42 matched new rows at the
+reference price and 72 were still missing. After the usual fee-specific holds, 36 of the 42 qualified.
+
+| Oregon development key | Precision before → after | Recall before → after |
+|---|---:|---:|
+| Knox, all sources, 3,593 priced rows | 77.58% → 77.13% | 70.11% → 76.98% |
+| After Darwin and source selection, 2,695 priced rows | 95.51% → 89.69% | 81.26% → 85.19% |
+
+Key matches rose from 2,190 to 2,296, including 66 gains and two losses outside the target set.
+Unmatched extras rose from 98 to 254. Coverage stayed at 78/86. With the previous institution
+duplicate rule applied to the identical additions, 41 targets matched, precision was 93.58%, and
+recall was 84.86%. The new duplicate rule needs more work before release. Darwin's separate
+free-allowance regression is tracked in #1110.
+
+The old first read used Claude. The supplemental Codex step could take up to five additional
+calls per document and received only source material and saved candidates. This run measures
+that combination on the Oregon development key. The usual reader shares five calls across both
+passes. Five of six frozen cases passed the fresh Codex control. Knox read the $2 monthly fee
+for declining eStatements but assigned the paper-statement family. Case C0005 expects monthly
+maintenance. Precision fell and the PR stays in draft. The production catalog was untouched.
+The report, target CSV, and receipts are under `oregon/knox-second-read-dec12-line-anchor/`
+in the private DB2 run directory.
+
 ## The crew (James, 2026-11-30)
 DB2 keeps the crew's names and roles (CLAUDE.md) but none of DB1's code or design. Each agent is new
 code in `db2/src/<name>/`, one job each (plain-code checks such as the quote check and publish rule stay shared in `src/fees`), and the pipeline runs without a person except at the gates.

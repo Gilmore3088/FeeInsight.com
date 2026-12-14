@@ -11,8 +11,12 @@ import { isFamily } from '../fees/families.ts';
 import { settleUnit } from '../fees/units.ts';
 import { SYSTEM_PROMPT, firstMessage, type Family } from './prompt.ts';
 import { check, excerpt, search } from './tools.ts';
-import { secondLookMessage, unquotedLines } from './second-look.ts';
 import { NO_PRICES_NOTE, NO_READABLE_PAGE_NOTE, selectFeePages } from './fee-pages.ts';
+import { COMPLETENESS_VERSION, completionMessage, nextBatch, reviewsOf, sourceHash, sourceLines, lineWitness, type Completion } from './completeness.ts';
+import { ROLE_LESSONS } from './role-lessons.ts';
+import { dedupe } from './identity.ts';
+export { dedupe } from './identity.ts';
+import { reconcileReprints, type SourceIndex } from './reprints.ts';
 
 export const MAX_TURNS = 5;       // model calls per document
 // Every submit is the whole list. A document holds up to about 70 key lines across all families,
@@ -43,9 +47,10 @@ export interface ReadResult {
   // The fee-page selection: lines of the readable pages, lines shown; null when it was off.
   selection: { linesIn: number; linesKept: number; pricedLines: number; trimmed: boolean } | null;
   notReadNoPrices: boolean; // the document prints no price, so no model call was made
+  completion?: Completion;
 }
 
-type Reply = { action: 'search'; query: string } | { action: 'submit' | 'add'; fees: unknown[] } | null;
+type Reply = { action: 'search'; query: string } | { action: 'submit' | 'add'; fees: unknown[]; reviews?: unknown } | null;
 
 /** The first JSON object in a reply, or null. */
 export function parseReply(text: string): Reply {
@@ -55,7 +60,7 @@ export function parseReply(text: string): Reply {
   let obj: any;
   try { obj = JSON.parse(text.slice(start, end + 1)); } catch { return null; }
   if (obj?.action === 'search' && typeof obj.query === 'string') return { action: 'search', query: obj.query };
-  if ((obj?.action === 'submit' || obj?.action === 'add') && Array.isArray(obj.fees)) return { action: obj.action, fees: obj.fees };
+  if ((obj?.action === 'submit' || obj?.action === 'add') && Array.isArray(obj.fees)) return { action: obj.action, fees: obj.fees, ...(obj.reviews == null ? {} : { reviews: obj.reviews }) };
   return null;
 }
 
@@ -122,20 +127,7 @@ function checkAll(fees: unknown[], input: ReadInput) {
   return { kept, dropped, lines };
 }
 
-/** One fee of one family at one price is kept once: a second row with the same quote (one line
- * split over products), or the same name and product, at the same price is the same fee printed
- * twice, not a new fee. The first row read is kept. */
-export function dedupe<T extends { record: FeeRecord; family?: Family }>(items: T[]): T[] {
-  const seen = new Set<string>();
-  return items.filter(({ record: r, family }) => {
-    const price = `${family ?? ''}|${priceKey(r)}`;
-    const byQuote = `q|${price}|${r.quote.replace(/\s+/g, '').toLowerCase()}`;
-    const byName = `n|${price}|${r.feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${(r.product ?? '').toLowerCase()}`;
-    if (seen.has(byQuote) || seen.has(byName)) return false;
-    seen.add(byQuote).add(byName);
-    return true;
-  });
-}
+
 
 const rejectedText = (c: ReturnType<typeof checkAll>, what: string) =>
   `The quote check kept ${c.kept.length}${what} and rejected ${c.lines.length}:\n${c.lines.join('\n')}\n`;
@@ -179,25 +171,20 @@ export async function readDocument(input: ReadInput): Promise<ReadResult> {
       answer = `Search results for "${reply.query}":\n${search(input.source, reply.query)}`;
     } else if (reply.action === 'add' && !out.secondLook) {
       answer = 'An "add" reply is only for the second look, which has not been shown. Submit your whole list with "action":"submit".';
-    } else if (out.secondLook) {
-      added = checkAll(reply.fees, input);
-      for (const d of added.dropped) rejected.set(quoteKey(d.quote, d.price), d);
-      out.secondLook.added = added.kept.length;
-      if (!added.lines.length) { out.note = `second look on turn ${turn}; every added fee passed`; break; }
-      answer = `${rejectedText(added, ' of the added fees')}Fix each rejected fee or drop it, and send every added fee again with "action":"add".`;
     } else {
       last = checkAll(reply.fees, input);
       for (const d of last.dropped) rejected.set(quoteKey(d.quote, d.price), d);
       if (last.lines.length) {
         answer = `${rejectedText(last, '')}Fix each rejected fee (copy the quote exactly from the text, with its price inside) or drop it, and submit the whole list again.`;
       } else {
-        const lines = turn < MAX_TURNS ? unquotedLines(input.source, last.kept.map((k) => k.record.quote)) : '';
-        if (!lines) { out.note = `submitted on turn ${turn}; every fee passed`; break; }
-        out.secondLook = { lines: countLines(lines), added: 0 };
-        answer = secondLookMessage(lines);
-        // The list that passed replaces the turns that led to it, so the second look does not pay
-        // to re-send rejected lists: the document, the passed list, then the lines.
-        messages.splice(1, messages.length - 2);
+        const rows = sourceLines(input.source);
+        const look = turn < MAX_TURNS && rows.length > 0;
+        if (!look) { out.note = `submitted on turn ${turn}; every fee passed`; break; }
+        const complete = await completeDocumentRead(input, { fees: last.kept.map((k) => k.record), families: last.kept.map((k) => k.family) }, { maxTurns: MAX_TURNS - turn });
+        out.completion = complete.completion; out.turns += complete.turns; out.costUsd += complete.costUsd;
+        out.searches.push(...complete.searches); out.secondLook = complete.secondLook;
+        added = { kept: complete.fees.slice(last.kept.length).map((record, i) => ({ record, family: complete.families[last!.kept.length + i] })), dropped: complete.dropped, lines: [] };
+        out.note = complete.note; break;
       }
     }
     if (turn === MAX_TURNS) { out.note = `turn budget of ${MAX_TURNS} used`; break; }
@@ -231,23 +218,83 @@ const totalChars = (s: StandardSource) => s.pages.reduce((n, p) => n + p.text.le
 const quoteKey = (quote: string, price: string) => `q|${quote.replace(/\s+/g, '')}|${price}`;
 const nameKey = (feeName: string, price: string) => `n|${feeName.replace(/\s+/g, ' ').trim().toLowerCase()}|${price}`;
 
-/** The text lines shown in a second look, page labels and gap marks left out. */
-const countLines = (shown: string) => shown.split('\n').filter((l) => l.trim() && !/^\[page \d+\]$/.test(l) && l !== '...').length;
+/** Re-run only the changed second-read step over saved source-bound fees; no answer-key input. */
+export async function completeDocumentRead(input: ReadInput, previous: Pick<ReadResult, 'fees' | 'families'>,
+  options: { maxTurns?: number; checkedLineIds?: string[]; sourceHash?: string } = {}): Promise<ReadResult> {
+  if (previous.fees.length !== previous.families.length) throw new Error('Saved fees and families differ');
+  previous.fees.forEach((record, i) => {
+    if (record.institutionId !== input.institutionId || record.sourceDocumentId !== input.sourceDocumentId
+      || !isFamily(previous.families[i]) || !check(record, input.source).result.ok) throw new Error('Saved fee is not bound to this source');
+  });
+  const hash = sourceHash(input.source), lines = sourceLines(input.source, previous.fees.map((f) => f.quote)), ids = new Set(lines.map((l) => l.id));
+  if (options.checkedLineIds?.length && (options.sourceHash !== hash || options.checkedLineIds.some((id) => !ids.has(id)))) throw new Error('Line checkpoint is not bound to this source');
+  const decided = new Set(options.checkedLineIds ?? []), initial = previous.fees.length;
+  const known = previous.fees.map((record, i) => ({ record, family: previous.families[i] }));
+  const completion: Completion = { version: COMPLETENESS_VERSION, sourceHash: hash, shown: [], decidedLineIds: [], remainingLineIds: [], added: 0, lessons_applied: [], lessons_prose_only: ROLE_LESSONS.map((l) => l.id) };
+  const out: ReadResult = { fees: [...previous.fees], families: [...previous.families], dropped: [], turns: 0, costUsd: 0, note: '', searches: [], secondLook: null, selection: null, notReadNoPrices: false, completion };
+  if (options.maxTurns != null && (!Number.isInteger(options.maxTurns) || options.maxTurns < 0)) throw new Error('Invalid second-read turn budget');
+  const maxTurns = Math.min(MAX_TURNS, options.maxTurns ?? MAX_TURNS), seen = new Set<string>();
+  const witnesses = lineWitness(input.source);
+  let batch = nextBatch(lines, decided), messages: Message[] = [];
+  for (let turn = 0; turn < maxTurns && batch.length; turn++) {
+    if (!messages.length) messages = [{ role: 'user', content: completionMessage(batch, known) }];
+    if (turn === maxTurns - 1) messages[messages.length - 1] = { ...messages.at(-1)!, content: messages.at(-1)!.content + '\nYour next reply is your last turn: send the added fees and source-line reviews now, with no more searches. Leave unsupported lines unresolved.' };
+    const receipt = { lineIds: batch.map((l) => l.id), text: JSON.stringify(batch), lines: [...batch], reviews: [] as ReturnType<typeof reviewsOf>, decidedLineIds: [] as string[] };
+    let res;
+    try { res = await input.client.call({ agent: 'knox', runId: input.runId, model: input.model,
+      system: SYSTEM_PROMPT + '\nLessons:\n' + ROLE_LESSONS.map((l) => l.instruction).join('\n'), messages: [...messages], maxTokens: MAX_REPLY_TOKENS }); }
+    catch (error) {
+      const e = error as Error; completion.stopReason = `${e.name}: ${e.message}`;
+      completion.stopKind = e.name === 'ProviderLimitError' ? 'provider_limit' : /SpendCapError|SpendPausedError|CycleStoppedError/.test(e.name) ? 'budget' : 'error'; break;
+    }
+    completion.shown.push(receipt); batch.forEach((l) => seen.add(l.id));
+    completion.lessons_applied = ROLE_LESSONS.map((l) => l.id); completion.lessons_prose_only = [];
+    out.turns++; out.costUsd += res.costUsd; messages.push({ role: 'assistant', content: res.text });
+    const reply = parseReply(res.text);
+    if (reply?.action === 'search') {
+      out.searches.push(reply.query); messages.push({ role: 'user', content: `Search results for "${reply.query}":\n${search(input.source, reply.query)}\nReview the same line IDs, or leave them unresolved.` }); continue;
+    }
+    if (!reply || reply.action !== 'add') { messages.push({ role: 'user', content: 'Return action:add, fees, and explicit source-line reviews as requested. Leave uncertain lines unresolved.' }); continue; }
+    const checked = checkAll(reply.fees, input), validAdds = new Map<string, ReturnType<typeof checkAll>>();
+    reply.fees.forEach((raw, i) => { const c = checkAll([raw], input); if (!c.lines.length && c.kept.length) validAdds.set(`add:${i}`, c); });
+    const reviews = reviewsOf(reply.reviews, batch); receipt.reviews = reviews;
+    for (const review of reviews) {
+      if (review.decision === 'unresolved') continue;
+      const referenced = review.feeIds.flatMap((id) => {
+        if (review.decision === 'added') return validAdds.get(id)?.kept ?? [];
+        const m = /^kept:(\d+)$/.exec(id); return m && known[Number(m[1])] ? [known[Number(m[1])]] : [];
+      });
+      const line = batch.find((l) => l.id === review.lineId)!;
+      if (review.decision !== 'not_a_fee' && (review.feeIds.some((id) => review.decision === 'added' ? !validAdds.has(id) : !/^kept:\d+$/.test(id) || !known[Number(id.slice(5))]) || !referenced.length || !referenced.some((f) => {
+        if (line.page != null && f.record.page !== line.page) return false;
+        if (review.decision === 'covered' && f.record.product && !line.context.toLowerCase().includes(f.record.product.toLowerCase())) return false;
+        return witnesses(line, f.record);
+      }))) continue;
+      if (review.decision === 'not_a_fee' && review.feeIds.length) continue;
+      decided.add(review.lineId); receipt.decidedLineIds.push(review.lineId);
+    }
+    // Append-only: a later bad reply cannot erase an earlier successful addition or saved fee.
+    for (const item of checked.kept) if (dedupe([...known, item]).length > dedupe(known).length) known.push(item);
+    out.dropped.push(...checked.dropped);
+    batch = nextBatch(lines, decided, seen);
+    messages = checked.lines.length && batch.length ? [{ role: 'user', content: completionMessage(batch, known) + '\n' + rejectedText(checked, ' of the added fees') + 'Fix a rejected addition from its own source, or leave its line unresolved.' }] : [];
+  }
+  completion.decidedLineIds = [...decided]; completion.remainingLineIds = lines.filter((l) => !decided.has(l.id)).map((l) => l.id);
+  completion.added = known.length - initial; out.fees = known.map((k) => k.record); out.families = known.map((k) => k.family);
+  out.secondLook = completion.shown.length ? { lines: new Set(completion.shown.flatMap((r) => r.lineIds)).size, added: completion.added } : null;
+  out.note = `${completion.decidedLineIds.length} source lines decided; ${completion.remainingLineIds.length} remain at the ${maxTurns}-call second-read budget${completion.stopReason ? `; stopped: ${completion.stopReason}` : ''}`;
+  return out;
+}
 
-/** The kept fees of every document of one institution with their family, once each. This is
- * what Darwin checks, and the same rows the scorer reads. A fee printed on two documents keeps the
- * copy on a publishing document (Hamilton's sources rule, known from the labels before Knox
- * reads), then the copy on the lowest document id: documents are read in parallel, so the order
- * they finish in must not choose, or the kept copy can land on a set-aside document and the fee
- * is published nowhere. */
-export function institutionRecords(
-  results: ReadResult[], publishing: ReadonlySet<number> = new Set(),
-): { family?: Family; record: FeeRecord }[] {
-  const docOf = (r: ReadResult) => r.fees[0]?.sourceDocumentId ?? Number.MAX_SAFE_INTEGER;
-  const rank = (r: ReadResult) => (publishing.has(docOf(r)) ? 0 : 1);
-  const ordered = [...results].sort((a, b) => rank(a) - rank(b) || docOf(a) - docOf(b));
-  return dedupe(ordered.flatMap((r) => r.fees.map((record, i) => ({ record, family: r.families[i] }))))
-    .map(({ record, family }) => ({ family, record }));
+/** Source-grounded institution reconciliation, including receipts for every removed copy.
+ * Publishing documents win before document id; no model call or record mutation happens here. */
+export function institutionReconciliation(results: ReadResult[], publishing: ReadonlySet<number> = new Set(), sources?: SourceIndex) {
+  return reconcileReprints(results.flatMap((r) => r.fees.map((record, i) => ({ family: r.families[i], record }))), publishing, sources);
+}
+
+/** The exact reconciled rows Darwin checks and the scorer reads. */
+export function institutionRecords(results: ReadResult[], publishing: ReadonlySet<number> = new Set(), sources?: SourceIndex): { family?: Family; record: FeeRecord }[] {
+  return institutionReconciliation(results, publishing, sources).records;
 }
 
 /** The kept fees of every document of one institution, as the scorer reads them, once each. */

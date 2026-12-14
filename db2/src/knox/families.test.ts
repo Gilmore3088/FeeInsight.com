@@ -102,13 +102,13 @@ test('should_keep_a_fee_of_every_family_with_its_family_and_percent_fees_as_rate
   assert.deepEqual(r.families, [...FAMILIES]);
   const coin = r.fees[FAMILIES.indexOf('coin_counting')];
   assert.deepEqual([coin.priceKind, coin.ratePct, coin.amountUsd], ['rate', 5, null]);
-  assert.equal(r.turns, 1);
+  assert.equal(r.turns, 5, 'a passing whole list alone does not settle the explicit second-read queue');
 });
 
 test('should_send_back_a_fee_whose_family_is_not_on_the_list_instead_of_filing_it_anywhere', async () => {
   const stray = { ...handIn('wire'), family: 'wires' };
   const r = await readDocument(readInput(client([JSON.stringify({ action: 'submit', fees: [stray] }), JSON.stringify({ action: 'submit', fees: [handIn('wire')] }), ADD_NONE])));
-  assert.equal(r.turns, 3, 'the stray family was sent back, then the second look');
+  assert.equal(r.turns, 5, 'the stray family was sent back, then source lines remained unacknowledged');
   assert.deepEqual(r.families, ['wire']);
 });
 

@@ -8,6 +8,7 @@ import { normalizeText } from '../rosetta/normalize.ts';
 import { excerpt, search } from '../knox/tools.ts';
 import { unquotedLines } from '../knox/second-look.ts';
 import { selectFeePages } from '../knox/fee-pages.ts';
+import { sourceHash, type Completion } from '../knox/completeness.ts';
 
 /** One spelling with no white space, as the quote check compares a quote with its text. */
 export const squash = (t: string) => normalizeText(t).replace(/ /g, '');
@@ -89,6 +90,7 @@ export interface DocView {
   wholeExcerpt: Squashed;       // the same with no length limit
   searches: Squashed;           // every line Knox's logged searches returned
   secondLook: Squashed | null;  // the lines of Knox's second look; null when it was not asked
+  secondLookEvidence: 'observed' | 'reconstructed' | 'not_asked';
 }
 
 /** Knox's report for one document, as Atlas writes it (`knox-report.json`). */
@@ -96,6 +98,7 @@ export interface KnoxDocReport {
   textId: number;
   searches?: string[];
   secondLook?: { lines: number; added: number } | null;
+  completion?: Completion;
   dropped?: { feeName: string; quote: string; price?: string; problems: string[] }[];
   selection?: { linesIn: number; linesKept: number } | null; // set when Knox saw only the fee pages
 }
@@ -123,13 +126,15 @@ export function docView(
   // (nothing for a document with no printed price), else the whole text.
   const sel = feePages ? selectFeePages(source) : null;
   const shownText = (limit?: number) => (sel ? (sel.pricedLines ? excerpt(sel.source, limit).text : '') : excerpt(source, limit).text);
+  const observed = report?.completion?.sourceHash === sourceHash(source) ? report.completion.shown : null;
   return {
     textId, institutionId, pages,
     unreadPages: pages.filter((p) => !p.readable && p.anyTexts.length === 0).length,
     firstMessage: squashed(shownText()),
     wholeExcerpt: squashed(shownText(Number.POSITIVE_INFINITY)),
     searches: squashed((report?.searches ?? []).map((q) => search(source, q)).join('\n')),
-    secondLook: report?.secondLook ? squashed(unquotedLines(source, keptQuotes)) : null,
+    secondLook: observed ? squashed(observed.flatMap((r) => r.lines.map((l) => l.context)).join('\n')) : report?.secondLook ? squashed(unquotedLines(source, keptQuotes)) : null,
+    secondLookEvidence: observed ? 'observed' : report?.secondLook ? 'reconstructed' : 'not_asked',
   };
 }
 

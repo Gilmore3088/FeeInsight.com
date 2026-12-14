@@ -4,7 +4,7 @@
 
 import { FAMILIES, familyLines, type Family } from '../fees/families.ts';
 
-export const KNOX_PROMPT_VERSION = 'knox-prompt-14';
+export const KNOX_PROMPT_VERSION = 'knox-prompt-15';
 
 export { FAMILIES, type Family };
 

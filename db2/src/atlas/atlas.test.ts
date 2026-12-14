@@ -16,6 +16,7 @@ import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops } from './gates.ts';
 import { FILE_ID_BASE, type RunRecord, type ScoreSummary, type StoredText } from './record.ts';
+import { feeRowHash } from '../knox/reprints.ts';
 
 const TEXT = 'Account Services\nNSF Fee $32.00 per item\nOverdraft Fee $32.00 per item';
 const TEXTS: Record<string, StoredText> = {
@@ -60,7 +61,7 @@ function key(extra: KeyLine[] = []): KeyFile {
 }
 
 /** A fake model: Knox and Darwin each get their own canned reply. No network, no spend. */
-function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit?: boolean } = {}) {
+function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit?: boolean; differentConditions?: boolean } = {}) {
   const requests: TransportRequest[] = [];
   let knoxCalls = 0, magellanCalls = 0;
   const transport: Transport = async (r) => {
@@ -75,7 +76,10 @@ function fakeTransport(opts: { darwin?: string; knoxFails?: number; accountLimit
     if (isKnox && ++knoxCalls <= (opts.knoxFails ?? 0)) {
       throw new TransportError('bad request', { status: 400 });
     }
-    const text = isKnox ? KNOX_REPLY : (opts.darwin ?? keepAll);
+    const completion = isKnox && r.messages[0].content.includes('<known>');
+    const batch = completion ? JSON.parse(/<lines>\n([^]*?)\n<\/lines>/.exec(r.messages[0].content)![1]) : [];
+    const reply = opts.differentConditions && knoxCalls === 1 ? JSON.stringify({ action: 'submit', fees: JSON.parse(KNOX_REPLY).fees.map((f: object) => ({ ...f, conditions: 'Services subject to approval' })) }) : KNOX_REPLY;
+    const text = completion ? JSON.stringify({ action: 'add', fees: [], reviews: batch.map((l: { id: string; text: string }) => ({ lineId: l.id, decision: 'covered', quote: l.text, reason: 'Same source fee already in the passed list', feeIds: [l.text.startsWith('NSF') ? 'kept:0' : 'kept:1'] })) }) : isKnox ? reply : (opts.darwin ?? keepAll);
     return { text, usage: { inputTokens: 1000, outputTokens: 100 } };
   };
   return { transport, requests };
@@ -86,6 +90,7 @@ let tick = 0;
 const now = () => new Date(T0.getTime() + 1000 * tick++);
 
 interface SetupOptions {
+  differentConditions?: boolean;
   accountLimit?: boolean;
   outDir?: string;
   budget?: number;
@@ -107,7 +112,7 @@ function setup(o: SetupOptions = {}) {
     writeFileSync(ledgerPath, `${JSON.stringify(entry)}\n`);
   }
   const ledger = new FileLedger(ledgerPath);
-  const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails, accountLimit: o.accountLimit });
+  const fake = fakeTransport({ darwin: o.darwin, knoxFails: o.knoxFails, accountLimit: o.accountLimit, differentConditions: o.differentConditions });
   const budget = o.budget ?? 5;
   const client = cycleClient({ transport: fake.transport, prices: PRICES, ledger, budgetUsd: budget, now });
   const input: CycleInput = {
@@ -119,6 +124,23 @@ function setup(o: SetupOptions = {}) {
 
 const stage = (r: RunRecord, name: string) => r.stages.find((s) => s.name === name)!;
 const hasDraft = (r: RunRecord, ending: string) => r.issues.some((p) => p.endsWith(ending));
+
+test('should_persist_thin_reprint_receipts_separately_and_keep_one_report_row_per_real_document', async () => {
+  const withContext = { ...TEXTS[7], text: `Services subject to approval\n${TEXT}` };
+  const { input, ledger } = setup({ differentConditions: true, texts: { 7: withContext, 90: { ...withContext } } });
+  const { record } = await runCycle(input); ledger.release();
+  const s = stage(record, 'knox');
+  const report = JSON.parse(readFileSync(s.outputs.report, 'utf8'));
+  assert.deepEqual(report.documents.map((d: { textId: number }) => d.textId).sort((a: number, b: number) => a - b), [7, 90]);
+  assert.equal(report.documents.length, 2);
+  const receipts = JSON.parse(readFileSync(s.outputs.reconciliation, 'utf8'));
+  assert.equal(receipts.flatMap((r: { duplicates: unknown[] }) => r.duplicates).length, 2);
+  assert.ok(receipts.every((r: any) => !('records' in r)));
+  assert.ok(receipts[0].duplicates.every((d: any) => d.dropped.sourceDocumentId === 90
+    && d.kept.sourceDocumentId === 7 && /^[a-f0-9]{64}$/.test(d.dropped.rowSha256)));
+  const records = JSON.parse(readFileSync(s.outputs.records, 'utf8'));
+  assert.ok(receipts[0].duplicates.every((d: any) => records.some((r: any) => feeRowHash({ record: r.record, family: r.family }) === d.kept.rowSha256)));
+});
 
 test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async () => {
   const { input, ledger, ledgerPath } = setup();
@@ -169,7 +191,7 @@ test('should_run_every_stage_and_write_one_run_record_when_all_goes_well', async
   // Spend per stage adds up to the cycle's spend, and all of it is in the one ledger.
   const perStage = record.stages.reduce((s, x) => s + x.spendUsd, 0);
   assert.ok(Math.abs(perStage - record.budget.spentUsd) < 1e-9);
-  assert.ok(Math.abs(record.budget.spentUsd - 4 * CALL_USD) < 1e-9);
+  assert.ok(Math.abs(record.budget.spentUsd - 6 * CALL_USD) < 1e-9);
   const agents = readFileSync(ledgerPath, 'utf8').trim().split('\n').map((l) => JSON.parse(l).agent);
   assert.deepEqual([...new Set(agents)].sort(), ['darwin', 'knox']);
   assert.deepEqual(JSON.parse(readFileSync(recordPath, 'utf8')).runId, record.runId);
@@ -244,7 +266,7 @@ test('should_stop_and_say_so_when_the_provider_account_limit_is_reached', async 
 });
 
 test('should_stop_in_darwin_at_the_cycle_budget_and_give_every_fee_a_verdict', async () => {
-  const { input, ledger } = setup({ budget: 0.004 });
+  const { input, ledger } = setup({ budget: 0.010 });
   const { record } = await runCycle(input);
   ledger.release();
   assert.equal(record.stoppedAt!.stage, 'darwin');
@@ -253,7 +275,7 @@ test('should_stop_in_darwin_at_the_cycle_budget_and_give_every_fee_a_verdict', a
   assert.equal(stage(record, 'darwin').counts.verdicts, 4, 'every fee in gets a verdict');
   assert.equal(stage(record, 'darwin').counts.reason_not_checked, 4);
   const inFlight = 2 * CALL_USD;
-  assert.ok(record.budget.spentUsd <= 0.004 + inFlight + 1e-9, 'only calls already sent can pass the budget');
+  assert.ok(record.budget.spentUsd <= 0.010 + inFlight + 1e-9, 'only calls already sent can pass the budget');
   assert.equal(record.budget.capUsd, CAP_USD);
 });
 
@@ -275,7 +297,7 @@ test('should_record_each_failure_and_carry_on_when_a_document_cannot_be_read', a
 
 test('should_keep_real_errors_as_failures_and_list_them_in_the_stop_draft', async () => {
   const texts = { ...TEXTS, 9: { institutionId: 300, text: TEXT, pageStarts: null } };
-  const { input, ledger } = setup({ texts, knoxFails: 1, budget: 0.004 });
+  const { input, ledger } = setup({ texts, knoxFails: 1, budget: 0.010 });
   const { record } = await runCycle(input);
   ledger.release();
   assert.equal(stage(record, 'knox').status, 'failed');

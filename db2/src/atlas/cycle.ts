@@ -262,6 +262,7 @@ export async function runCycle(
       fees: writeJson(stageDir, 'knox-fees.json', toLines(k.records.filter(isPractice))),
       caseFees: writeJson(stageDir, 'knox-case-fees.json', toLines(k.records.filter(isCase))),
       records: writeJson(stageDir, 'knox-records.json', k.records),
+      reconciliation: writeJson(stageDir, 'knox-reconciliation.json', k.reconciliation),
       report: writeJson(stageDir, 'knox-report.json',
         { runId, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion, model: input.model, documents: k.documents }),
     };
