@@ -1,0 +1,64 @@
+# DB2 three-model agreement test (draft PR #3110, not merged). Runs both versions on the
+# practice key: "checkers" (capped at $33) then "readers" (capped at $27, reusing Claude's read),
+# $60 in all, as James approved on 2026-12-13. Each run has its own fresh ledger and a hard cap.
+# Starts only when db2/runs/agree-request.json changes on this branch, or by hand.
+# The practice key and texts are read from DB2's practice_run_files table over the REST API, with
+# the URL and publishable key the keep-alive workflow already uses (meant to be public).
+# Each file's sha256 there is of its canonical JSON (keys sorted), and is checked before any spend.
+name: db2-agree-test
+on:
+  push:
+    branches: [claude/project-thread-ego4x3]
+    paths: [db2/runs/agree-request.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: db2-agree-test
+  cancel-in-progress: false
+jobs:
+  agree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        working-directory: db2
+    env:
+      DB2_URL: https://vayaniqpcajefequqlok.supabase.co
+      DB2_KEY: sb_publishable_M-KGGBShCb0xz3L_zp2Ldw_iuL7yOQC
+      M: --claude claude-sonnet-5-5:2:10 --openai gpt-6.1-terra:1:5 --gemini gemini-3.8-flash:0.75:3.75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22.18' }
+      - name: Fetch the practice key and texts from DB2
+        run: |
+          DATA="$RUNNER_TEMP/agree-data"; OUT="$RUNNER_TEMP/agree"
+          echo "DATA=$DATA" >> "$GITHUB_ENV"; echo "OUT=$OUT" >> "$GITHUB_ENV"
+          mkdir -p "$DATA" "$OUT"
+          node runs/fetch-practice-files.ts "$DATA"
+      - name: Run 1, checkers (cap $33)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node src/darwin/agree-cli.ts --version checkers --texts "$DATA/texts.json" --key "$DATA/key.json" \
+            --out-dir "$OUT/checkers" --ledger "$OUT/checkers-ledger.jsonl" --budget-usd 33 $M
+      - name: Run 2, readers (cap $27)
+        if: ${{ !cancelled() }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          test -f "$OUT/checkers/claude-sonnet-5-5.records.json" || { echo "Run 1 left no Claude records, so run 2 cannot start"; exit 1; }
+          node src/darwin/agree-cli.ts --version readers --texts "$DATA/texts.json" --key "$DATA/key.json" \
+            --out-dir "$OUT/readers" --ledger "$OUT/readers-ledger.jsonl" --budget-usd 27 \
+            --claude-records "$OUT/checkers/claude-sonnet-5-5.records.json" $M
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: db2-agree-results
+          path: ${{ runner.temp }}/agree
+          retention-days: 30
