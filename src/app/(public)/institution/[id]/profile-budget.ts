@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReadTiming } from "@/lib/read-deadline";
 
 /**
  * One deadline for every database read in an institution page render (#1919). A saturated
@@ -21,4 +22,28 @@ export function degradedMetadata(instId: number): Metadata {
     alternates: { canonical: `/institution/${instId}` },
     title: "Bank and credit union fees",
   };
+}
+
+/**
+ * A render slower than this logs one line naming its slowest reads. The budget's failures only
+ * show which reads were still waiting when it ran out, not which one was slow, so without this
+ * line a slow render could not be traced to a query (findings/2026-12-14-institution-page-reads-in-rounds.md).
+ */
+export const SLOW_RENDER_LOG_MS = 8_000;
+
+/** The log line for a slow render, or null for one within SLOW_RENDER_LOG_MS. */
+export function slowRenderLine(instId: number, elapsedMs: number, timings: ReadTiming[]): string | null {
+  if (elapsedMs < SLOW_RENDER_LOG_MS) return null;
+  const slowest = [...timings]
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 5)
+    .map((t) => `${t.label} ${Math.round(t.ms)} ms (${t.outcome})`)
+    .join(", ");
+  return `Institution page slow render: /institution/${instId} took ${Math.round(elapsedMs)} ms; slowest reads: ${slowest || "none"}`;
+}
+
+/** Milliseconds since the render started, read when the render is about to answer. */
+export function renderClock(now: () => number = Date.now): () => number {
+  const startedAt = now();
+  return () => now() - startedAt;
 }

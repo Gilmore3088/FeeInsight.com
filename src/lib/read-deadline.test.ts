@@ -300,4 +300,25 @@ describe("createReadBudget", () => {
       process.off("unhandledRejection", unhandled);
     }
   });
+  it("times each read, so a slow render can name its slow read", async () => {
+    const budget = createReadBudget(1_000, "Test page");
+    let answer!: (value: string) => void;
+    const slow = new Promise<string>((resolve) => { answer = resolve; });
+    const fast = budget.optional(async () => "ok", "fast", "");
+    const late = budget.optional(slow, "slow", "");
+    const broken = budget.optional(() => Promise.reject(new Error("boom")), "broken", "");
+    const stuck = budget.optional(hanging<string>(), "stuck", "");
+    await fast;
+    await broken;
+    await vi.advanceTimersByTimeAsync(400);
+    answer("done");
+    await late;
+    expect(budget.timings().map(({ label, outcome }) => [label, outcome])).toEqual([
+      ["fast", "ok"], ["slow", "ok"], ["broken", "error"], ["stuck", "pending"],
+    ]);
+    expect(budget.timings().find((t) => t.label === "slow")?.ms).toBe(400);
+    await vi.advanceTimersByTimeAsync(600);
+    await stuck;
+    expect(budget.timings().find((t) => t.label === "stuck")).toEqual({ label: "stuck", ms: 1_000, outcome: "deadline" });
+  });
 });
