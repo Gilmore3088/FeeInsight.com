@@ -338,6 +338,11 @@ export function ContactLine({ email }: { email: string }) {
       <a href={`mailto:${email}`} className="font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
         {email}
       </a>
+      . Found a wrong fee? The{" "}
+      <Link href="/data-disclaimer" className="font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
+        data disclaimer
+      </Link>{" "}
+      says how to report it.
     </p>
   );
 }

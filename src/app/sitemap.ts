@@ -210,6 +210,7 @@ async function buildSitemap(dbAvailable: boolean, health: ReadHealth): Promise<M
     entry("/submit-fees", undefined, "monthly", 0.4),
     entry("/privacy", undefined, "yearly", 0.3),
     entry("/terms", undefined, "yearly", 0.3),
+    entry("/data-disclaimer", undefined, "yearly", 0.3),
   ];
 
   // Individual report pages are noindex until they carry an on-page summary; the catalog
