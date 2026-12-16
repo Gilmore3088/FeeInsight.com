@@ -9,6 +9,7 @@ import { institutionDisplayName } from "@/lib/institution-display-name";
 import { latestSodYear } from "@/lib/agents/magellan/registry/fdic-sod";
 import { isExcludedName } from "@/lib/market-position";
 import { identityCandidatesFor, loadIdentityIndex } from "@/lib/agents/magellan/registry/identity";
+import { countyCodeSpellings } from "./sod-keys";
 
 /**
  * Reads for the gated institution profile built on the regulatory registry:
@@ -157,7 +158,7 @@ async function marketCountyName(countyFips: string[], fallbackPlaces: string[]):
   const rows = await sql<{ geo_code: string; geo_name: string; state_code: string | null }[]>`
     SELECT DISTINCT ON (LPAD(geo_code, 5, '0')) LPAD(geo_code, 5, '0') AS geo_code, geo_name, state_code
       FROM area_statistics
-     WHERE source = 'usda-rucc' AND geo_type = 'county' AND LPAD(geo_code, 5, '0') = ANY(${countyFips})
+     WHERE source = 'usda-rucc' AND geo_type = 'county' AND geo_code = ANY(${countyCodeSpellings(countyFips)}::text[])
      ORDER BY LPAD(geo_code, 5, '0')`.catch(() => []);
   const byFips = new Map(rows.map((r) => [r.geo_code, r]));
   const found = countyFips.map((f) => byFips.get(f)).filter((r): r is NonNullable<typeof r> => Boolean(r));
@@ -217,6 +218,10 @@ async function localMapFor(
     weight: p.weight == null ? 1 : Number(p.weight),
   }));
   const box = localMapBounds(states, own);
+  // The competitors read needs nothing from the map, so it starts now and runs beside the map's
+  // own read; it is used only when a map is drawn.
+  const competitorsRead = marketCompetitors(institutionId);
+  competitorsRead.catch(() => {});
   const others = box ? await otherOfficesIn(institutionId, box) : [];
   const map = buildLocalOfficeMap(
     states,
@@ -227,13 +232,13 @@ async function localMapFor(
 
   // A map with one dot for nine offices misleads, so wait until most offices are placed.
   if (map.dots.length < Math.max(1, Math.ceil(totalOffices * MIN_MAPPED_SHARE))) {
-    return { localMap: null, mappedOffices: map.dots.length, mapPending: true, ...(await marketCompetitors(institutionId)) };
+    return { localMap: null, mappedOffices: map.dots.length, mapPending: true, ...(await competitorsRead) };
   }
   const { othersInFrame: _inFrame, ownWeightInFrame, ...localMap } = map;
   void _inFrame;
   void ownWeightInFrame;
   const approxOffices = points.filter((p) => p.approx).length;
-  return { localMap, mappedOffices: map.dots.length, approxOffices, ...(await marketCompetitors(institutionId)) };
+  return { localMap, mappedOffices: map.dots.length, approxOffices, ...(await competitorsRead) };
 }
 
 const MARKET_COMPETITORS = 5;
@@ -269,19 +274,19 @@ async function withMarketShares(institutionId: number, year: number, markets: Br
 }
 
 export async function getBranchFootprint(institutionId: number): Promise<BranchFootprint | null> {
-  const byYear = await sql<Array<{ year: number; branches: number; deposits: string }>>`
-    SELECT year, COUNT(*)::int AS branches, COALESCE(SUM(deposits), 0) AS deposits
-      FROM institution_branch_deposits
-     WHERE institution_id = ${institutionId}
-     GROUP BY year
-     ORDER BY year`;
-  if (byYear.length === 0) return getCreditUnionFootprint(institutionId);
-  const latestYear = Number(byYear[byYear.length - 1].year);
-  const [byState, topMarkets] = await Promise.all([
+  // The four reads below share one round trip: each finds the latest year itself, and the office
+  // points are read only when the zoomed map will be drawn (findings/2026-12-16-branch-reads-cast-past-their-indexes.md).
+  const [byYear, byState, topMarkets, points] = await Promise.all([
+    sql<Array<{ year: number; branches: number; deposits: string }>>`
+      SELECT year, COUNT(*)::int AS branches, COALESCE(SUM(deposits), 0) AS deposits
+        FROM institution_branch_deposits
+       WHERE institution_id = ${institutionId}
+       GROUP BY year
+       ORDER BY year`,
     sql<Array<{ state: string; branches: number; deposits: string }>>`
       SELECT state, COUNT(*)::int AS branches, COALESCE(SUM(deposits), 0) AS deposits
         FROM institution_branch_deposits
-       WHERE institution_id = ${institutionId} AND year = ${latestYear} AND state IS NOT NULL
+       WHERE institution_id = ${institutionId} AND year = (SELECT MAX(year) FROM institution_branch_deposits WHERE institution_id = ${institutionId}) AND state IS NOT NULL
        GROUP BY state
        ORDER BY branches DESC`,
     sql<Array<{ msa_name: string; msa_code: number | null; city: string | null; state: string | null; branches: number; deposits: string }>>`
@@ -289,19 +294,21 @@ export async function getBranchFootprint(institutionId: number): Promise<BranchF
              MODE() WITHIN GROUP (ORDER BY INITCAP(city)) AS city, MODE() WITHIN GROUP (ORDER BY state) AS state,
              COUNT(*)::int AS branches, COALESCE(SUM(deposits), 0) AS deposits
         FROM institution_branch_deposits
-       WHERE institution_id = ${institutionId} AND year = ${latestYear}
+       WHERE institution_id = ${institutionId} AND year = (SELECT MAX(year) FROM institution_branch_deposits WHERE institution_id = ${institutionId})
        GROUP BY NULLIF(msa_code, 0)
        ORDER BY 6 DESC
        LIMIT 8`,
+    sql<OfficePoint[]>`
+      SELECT latitude, longitude, INITCAP(city) AS city, COALESCE(deposits, 0) AS weight
+        FROM institution_branch_deposits
+       WHERE institution_id = ${institutionId} AND year = (SELECT MAX(year) FROM institution_branch_deposits WHERE institution_id = ${institutionId})
+         AND latitude IS NOT NULL AND longitude IS NOT NULL
+         AND (SELECT COUNT(DISTINCT state) FROM institution_branch_deposits
+               WHERE institution_id = ${institutionId} AND year = (SELECT MAX(year) FROM institution_branch_deposits WHERE institution_id = ${institutionId}) AND state IS NOT NULL)
+             BETWEEN 1 AND ${LOCAL_MAP_MAX_STATES}`,
   ]);
-  const points =
-    byState.length > 0 && byState.length <= LOCAL_MAP_MAX_STATES
-      ? await sql<OfficePoint[]>`
-          SELECT latitude, longitude, INITCAP(city) AS city, COALESCE(deposits, 0) AS weight
-            FROM institution_branch_deposits
-           WHERE institution_id = ${institutionId} AND year = ${latestYear}
-             AND latitude IS NOT NULL AND longitude IS NOT NULL`
-      : [];
+  if (byYear.length === 0) return getCreditUnionFootprint(institutionId);
+  const latestYear = Number(byYear[byYear.length - 1].year);
   // The metro shares and the zoomed map need nothing from each other, so they are read together
   // (findings/2026-12-16-branch-footprint-uncached-chain.md).
   const [marketsWithShares, localMap] = await Promise.all([

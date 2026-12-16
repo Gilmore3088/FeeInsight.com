@@ -1,4 +1,5 @@
 import { sql } from "./connection";
+import { sodCountyCodes } from "./sod-keys";
 import { activeInstitutionFilter } from "./fee-stats";
 import { cityKey, foldCitySpellings, placesInFold, sameCitySpellings, type StatePlace } from "@/lib/geo/city-names";
 
@@ -74,7 +75,7 @@ export async function hqPlacesInBranchCounties(sodYear: number, countyFips: stri
   const rows = (await sql`
     WITH branch_places AS (
       SELECT DISTINCT b.state, UPPER(b.city) AS city FROM institution_branch_deposits b
-       WHERE b.year = ${sodYear} AND b.county_fips::text = ANY(${countyFips}) AND b.city IS NOT NULL AND b.city <> ''
+       WHERE b.year = ${sodYear} AND b.county_fips = ANY(${sodCountyCodes(countyFips)}::int[]) AND b.city IS NOT NULL AND b.city <> ''
     )
     SELECT 'branch' AS kind, state, city FROM branch_places
     UNION ALL

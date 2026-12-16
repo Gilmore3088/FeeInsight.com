@@ -9,6 +9,7 @@ import { nameIsFragment } from "@/lib/agents/knox/cutoff-shape";
 import { institutionDisplayName } from "@/lib/institution-display-name";
 import { quoteNamesOtherFee, quoteNamesOwnFee, quoteStatesFigure } from "@/lib/custom-report/evidence";
 import { catalogExcerpt } from "./account-lineup";
+import { sodCertNumber, sodCountyCodes } from "./sod-keys";
 
 /**
  * Live data for an automatic Competitive Fee Position Report: the institution, its local
@@ -212,7 +213,8 @@ async function loadMarketCounties(subject: {
   state_code: string | null;
   city: string | null;
 }): Promise<MarketCountyRow[]> {
-  const fdicCert = subject.charter_type === "credit_union" ? null : subject.cert_number;
+  // Compared as the integer the branch rows store, so the (cert, year) index applies.
+  const fdicCert = subject.charter_type === "credit_union" ? null : sodCertNumber(subject.cert_number);
   // The headquarters city's branch spellings, folded (#2092): "SAINT PETERSBURG" on the record
   // still finds the branches filed under "ST. PETERSBURG".
   const hqSpellings = subject.city && subject.state_code ? await branchCitySpellings(subject.city, subject.state_code) : [];
@@ -222,7 +224,7 @@ async function loadMarketCounties(subject: {
       SELECT b.county_fips::text AS county_fips, b.year, MIN(b.city) AS city, MIN(b.state) AS state,
              SUM(COALESCE(b.deposits, 0)) AS deposits
       FROM institution_branch_deposits b, latest
-      WHERE ${fdicCert}::text IS NOT NULL AND b.cert::text = ${fdicCert}::text
+      WHERE ${fdicCert}::int IS NOT NULL AND b.cert = ${fdicCert}::int
         AND b.year = latest.y AND b.county_fips IS NOT NULL
       GROUP BY b.county_fips, b.year
     ),
@@ -288,7 +290,7 @@ export async function getLocalMarketMembers(institutionId: number): Promise<Loca
     WITH branches AS (
       SELECT b.institution_id, b.state, UPPER(b.city) AS city, COALESCE(b.deposits, 0) AS deposits
       FROM institution_branch_deposits b
-      WHERE b.year = ${sodYear} AND b.county_fips::text = ANY(${countyFips})
+      WHERE b.year = ${sodYear} AND b.county_fips = ANY(${sodCountyCodes(countyFips)}::int[])
     ),
     rivals AS (
       SELECT institution_id, SUM(deposits) AS deposits FROM branches
@@ -379,7 +381,7 @@ export async function getCustomReportMarketData(institutionId: number): Promise<
     branches AS (
       SELECT b.institution_id, b.state, UPPER(b.city) AS city, COALESCE(b.deposits, 0) AS deposits
       FROM institution_branch_deposits b
-      WHERE b.year = ${sodYear} AND b.county_fips::text = ANY(${countyFips})
+      WHERE b.year = ${sodYear} AND b.county_fips = ANY(${sodCountyCodes(countyFips)}::int[])
     ),
     rivals AS (
       SELECT institution_id, SUM(deposits) AS deposits FROM branches
