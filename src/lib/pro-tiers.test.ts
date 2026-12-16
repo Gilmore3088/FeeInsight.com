@@ -9,6 +9,7 @@ import {
   isProPlan,
   proPriceEnvVar,
   proPriceId,
+  proTier,
   reportedAssetsLabel,
   tierForAssets,
   tierPriceLabel,
@@ -20,13 +21,19 @@ describe("Pro tiers", () => {
     delete process.env.STRIPE_PRO_SMALL_ANNUAL_PRICE_ID;
   });
 
-  it("prices by total assets in thousands: under $500M, $500M to $2B, over $2B", () => {
+  it("prices by total assets in thousands: under $500M, $500M to under $2B, $2B and over", () => {
     expect(tierForAssets(0)).toBe("small");
     expect(tierForAssets(499_999)).toBe("small");
     expect(tierForAssets(500_000)).toBe("mid");
     expect(tierForAssets(1_999_999)).toBe("mid");
     expect(tierForAssets(2_000_000)).toBe("large");
     expect(tierForAssets(4_091_315_000)).toBe("large");
+  });
+
+  it("labels each tier the way it is charged, so exactly $500M and exactly $2B read as the higher tier", () => {
+    expect(proTier(tierForAssets(500_000)!).assetsLabel).toBe("$500M to under $2B in assets");
+    expect(proTier(tierForAssets(2_000_000)!).assetsLabel).toBe("$2B and over in assets");
+    expect(proTier(tierForAssets(499_999)!).assetsLabel).toBe("Under $500M in assets");
   });
 
   it("has no tier when assets are unknown", () => {
@@ -90,8 +97,8 @@ describe("the figures behind an institution's price", () => {
   });
 
   it("puts the figure and its filing beside the tier", () => {
-    expect(assetsDetail("Over $2B in assets", 4_447_362, { reportDate: "2026-06-30", source: "fdic" })).toBe(
-      "Over $2B in assets: $4.44B reported in its Q2 2026 FDIC call report",
+    expect(assetsDetail("$2B and over in assets", 4_447_362, { reportDate: "2026-06-30", source: "fdic" })).toBe(
+      "$2B and over in assets: $4.44B reported in its Q2 2026 FDIC call report",
     );
     expect(assetsDetail("Under $500M in assets", 120_500, null)).toBe("Under $500M in assets: $120M in total assets on file");
   });
