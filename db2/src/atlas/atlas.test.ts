@@ -12,6 +12,7 @@ import {
 } from './cycle.ts';
 import { checkInstitutionList, fileIdOf, magellanStage } from './fetch.ts';
 import { loadSuppliedFiles } from './supplied.ts';
+import { loadSavedKnox } from './knox-from.ts';
 import { sha256 } from '../magellan/store.ts';
 import { fakeWeb } from '../magellan/fakes.test.ts';
 import { checkGates, drops, inputKind, issueDrafts, previousRun, stepDrops } from './gates.ts';
@@ -690,4 +691,35 @@ test('should_fail_rosetta_and_name_each_supplied_file_that_has_no_source_or_date
   assert.equal(r.counts.personSupplied, 1);
   assert.equal(r.counts.suppliedSourceOffSite, 1);
   assert.match(r.note, /docs-cdn\.test is not on the institution's site \(bank200\.test\)/);
+});
+
+test('should_reuse_an_earlier_runs_knox_reads_and_make_no_knox_calls', async () => {
+  const first = setup();
+  const a = await runCycle(first.input);
+  first.ledger.release();
+  const second = setup({ outDir: first.outDir });
+  second.input.knoxFrom = loadSavedKnox(join(first.outDir, 'runs', a.record.runId));
+  const { record } = await runCycle(second.input);
+  second.ledger.release();
+  assert.equal(second.requests.filter((r) => r.system.startsWith('You are Knox')).length, 0);
+  assert.ok(second.requests.some((r) => !r.system.startsWith('You are Knox')), 'Darwin still runs');
+  assert.equal(stage(record, 'knox').status, 'ok');
+  assert.equal(stage(record, 'knox').inputs.reusedFrom, a.record.runId);
+  assert.equal(stage(record, 'knox').spendUsd, 0);
+  assert.deepEqual(record.score.final, a.record.score.final);
+});
+
+test('should_not_reuse_knox_reads_made_with_another_prompt_and_spend_nothing_after', async () => {
+  const first = setup();
+  const a = await runCycle(first.input);
+  first.ledger.release();
+  const saved = loadSavedKnox(join(first.outDir, 'runs', a.record.runId));
+  const second = setup({ outDir: first.outDir });
+  second.input.knoxFrom = { ...saved, prompt: 'knox-prompt-old' };
+  const { record } = await runCycle(second.input);
+  second.ledger.release();
+  assert.equal(second.requests.length, 0);
+  assert.equal(stage(record, 'knox').status, 'failed');
+  assert.match(stage(record, 'knox').failures[0].detail, /knox-prompt-old/);
+  assert.equal(stage(record, 'darwin').status, 'skipped');
 });

@@ -109,6 +109,16 @@ Every text id must name one document. If an id is used twice (two texts, or a te
 file), Rosetta reads only the first and the stage fails, so no fee is filed under the wrong
 document.
 
+## Reusing an earlier run's Knox reads
+When a later stage fails after Knox has been paid for (Oregon run 3: the provider's account usage
+limit refused Darwin's calls, so 2,630 of 3,312 fees went unchecked), `--knox-from <earlier run
+folder>` finishes the cycle without paying Knox again. Atlas reads that run's `knox-records.json`
+and `knox-report.json` (`src/atlas/knox-from.ts`) and uses them only when they are exactly this
+cycle's reads: the same Knox prompt and fee-page picker, and the same documents, both ways (a
+stored file's id comes from its bytes). Anything else fails the Knox stage, so Darwin is skipped
+and nothing more is spent. The Knox stage records `reusedFrom` and makes no calls; Magellan,
+Rosetta, Darwin, Deming and Hamilton run as usual.
+
 ## Money
 One cycle uses one model wrapper over one ledger file, so Magellan, Knox and Darwin share the
 cap and pause point James approved (the figures are in `docs/model-wrapper.md`). The cycle also has its own budget (`--budget-usd`, at
