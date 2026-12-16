@@ -10,7 +10,11 @@ export interface DataRoomCounts {
   liveInstitutions: number;
   liveFees: number;
   liveRateFees: number;
-  /** Live dollar fees at institutions marked inactive or with a closed date (#1200). */
+  /**
+   * Live dollar fees at institutions that no longer operate (#1200): exactly the rows Hamilton's
+   * closed-institution takedown selects (`closedInstitutionSql`), so 'dormant' (a quiet website,
+   * not a closed bank) is not counted.
+   */
   closedInstitutionFees: number;
   closedInstitutions: number;
   /** Institutions whose city is exactly 15 characters, the cut-off width (#1213); some are real names. */
@@ -39,13 +43,20 @@ export async function countCatalogFees(institutionId: number, db: SqlTag = sql):
 /** The Atlas source field width that cut city names ("Colorado Spring"). */
 export const CITY_CUT_WIDTH = 15;
 
+/**
+ * Counts closed institutions with the takedown's own rule (`closedInstitutionSql("inst")` in
+ * hamilton/closed-institution.ts; a test holds the two equal). It used `status <> 'active'`, which
+ * also counted 'dormant' banks: on Dec 13 the Sunday email asked James to decide on "16 live fees
+ * at 1 closed institution", and that institution was Stock Yards Bank & Trust, open and FDIC-insured
+ * (cert 258), marked dormant because its website refused our fetches.
+ */
 export async function readDataRoomCounts(db: SqlTag = sql): Promise<DataRoomCounts> {
   const [row] = await db<Record<string, number>[]>`
     WITH closed AS (
       SELECT pc.institution_id
         FROM published_fee_catalog pc
         JOIN institution_sources inst ON inst.id = pc.institution_id
-       WHERE COALESCE(inst.status, 'active') <> 'active' OR inst.closed_date IS NOT NULL
+       WHERE (inst.status = 'inactive' OR inst.closed_date IS NOT NULL)
     )
     SELECT
       (SELECT COUNT(DISTINCT institution_id) FROM published_fee_catalog)::int AS live_institutions,

@@ -91,7 +91,10 @@ export function sundayTasks(input: SundayEmailInputs): { tasks: SundayTask[]; un
     if (input.dataRoom.closedInstitutionFees > 0) {
       tasks.push({
         kind: "decision",
-        title: `Decide on ${plural(input.dataRoom.closedInstitutionFees, "live fee")} at ${plural(input.dataRoom.closedInstitutions, "closed institution")} (#1200)`,
+        // The takedown was decided on Oct 13 (#1230) and runs in Hamilton's publish step. Fees
+        // still counted here mean that step has not run since the bank closed (the old pipeline
+        // is paused), so the choice left is whether to run it now.
+        title: `Take down ${plural(input.dataRoom.closedInstitutionFees, "live fee")} at ${plural(input.dataRoom.closedInstitutions, "closed institution")}? Hamilton's publish step does it and has not run since they closed (#1200)`,
         minutes: MINUTES_PER_DECISION,
         href: "https://github.com/Gilmore3088/FeeInsight.com/issues/1200",
       });

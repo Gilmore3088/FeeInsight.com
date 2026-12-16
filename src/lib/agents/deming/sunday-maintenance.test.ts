@@ -32,7 +32,7 @@ describe("Sunday maintenance email (#1104)", () => {
     expect(email.rolledOver).toBe(0);
     expect(email.lines[0]).toBe("This week: 4 tasks, about 17 minutes.");
     expect(email.lines[1]).toContain('Fee names to label (2 names, about 2 minutes): "Zipper Bags" (25 banks); "Stop Payment Cancellation" (4 banks).');
-    expect(email.lines.join("\n")).toContain("Decide on 490 live fees at 22 closed institutions (#1200)");
+    expect(email.lines.join("\n")).toContain("Take down 490 live fees at 22 closed institutions? Hamilton's publish step does it and has not run since they closed (#1200)");
     // The city repair was decided (#1213) and runs daily: no longer a task for James.
     expect(email.lines.join("\n")).not.toContain("#1213");
     expect(email.lines.join("\n")).toContain("/admin/answer-key");
