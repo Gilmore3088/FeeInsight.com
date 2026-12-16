@@ -34,6 +34,15 @@ export interface ReadBudget {
   optional<T>(read: ReadOperation<T>, label: string, fallback: T): Promise<T>;
   /** Whether any optional read fell back, so a cached page can expire early (shortenPageLife). */
   failed(): boolean;
+  /** How long each read took so far, in start order, so a slow render can name its slow read. */
+  timings(): ReadTiming[];
+}
+
+/** One read's time: "pending" when it had not settled when asked, "deadline" when the budget ran out first. */
+export interface ReadTiming {
+  label: string;
+  ms: number;
+  outcome: "ok" | "error" | "deadline" | "pending";
 }
 
 export type ReadOperation<T> = Promise<T> | (() => Promise<T>);
@@ -56,6 +65,7 @@ export function createReadBudget(totalMs: number, logPrefix: string, now: () => 
   let fellBack = false;
   const abandoned = new WeakSet<Promise<unknown>>();
   const pending = new Map<Promise<unknown>, string>();
+  const timed: { label: string; start: number; end: number | null; outcome: ReadTiming["outcome"] }[] = [];
 
   function retain(read: Promise<unknown>, label: string): void {
     if (!pending.has(read) || abandoned.has(read) || !onAbandoned) return;
@@ -80,6 +90,14 @@ export function createReadBudget(totalMs: number, logPrefix: string, now: () => 
     let read: Promise<T>;
     try { read = typeof operation === "function" ? operation() : operation; }
     catch (error) { return Promise.reject(error).catch(failed); }
+    const timing = { label, start: now(), end: null as number | null, outcome: "pending" as ReadTiming["outcome"] };
+    timed.push(timing);
+    const settle = (outcome: ReadTiming["outcome"]) => {
+      if (timing.end !== null) return;
+      timing.end = now();
+      timing.outcome = outcome;
+    };
+    void read.then(() => settle("ok"), () => settle("error"));
     // A read that settles after the deadline must not surface as an unhandled rejection.
     if (onAbandoned && !pending.has(read)) pending.set(read, label);
     void read.then(() => { pending.delete(read); }, () => { pending.delete(read); });
@@ -95,6 +113,7 @@ export function createReadBudget(totalMs: number, logPrefix: string, now: () => 
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         expired = true;
+        settle("deadline");
         reject(new ReadDeadlineError(label, totalMs));
       }, left);
     });
@@ -113,5 +132,14 @@ export function createReadBudget(totalMs: number, logPrefix: string, now: () => 
     });
   }
 
-  return { remaining, required, optional, failed: () => fellBack };
+  function timings(): ReadTiming[] {
+    const at = now();
+    return timed.map(({ label, start, end, outcome }) => ({
+      label,
+      ms: Math.max(0, (end ?? at) - start),
+      outcome,
+    }));
+  }
+
+  return { remaining, required, optional, failed: () => fellBack, timings };
 }

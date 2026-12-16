@@ -112,6 +112,7 @@ const InstitutionProfilePage = async (p: ReturnType<typeof props>) =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
   shortenPageLife.mockClear();
   // A fresh id per test: the page's reads are memoized per institution id.
   id += 1;
@@ -166,7 +167,7 @@ describe("institution page with a database that never answers (#1919)", () => {
     expect(shortenPageLife).toHaveBeenCalled();
   });
 
-  it("does not start later optional sections after financial context exhausts the shared budget", async () => {
+  it("starts every section's read together, so one slow read leaves the others their whole budget", async () => {
     const { getComparableMarketIndexCached } = await import("@/lib/data-store/public-cached-reads");
     const { sampleReportAvailable } = await import("@/lib/custom-report/sample-report");
     vi.mocked(getComparableMarketIndexCached).mockClear();
@@ -177,14 +178,16 @@ describe("institution page with a database that never answers (#1919)", () => {
       source_url: "https://www.wafdbank.com/fees", source_document_id: 1, conditions: null }]);
     db.financials.mockImplementation(hanging);
     const page = InstitutionProfilePage(props(String(id)));
+    // Before any time passes, every read has started: none waits for the hanging one.
+    await vi.advanceTimersByTimeAsync(0);
+    for (const read of [db.fees, db.rateFees, db.financials, db.branchFootprint, db.complaints, db.holdingCompany,
+      db.enforcement, db.regulator, vi.mocked(sampleReportAvailable)]) expect(read).toHaveBeenCalledTimes(1);
+    expect(getComparableMarketIndexCached).toHaveBeenCalledTimes(3);
     await vi.advanceTimersByTimeAsync(PAGE_READ_BUDGET_MS);
     expect(await page).toBeTruthy();
-    expect(db.fees).toHaveBeenCalledTimes(1);
-    expect(db.rateFees).toHaveBeenCalledTimes(1);
-    expect(db.financials).toHaveBeenCalledTimes(1);
-    for (const read of [db.branchFootprint, db.complaints, db.holdingCompany, db.enforcement, db.regulator,
-      vi.mocked(getComparableMarketIndexCached), vi.mocked(sampleReportAvailable)]) expect(read).not.toHaveBeenCalled();
+    // The hanging read still marks the render as degraded, so it is cached for a minute.
     expect(shortenPageLife).toHaveBeenCalled();
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("financial context 15000 ms (deadline)"));
   });
 
   it("falls back to plain metadata instead of holding the page when the institution read hangs", async () => {

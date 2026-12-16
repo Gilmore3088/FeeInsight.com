@@ -71,7 +71,7 @@ import { ProfileHero, type HeroFact } from "./profile-hero";
 import { SERIF } from "./profile-serif";
 import { profileSerif } from "./profile-serif-font";
 import { createPublicReadBudget as createReadBudget } from "@/lib/public-read-budget";
-import { degradedMetadata, METADATA_READ_BUDGET_MS, PAGE_READ_BUDGET_MS } from "./profile-budget";
+import { degradedMetadata, METADATA_READ_BUDGET_MS, PAGE_READ_BUDGET_MS, renderClock, slowRenderLine } from "./profile-budget";
 import "./profile.css";
 import { shortenPageLife } from "@/lib/data-store/public-read-cache";
 import { FeeAlertIsland, FreeOnly, HamiltonLink, ProFinancialProfile, ProOnly } from "./viewer-islands";
@@ -175,6 +175,7 @@ export async function InstitutionProfile({ id }: { id: string }) {
   const instId = parseInt(id, 10);
   if (Number.isNaN(instId)) notFound();
 
+  const elapsed = renderClock();
   const budget = createReadBudget(PAGE_READ_BUDGET_MS, "Institution page");
   const inst = await budget.required(() => getPublicInstitutionForPage(instId), "institution");
   if (!inst) notFound();
@@ -183,48 +184,100 @@ export async function InstitutionProfile({ id }: { id: string }) {
   const shouldLoadPipelineEvidence =
     catalogVisibleFeeCount === 0 &&
     Boolean(inst.fee_schedule_url || inst.latest_source_status || (inst.latest_extracted_fee_count ?? 0) > 0);
+  const stateCode = inst.state_code && STATE_NAMES[inst.state_code] ? inst.state_code : null;
+  const district = inst.fed_district && DISTRICT_NAMES[inst.fed_district] ? inst.fed_district : null;
 
-  const [visibleFees, rateFees, evidence, financials, peerSets] = await Promise.all([
-    catalogVisibleFeeCount > 0 ? budget.required(() => getVisibleFeesForPage(instId), "fees") : Promise.resolve([]),
-    budget.required(() => getRateFeesForPage(instId), "rate fees"),
-    shouldLoadPipelineEvidence
-      ? budget.optional(() => getInstitutionFeeScheduleEvidence(instId), "fee evidence", null)
-      : Promise.resolve(null),
-    budget.optional(
-      () => getFinancialsByInstitution(instId, FINANCIAL_HISTORY_QUARTERS * FINANCIAL_SOURCES_PER_QUARTER),
-      "financial context",
-      [],
-    ),
-    // The default peer set; another set (?peers=) is read in the browser (peer-explorer-island.tsx).
-    budget.optional(() => getInstitutionPeerSetsCached(instId, null), "peer sets", null),
-  ]);
-  const peerExplorerSet = peerSets
-    ? await budget.optional(
-        () => getPeerExplorerSetCached(instId, peerSets.selectedFilters, isHomeMetroKey(peerSets.selected.key)),
-        "peer explorer",
-        null,
-      )
-    : null;
+  // Every read that needs only the institution starts now, together. They used to run in five
+  // rounds (fees, then the peer explorer, then the public records, then the medians, then the
+  // cohort and sample), so a render waited for each round's slowest read in turn, and a stall in an
+  // early round used up the shared budget before the later sections had started
+  // (findings/2026-12-14-institution-page-reads-in-rounds.md). Only the peer explorer (it needs the
+  // peer set) and the fee share cohort (it needs the newest call report) still wait for another
+  // read. The required fee reads start first, so on a busy pool they are queued first.
+  const feesRead =
+    catalogVisibleFeeCount > 0 ? budget.required(() => getVisibleFeesForPage(instId), "fees") : Promise.resolve([]);
+  const rateFeesRead = budget.required(() => getRateFeesForPage(instId), "rate fees");
+  const evidenceRead = shouldLoadPipelineEvidence
+    ? budget.optional(() => getInstitutionFeeScheduleEvidence(instId), "fee evidence", null)
+    : Promise.resolve(null);
+  const financialsRead = budget.optional(
+    () => getFinancialsByInstitution(instId, FINANCIAL_HISTORY_QUARTERS * FINANCIAL_SOURCES_PER_QUARTER),
+    "financial context",
+    [],
+  );
+  // The default peer set; another set (?peers=) is read in the browser (peer-explorer-island.tsx).
+  const peerSetsRead = budget.optional(() => getInstitutionPeerSetsCached(instId, null), "peer sets", null);
+  const peerExplorerRead = peerSetsRead.then((peerSets) =>
+    peerSets
+      ? budget.optional(
+          () => getPeerExplorerSetCached(instId, peerSets.selectedFilters, isHomeMetroKey(peerSets.selected.key)),
+          "peer explorer",
+          null,
+        )
+      : null,
+  );
 
   // Call-report history and its asset-size cohort are public filings, read for every visitor
   // through cached reads, for the overview, financial performance and the connected panel (James's
   // brief, Oct 18). Peer ranks, peer medians and the regulatory watch stay Pro, read per request by
   // ProFinancialProfile, never here: this page is cached for every visitor. The branch footprint,
   // complaints, enforcement and holding company are public records every visitor sees.
-  const [financialHistory, callItems, footprint, complaints, holdingCompany, enforcement, regulator, marketPosition] =
-    await Promise.all([
-      budget.optional(() => getInstitutionFinancialHistoryCached(instId), "financial history", []),
-      budget.optional(() => getInstitutionCallItemHistoryCached(instId), "call-report lines", []),
-      budget.optional(() => getBranchFootprint(instId), "branch footprint", null),
-      budget.optional(() => getComplaintTrend(instId), "complaint trend", null),
-      budget.optional(() => getHoldingCompanyProfile(instId), "holding company", null),
-      budget.optional(() => getEnforcementRecord(instId), "enforcement actions", null),
-      budget.optional(() => getRegulatorInfo(instId), "regulator info", null),
-      // Deposit market share is FDIC Summary of Deposits data: banks only.
-      inst.charter_type === "credit_union"
-        ? Promise.resolve(null)
-        : budget.optional(() => getMarketPositionCached(instId), "market position", null),
-    ]);
+  const financialHistoryRead = budget.optional(() => getInstitutionFinancialHistoryCached(instId), "financial history", []);
+  const recordsRead = Promise.all([
+    budget.optional(() => getInstitutionCallItemHistoryCached(instId), "call-report lines", []),
+    budget.optional(() => getBranchFootprint(instId), "branch footprint", null),
+    budget.optional(() => getComplaintTrend(instId), "complaint trend", null),
+    budget.optional(() => getHoldingCompanyProfile(instId), "holding company", null),
+    budget.optional(() => getEnforcementRecord(instId), "enforcement actions", null),
+    budget.optional(() => getRegulatorInfo(instId), "regulator info", null),
+    // Deposit market share is FDIC Summary of Deposits data: banks only.
+    inst.charter_type === "credit_union"
+      ? Promise.resolve(null)
+      : budget.optional(() => getMarketPositionCached(instId), "market position", null),
+  ]);
+
+  // Three medians, each built under exactly the eligibility rules this page applies to the
+  // institution's own fees (market-eligibility.ts): the state's (banks and credit unions
+  // headquartered in it), the institution's Fed district's, and the U.S. A business-only fee, or a
+  // CD/IRA, card inactivity or safe deposit service fee filed under another category, is left out
+  // of both sides alike. Read whenever the catalog shows fees; used only when one is verified.
+  const noIndex = [] as IndexEntry[];
+  const indexesRead =
+    catalogVisibleFeeCount > 0
+      ? Promise.all([
+          budget.optional(() => getComparableMarketIndexCached({ kind: "us" }), "national index", noIndex),
+          stateCode
+            ? budget.optional(() => getComparableMarketIndexCached({ kind: "state", code: stateCode }), "state index", noIndex)
+            : Promise.resolve(noIndex),
+          district
+            ? budget.optional(() => getComparableMarketIndexCached({ kind: "district", district }), "district index", noIndex)
+            : Promise.resolve(noIndex),
+        ])
+      : Promise.resolve([noIndex, noIndex, noIndex]);
+
+  // The cohort is the institution's charter and size tier in the quarter of its newest call report.
+  const cohortRead = financialHistoryRead.then((history) => {
+    const newest = selectFinancialsByQuarter(history)[0] ?? null;
+    return newest && inst.charter_type
+      ? budget.optional(
+          () => getFeeShareCohortCached(inst.charter_type, inst.asset_size_tier ?? null, newest.reportDate, newest.source),
+          "fee share cohort",
+          null,
+        )
+      : null;
+  });
+  const sampleRead = budget.optional(() => sampleReportAvailable(), "sample report", false);
+
+  const [visibleFees, rateFees, evidence, financials, peerSets, peerExplorerSet] = await Promise.all([
+    feesRead,
+    rateFeesRead,
+    evidenceRead,
+    financialsRead,
+    peerSetsRead,
+    peerExplorerRead,
+  ]);
+  const [financialHistory, [callItems, footprint, complaints, holdingCompany, enforcement, regulator, marketPosition]] =
+    await Promise.all([financialHistoryRead, recordsRead]);
 
   const verifiedFees = visibleFees.filter(isVerifiedFee);
   const catalogRows = [...toDisplayFees(visibleFees), ...toRateDisplayFees(rateFees)];
@@ -239,25 +292,8 @@ export async function InstitutionProfile({ id }: { id: string }) {
     pipelineUnderReview,
   );
 
-  // Three medians, each built under exactly the eligibility rules this page applies to the
-  // institution's own fees (market-eligibility.ts): the state's (banks and credit unions
-  // headquartered in it), the institution's Fed district's, and the U.S. A business-only fee, or a
-  // CD/IRA, card inactivity or safe deposit service fee filed under another category, is left out
-  // of both sides alike.
-  const stateCode = inst.state_code && STATE_NAMES[inst.state_code] ? inst.state_code : null;
-  const district = inst.fed_district && DISTRICT_NAMES[inst.fed_district] ? inst.fed_district : null;
   const hasFees = verifiedFees.length > 0;
-  const [nationalIndex, stateIndex, districtIndex] = hasFees
-    ? await Promise.all([
-        budget.optional(() => getComparableMarketIndexCached({ kind: "us" }), "national index", [] as IndexEntry[]),
-        stateCode
-          ? budget.optional(() => getComparableMarketIndexCached({ kind: "state", code: stateCode }), "state index", [] as IndexEntry[])
-          : Promise.resolve([] as IndexEntry[]),
-        district
-          ? budget.optional(() => getComparableMarketIndexCached({ kind: "district", district }), "district index", [] as IndexEntry[])
-          : Promise.resolve([] as IndexEntry[]),
-      ])
-    : [[] as IndexEntry[], [] as IndexEntry[], [] as IndexEntry[]];
+  const [nationalIndex, stateIndex, districtIndex] = hasFees ? await indexesRead : [noIndex, noIndex, noIndex];
 
   const usable = (entry: IndexEntry) => entry.median_amount != null && entry.institution_count >= MIN_INSTITUTIONS_FOR_MEDIAN;
   const feeBenchmarks: FeeBenchmarks = {};
@@ -360,18 +396,8 @@ export async function InstitutionProfile({ id }: { id: string }) {
   const newestRecord = historyFinancials[0] ?? null;
   const terms = feeIncomeTerms(newestRecord?.source ?? (ledger.filer === "credit_union" ? "ncua" : "fdic"));
   const sizeRange = segmentLabel?.split(", ")[1] ?? null;
-  const [cohortRows, sampleLive] = await Promise.all([
-    newestRecord && inst.charter_type
-      ? budget.optional(
-          () => getFeeShareCohortCached(inst.charter_type, inst.asset_size_tier ?? null, newestRecord.reportDate, newestRecord.source),
-          "fee share cohort",
-          null,
-        )
-      : Promise.resolve(null),
-    showHamiltonBand || sparse
-      ? budget.optional(() => sampleReportAvailable(), "sample report", false)
-      : Promise.resolve(false),
-  ]);
+  const [cohortRows, sampleAvailable] = await Promise.all([cohortRead, sampleRead]);
+  const sampleLive = (showHamiltonBand || sparse) && sampleAvailable;
   const cohort = buildCohortDistribution(cohortRows, instId);
   const cohortName = cohort ? cohortLabel(inst.charter_type === "credit_union" ? "credit_union" : "bank", sizeRange) : null;
   const sampleHref = sampleLive ? "/reports/sample-competitive-fee-position" : null;
@@ -419,6 +445,8 @@ export async function InstitutionProfile({ id }: { id: string }) {
 
   // A render with a failed read is cached for a minute, not a day, so a database blip never
   // pins a profile with missing sections (#1572).
+  const slowLine = slowRenderLine(instId, elapsed(), budget.timings());
+  if (slowLine) console.warn(slowLine);
   if (budget.failed()) await shortenPageLife();
 
   return (
