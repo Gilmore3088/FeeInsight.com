@@ -44,3 +44,19 @@ jobs:
           echo "One message: HTTP $s2"
           if [ "$s2" != "200" ]; then echo "Error type: $(jq -r '.error.type // "none"' /tmp/or.json) code: $(jq -r '.error.code // "none"' /tmp/or.json)"; echo "Error says: $(jq -r '.error.message // ""' /tmp/or.json | cut -c1-200)"; fi
           if [ "$s1" = "200" ] && [ "$s2" = "200" ]; then echo "RESULT: key works and calls go through"; else echo "RESULT: key or account has a problem"; exit 1; fi
+      - name: Check the Gemini key
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "RESULT: secret GEMINI_API_KEY is missing"; exit 1; fi
+          echo "Secret is set (${#GEMINI_API_KEY} characters)."
+          G=https://generativelanguage.googleapis.com/v1beta
+          s1=$(curl -s -o /tmp/gm.json -w '%{http_code}' "$G/models?pageSize=1000" -H "x-goog-api-key: $GEMINI_API_KEY")
+          echo "List models: HTTP $s1"
+          if [ "$s1" = "200" ]; then echo "DB2's model gemini-3.8-flash listed: $(jq -r '[.models[].name] | index("models/gemini-3.8-flash") != null' /tmp/gm.json)"; fi
+          s2=$(curl -s -o /tmp/gr.json -w '%{http_code}' "$G/models/gemini-3.8-flash:generateContent" \
+            -H "x-goog-api-key: $GEMINI_API_KEY" -H "content-type: application/json" \
+            -d '{"contents":[{"parts":[{"text":"hi"}]}],"generationConfig":{"maxOutputTokens":16}}')
+          echo "One message: HTTP $s2"
+          if [ "$s2" != "200" ]; then echo "Error status: $(jq -r '.error.status // "none"' /tmp/gr.json)"; echo "Error says: $(jq -r '.error.message // ""' /tmp/gr.json | cut -c1-200)"; fi
+          if [ "$s1" = "200" ] && [ "$s2" = "200" ]; then echo "RESULT: key works and calls go through"; else echo "RESULT: key or account has a problem"; exit 1; fi
