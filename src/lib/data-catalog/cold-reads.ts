@@ -91,6 +91,94 @@ export function missingColdValue(value: unknown): boolean {
   return !Number.isFinite(Number(value));
 }
 
+/** One file's rows for one set of line items, checked and decoded once per server (see coldFileIndex). */
+interface ColdFileIndex {
+  /** Every row that passed the file and measure checks, in file order; null where the value is missing. */
+  entries: Array<{ institutionId: string; row: ColdCallRow | null }>;
+  /** Positions in `entries` for each institution. */
+  byInstitution: Map<string, number[]>;
+}
+
+/** Decoded files this server holds, newest use last; each is a few thousand small rows. */
+const COLD_INDEX_LIMIT = 16;
+const coldIndexes = new Map<string, Promise<ColdFileIndex>>();
+
+/** Test hook: forget every decoded file. */
+export function clearColdFileIndexes(): void {
+  coldIndexes.clear();
+}
+
+function buildColdFileIndex(bytes: Uint8Array, file: ColdFileRef, keys: readonly string[]): ColdFileIndex {
+  const wanted = new Set(keys);
+  // Item keys are [a-z0-9_] (queryData's schema), so the quoted key is a safe substring test.
+  const needles = keys.map((key) => JSON.stringify(key));
+  const decoded = decodeColdFile(bytes, {
+    expected: { sha256: file.sha256, rowCount: file.rowCount },
+    lineFilter: (line) => needles.some((needle) => line.includes(needle)),
+  });
+  const entries: ColdFileIndex["entries"] = [];
+  const byInstitution = new Map<string, number[]>();
+  for (const row of decoded.rows) {
+    if (!wanted.has(String(row.item_key))) continue;
+    const measure = ncuaCallMeasure(String(row.item_key));
+    // Index provenance also constrains each decoded row; a checksum alone proves integrity,
+    // not that the file contains the indexed publisher and quarter.
+    if (row.source !== file.source || row.report_date !== file.period) continue;
+    if (measure && (row.source !== "ncua" || row.item_code !== measure.code || row.unit !== measure.storedUnit || row.period_basis !== measure.periodBasis)) continue;
+    const institutionId = String(row.institution_id);
+    const positions = byInstitution.get(institutionId) ?? [];
+    positions.push(entries.length);
+    byInstitution.set(institutionId, positions);
+    // A missing figure is not a reported zero, for every line item, curated or generic (#2315).
+    if (missingColdValue(row.value)) {
+      entries.push({ institutionId, row: null });
+      continue;
+    }
+    entries.push({
+      institutionId,
+      row: {
+        institution_id: Number(row.institution_id),
+        source: String(row.source),
+        report_date: String(row.report_date),
+        item_code: String(row.item_code),
+        item_key: String(row.item_key),
+        item_description: row.item_description == null ? null : String(row.item_description),
+        schedule: row.schedule == null ? null : String(row.schedule),
+        value: Number(row.value),
+        unit: String(row.unit),
+        period_basis: String(row.period_basis),
+        source_url: row.source_url == null ? null : String(row.source_url),
+        fetched_at: row.fetched_at == null ? null : String(row.fetched_at),
+      },
+    });
+  }
+  return { entries, byInstitution };
+}
+
+/**
+ * A file's rows for these line items, downloaded, checked and decoded once per server. A cold file
+ * never changes under its checksum, so the decoded rows stay right for as long as the index row
+ * names that checksum. Before this every institution page downloaded and unzipped two whole FFIEC
+ * quarters to find one bank's five lines, most of the page's processor time
+ * (findings/2026-12-16-cold-call-files-decoded-every-render.md). A file that fails is not kept.
+ */
+function coldFileIndex(file: ColdFileRef, keys: readonly string[], store: ColdStore): Promise<ColdFileIndex> {
+  const memoKey = JSON.stringify([store.bucket, file.objectKey, file.sha256, file.rowCount, file.source, file.period, [...keys].sort()]);
+  const held = coldIndexes.get(memoKey);
+  if (held) {
+    coldIndexes.delete(memoKey);
+    coldIndexes.set(memoKey, held);
+    return held;
+  }
+  const building = store.get(file.objectKey).then((bytes) => buildColdFileIndex(bytes, file, keys));
+  coldIndexes.set(memoKey, building);
+  if (coldIndexes.size > COLD_INDEX_LIMIT) coldIndexes.delete(coldIndexes.keys().next().value as string);
+  building.catch(() => {
+    if (coldIndexes.get(memoKey) === building) coldIndexes.delete(memoKey);
+  });
+  return building;
+}
+
 /**
  * Reads one line item from the given files. A file that fails its checks is reported, not used.
  * A row whose value is missing (null, blank or not a number) is never read as zero (#2315); it is
@@ -104,50 +192,24 @@ export async function readColdCallRows(
   const rows: ColdCallRow[] = [];
   const failed: string[] = [];
   const incomplete: string[] = [];
-  const members = filter.institutionIds ? new Set(filter.institutionIds.map(String)) : null;
   const keys = "itemKeys" in filter ? filter.itemKeys : [filter.itemKey];
-  const wanted = new Set(keys);
-  // Item keys are [a-z0-9_] (queryData's schema), so the quoted key is a safe substring test.
-  const needles = keys.map((key) => JSON.stringify(key));
   for (const file of files) {
-    let missing = 0;
+    let index: ColdFileIndex;
     try {
-      const decoded = decodeColdFile(await store.get(file.objectKey), {
-        expected: { sha256: file.sha256, rowCount: file.rowCount },
-        lineFilter: (line) => needles.some((needle) => line.includes(needle)),
-      });
-      for (const row of decoded.rows) {
-        if (!wanted.has(String(row.item_key))) continue;
-        const measure = ncuaCallMeasure(String(row.item_key));
-        // Index provenance also constrains each decoded row; a checksum alone proves integrity,
-        // not that the file contains the indexed publisher and quarter.
-        if (row.source !== file.source || row.report_date !== file.period) continue;
-        if (measure && (row.source !== "ncua" || row.item_code !== measure.code || row.unit !== measure.storedUnit || row.period_basis !== measure.periodBasis)) continue;
-        if (members && !members.has(String(row.institution_id))) continue;
-        // A missing figure is not a reported zero, for every line item, curated or generic (#2315).
-        if (missingColdValue(row.value)) {
-          missing += 1;
-          continue;
-        }
-        const value = Number(row.value);
-        rows.push({
-          institution_id: Number(row.institution_id),
-          source: String(row.source),
-          report_date: String(row.report_date),
-          item_code: String(row.item_code),
-          item_key: String(row.item_key),
-          item_description: row.item_description == null ? null : String(row.item_description),
-          schedule: row.schedule == null ? null : String(row.schedule),
-          value,
-          unit: String(row.unit),
-          period_basis: String(row.period_basis),
-          source_url: row.source_url == null ? null : String(row.source_url),
-          fetched_at: row.fetched_at == null ? null : String(row.fetched_at),
-        });
-      }
+      index = await coldFileIndex(file, keys, store);
     } catch {
       failed.push(`${file.source} ${file.period}`);
       continue;
+    }
+    // File order, as the rows were archived, whichever members were asked for.
+    const positions = filter.institutionIds
+      ? [...new Set(filter.institutionIds.map(String))].flatMap((id) => index.byInstitution.get(id) ?? []).sort((a, b) => a - b)
+      : index.entries.map((_, at) => at);
+    let missing = 0;
+    for (const at of positions) {
+      const row = index.entries[at].row;
+      if (row) rows.push({ ...row });
+      else missing += 1;
     }
     if (missing > 0) incomplete.push(`${file.source} ${file.period} (${missing} row${missing === 1 ? "" : "s"} missing a value)`);
   }
