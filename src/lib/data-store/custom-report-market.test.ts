@@ -46,7 +46,9 @@ describe("market counties", () => {
     replies.push([{ id: 19, city: "Cincinnati", state_code: "OH", cert_number: "6672", charter_type: "bank" }], []);
     await getLocalMarketMembers(19);
     const county = calls.find((call) => call.text.includes("hq AS ("));
-    expect(county?.values.slice(0, 2)).toEqual(["6672", "6672"]);
+    // Compared as the integer the branch rows store, so the (cert, year) index applies.
+    expect(county?.values.slice(0, 2)).toEqual([6672, 6672]);
+    expect(countyQuery()).toContain("b.cert = ?::int");
   });
 });
 
