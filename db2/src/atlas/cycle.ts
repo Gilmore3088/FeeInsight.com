@@ -258,9 +258,7 @@ export async function runCycle(
   await stage('knox', knoxInputs, async (s) => {
     // A fee on two documents keeps its copy on a publishing document (src/knox/read.ts).
     const publishing = new Set(publishingDocuments(documents).flatMap((i) => i.documents));
-    const k = input.knoxFrom
-      ? reuseKnox(input.knoxFrom, docs, KNOX_PROMPT_VERSION, feePagesVersion)
-      : await knoxStage(ctx, docs, stopped, publishing);
+    const k = input.knoxFrom ? reuseKnox(input.knoxFrom, docs, documents, input.model) : await knoxStage(ctx, docs, stopped, publishing);
     if (input.knoxFrom) s.note = `Knox's reads reused from run ${input.knoxFrom.runId}: no Knox calls`;
     knox = k;
     s.counts = k.counts;
@@ -270,7 +268,8 @@ export async function runCycle(
       caseFees: writeJson(stageDir, 'knox-case-fees.json', toLines(k.records.filter(isCase))),
       records: writeJson(stageDir, 'knox-records.json', k.records),
       report: writeJson(stageDir, 'knox-report.json',
-        { runId, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion, model: input.model, documents: k.documents }),
+        { runId, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion, model: input.model, documents: k.documents,
+          ...(input.knoxFrom ? { reusedFrom: input.knoxFrom.runId } : {}) }),
     };
   });
   const knoxOut = knox as KnoxOut | null;

@@ -112,12 +112,23 @@ document.
 ## Reusing an earlier run's Knox reads
 When a later stage fails after Knox has been paid for (Oregon run 3: the provider's account usage
 limit refused Darwin's calls, so 2,630 of 3,312 fees went unchecked), `--knox-from <earlier run
-folder>` finishes the cycle without paying Knox again. Atlas reads that run's `knox-records.json`
-and `knox-report.json` (`src/atlas/knox-from.ts`) and uses them only when they are exactly this
-cycle's reads: the same Knox prompt and fee-page picker, and the same documents, both ways (a
-stored file's id comes from its bytes). Anything else fails the Knox stage, so Darwin is skipped
-and nothing more is spent. The Knox stage records `reusedFrom` and makes no calls; Magellan,
-Rosetta, Darwin, Deming and Hamilton run as usual.
+folder>` finishes the cycle without paying Knox again. Atlas reads that run's record
+(`<folder>.json`), `knox-records.json`, `knox-report.json` and `documents.json`
+(`src/atlas/knox-from.ts`) and uses the reads only when they are exactly what this cycle's Knox
+would read:
+- that run's Knox stage was `ok` and read every document it lists (none "not read");
+- the same model, Knox prompt, fee-page picker, converter and quote check;
+- the same documents, both ways, with the same text. A stored file's id comes from its bytes, so
+  the same id is the same file. Any other document needs the same source hash in the earlier
+  report (written since this change); an older report passes only casebook texts, which are
+  scored apart and never published;
+- the same publishing documents per institution, since Knox keeps a fee printed on two documents
+  on the publishing one.
+
+The run, model and version checks run before anything else, so a refusal spends nothing. Magellan
+and Rosetta still run first (Magellan may spend a few cents); if a page changed since, the document
+check fails the Knox stage, Darwin is skipped and nothing more is spent. The Knox stage and its
+report record `reusedFrom` and make no calls.
 
 ## Money
 One cycle uses one model wrapper over one ledger file, so Magellan, Knox and Darwin share the

@@ -715,7 +715,7 @@ test('should_not_reuse_knox_reads_made_with_another_prompt_and_spend_nothing_aft
   first.ledger.release();
   const saved = loadSavedKnox(join(first.outDir, 'runs', a.record.runId));
   const second = setup({ outDir: first.outDir });
-  second.input.knoxFrom = { ...saved, prompt: 'knox-prompt-old' };
+  second.input.knoxFrom = { ...saved, versions: { ...saved.versions, knoxPrompt: 'knox-prompt-old' } };
   const { record } = await runCycle(second.input);
   second.ledger.release();
   assert.equal(second.requests.length, 0);

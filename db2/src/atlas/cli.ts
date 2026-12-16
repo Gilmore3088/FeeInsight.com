@@ -9,8 +9,7 @@
 // (<dir>/<institutionId>/<file>, listed in <dir>/manifest.json with source address and date;
 // src/atlas/supplied.ts). They go through Rosetta, Knox and Darwin like fetched files, labelled
 // person_supplied.
-// --knox-from reuses an earlier run's Knox reads (src/atlas/knox-from.ts) when they are this
-// cycle's: same Knox prompt, fee-page picker and documents. Knox makes no calls; Darwin on runs.
+// --knox-from reuses an earlier run's Knox reads when they are this cycle's (src/atlas/knox-from.ts).
 // With --institutions, Magellan runs first: it finds and fetches each institution's sources
 // under robots.txt, with a User-Agent that names the operator's --contact, and Rosetta converts
 // its current stored files with the stored texts. Without it, nothing is fetched.
@@ -35,7 +34,7 @@ import {
 } from './cycle.ts';
 import { checkInstitutionList, magellanStage } from './fetch.ts';
 import { loadSuppliedFiles } from './supplied.ts';
-import { loadSavedKnox } from './knox-from.ts';
+import { loadSavedKnox, savedKnoxProblems } from './knox-from.ts';
 import type { FetchStage, StoredText } from './record.ts';
 
 const { values } = parseArgs({ options: {
@@ -103,6 +102,8 @@ if (values['supplied-files'] && !values.institutions) {
 }
 const supplied = values['supplied-files'] ? loadSuppliedFiles(values['supplied-files'], now(), list) : undefined;
 const knoxFrom = values['knox-from'] ? loadSavedKnox(values['knox-from']) : undefined;
+const knoxFromProblems = knoxFrom ? savedKnoxProblems(knoxFrom, values.model) : []; // refused before Magellan spends
+if (knoxFromProblems.length) { console.error(`--knox-from: ${knoxFromProblems.join('; ')}`); process.exit(2); }
 const ledger = new FileLedger(values.ledger);
 try {
   const client = cycleClient({
