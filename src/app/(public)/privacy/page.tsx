@@ -1,203 +1,209 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { LEGAL_ENTITY_LINE } from "@/lib/constants";
-import { LEGAL_LINK, LegalList, LegalPage, LegalSection, MailLink } from "@/components/public/legal-page";
+import { LEGAL_LINK, LegalPage, LegalSection, MailLink } from "@/components/public/legal-page";
 import { SESSION_COOKIE } from "@/lib/session-cookie";
 import { READER_COOKIE } from "@/lib/email/subscription-token";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "Fee Insight privacy policy: what we collect, how we use it, who we share it with, and your choices.",
+  description:
+    "Fee Insight privacy policy: what we collect, what Hamilton sends to Anthropic, who can see what, who receives information and how to ask us to delete it.",
 };
 
-const TH = "border-b border-border py-2 pr-4 text-left font-semibold text-ink";
-const TD = "border-b border-border py-2 pr-4 align-top";
+/** Change with any edit to this page's text. */
+const PRIVACY_UPDATED = "December 15, 2026";
 
-const COOKIES: readonly { name: string; what: string; howLong: string }[] = [
-  { name: `${SESSION_COOKIE} cookie`, what: "Keeps you signed in", howLong: "30 days" },
-  {
-    name: `${READER_COOKIE} cookie`,
-    what: "Remembers the email you confirmed for updates, so the free report form doesn’t ask again",
-    howLong: "1 year, or until you unsubscribe",
-  },
-  {
-    name: "Browser storage (not a cookie)",
-    what: "Your light or dark setting, pinned Hamilton questions, reports you added to a list, and a marker so one visit to a page isn’t counted twice",
-    howLong: "Until you clear it",
-  },
+const PROVIDERS: readonly { name: string; href: string; what: string }[] = [
+  { name: "Vercel", href: "https://vercel.com/legal/privacy-policy", what: "hosts the site and provides analytics and logs" },
+  { name: "Supabase", href: "https://supabase.com/privacy", what: "hosts our database" },
+  { name: "Cloudflare", href: "https://www.cloudflare.com/privacypolicy/", what: "stores and delivers certain report files" },
+  { name: "Stripe", href: "https://stripe.com/privacy", what: "handles payments" },
+  { name: "Resend", href: "https://resend.com/legal/privacy-policy", what: "delivers account and report emails" },
+  { name: "MailerLite", href: "https://www.mailerlite.com/legal/privacy-policy", what: "manages mailing lists and tailored updates" },
+  { name: "Anthropic", href: "https://www.anthropic.com/legal/privacy", what: "processes the Hamilton requests described above" },
 ];
 
-const PROVIDERS: readonly { name: string; what: string }[] = [
-  { name: "Vercel", what: "Hosting, page analytics and server logs" },
-  { name: "Supabase", what: "Our database" },
-  { name: "Stripe", what: "Payments" },
-  { name: "Resend", what: "Account and report emails" },
-  { name: "MailerLite", what: "Our mailing list" },
-  { name: "Anthropic", what: "Producing Hamilton’s answers: your questions are sent to Anthropic for that purpose" },
-];
+function Para({ lead, children }: { lead: string; children: ReactNode }) {
+  return (
+    <p className="mt-3">
+      <strong className="text-ink">{lead}</strong> {children}
+    </p>
+  );
+}
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" question="Questions about this policy?">
+    <LegalPage title="Privacy Policy" question="Questions about this policy?" updated={PRIVACY_UPDATED}>
       <p>
-        {LEGAL_ENTITY_LINE} runs feeinsight.com, the Bank Fee Index and Hamilton, and is
-        responsible for the personal information this policy describes. It doesn’t cover other sites we link to.
+        {LEGAL_ENTITY_LINE} runs Fee Insight. This policy explains how we handle personal information on
+        feeinsight.com, in the Bank Fee Index and Hamilton, and through our reports and API. Other sites have their
+        own policies. Our services aren’t directed to children under 13, and account holders must be at least 18.
+      </p>
+      <p>
+        <strong className="text-ink">We don’t sell personal information or use advertising cookies.</strong> Our
+        benchmarks come from published bank and credit union documents and public regulatory data. You can research
+        fees without giving us anyone’s bank account details.
+      </p>
+      <p>
+        <strong className="text-ink">Keep customer and member information out of Fee Insight.</strong> Never send
+        account numbers, individual transactions, banking passwords, Social Security numbers or customer files
+        through Hamilton, forms, uploads or email. Use only figures your institution authorizes you to share.
+      </p>
+      <p>
+        For privacy questions or to report information sent by mistake, email <MailLink />. Tell us when and where
+        you sent it without repeating the sensitive details.
       </p>
 
-      <LegalSection title="The short version">
-        <LegalList>
-          <li>We collect what you give us and basic information about how the site is used.</li>
-          <li>We use it to run Fee Insight, answer you and send what you asked for.</li>
-          <li>
-            We don’t sell your personal information, and we don’t use advertising cookies or cross-site tracking.
-          </li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="What we collect">
-        <LegalList>
-          <li>
-            <strong>Account:</strong> your name, email address and password (stored only as a one-way hash), and
-            optionally your institution, role, state and asset size.
-          </li>
-          <li>
-            <strong>Hamilton:</strong> the questions you ask Hamilton and its answers, saved with your account so
-            you can see your history.
-          </li>
-          <li>
-            <strong>Forms:</strong> when you ask for a report or a demo, send a message or submit a fee source, we
-            keep what you enter, such as your name, email, institution, role, the details of your request and any
-            file or link you send.
-          </li>
-          <li>
-            <strong>Email list:</strong> your email address and choices. Our email providers may record whether an
-            email was opened or a link clicked.
-          </li>
-          <li>
-            <strong>Payments:</strong> Stripe handles payments. We keep your Stripe customer ID, your plan and its
-            payment status, never your card number.
-          </li>
-          <li>
-            <strong>Usage:</strong> pages viewed and features used, recorded by our own event tracking and by
-            Vercel Analytics. Our hosting provider also keeps server logs, including IP address, browser type and
-            time, for security and fixing problems.
-          </li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="Cookies and storage in your browser">
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr>
-                <th className={TH}>Name</th>
-                <th className={TH}>What it does</th>
-                <th className={TH}>How long</th>
-              </tr>
-            </thead>
-            <tbody>
-              {COOKIES.map((c) => (
-                <tr key={c.name}>
-                  <td className={`${TD} font-medium text-ink`}>{c.name}</td>
-                  <td className={TD}>{c.what}</td>
-                  <td className={TD}>{c.howLong}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-3">
-          Vercel Analytics counts visits in total without cookies. We don’t use advertising cookies or
-          cross-site tracking.
-        </p>
-      </LegalSection>
-
-      <LegalSection title="How we use it">
-        <LegalList>
-          <li>Run the Bank Fee Index and Hamilton and keep them working and secure</li>
-          <li>Tailor benchmarks to the institution you tell us about</li>
-          <li>Answer your messages and deliver reports you asked for</li>
-          <li>Process payments and manage your account</li>
-          <li>Send service emails (sign-in, billing, security) and, if you subscribed, updates</li>
-          <li>Understand how the site is used so we can improve it</li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="Who we share it with">
+      <LegalSection title="What happens when you use Hamilton">
         <p>
-          We share personal information only with providers that help us run the Service, and only as much as
-          each needs:
+          We save questions, answers and related sources with your account so you can revisit your work. We also use
+          your institution, peer groups, watchlists and saved analyses to tailor comparisons.
         </p>
-        <ul className="list-disc pl-6 space-y-1.5 mt-2">
-          {PROVIDERS.map((p) => (
-            <li key={p.name}>
-              <strong>{p.name}:</strong> {p.what}
-            </li>
+        <Para lead="AI answers.">
+          When Hamilton uses Anthropic to write an answer, we can send your question, excerpts from earlier
+          exchanges, the institution you selected or named in your profile, relevant peer data and research
+          results. For a price comparison, this can include the fee you’re considering.
+        </Para>
+        <Para lead="Quality checks.">
+          We also keep questions and short answers in service logs. To check accuracy, we may run selected questions
+          again. For these tests, we may send your question and the name of the institution you researched to
+          Anthropic, even if it already processed your question.
+        </Para>
+        <Para lead="Spreadsheet previews.">
+          When you upload a fee spreadsheet, we read it to create a preview. We keep the file name, type, size and
+          preview, including column headings, row labels and figures, even if you never apply them. We don’t save
+          the original spreadsheet. Applying a preview saves the figures you select for later analysis. Use
+          aggregate totals, such as monthly fee income or the number of waivers, and check the file name and labels
+          for personal information before uploading.
+        </Para>
+      </LegalSection>
+
+      <LegalSection title="What colleagues can see">
+        <p>
+          Members of an institution’s workspace can see names, work emails, roles, membership dates, pending
+          invitations and shared peer groups. Your organization may give us your email address to invite you. On a
+          shared API plan, members can see total monthly use and, when more than one person uses the API, call
+          counts by name or email.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="What else we collect and why">
+        <Para lead="Accounts and payments.">
+          We use your name, email, sign-in details and any institution, role, state or asset range you provide to
+          manage access and personalize results. Passwords are stored only as one-way hashes. We may check your work
+          email domain against your institution’s website. Stripe processes payments. We keep your billing
+          identifiers, purchase history, plan and payment status. We don’t store your card number.
+        </Para>
+        <Para lead="Requests and reports.">
+          We use your contact details, organization, messages, links and files to answer questions, arrange demos
+          and deliver reports. We can record which report you requested with your email address even if you don’t
+          subscribe to updates.
+        </Para>
+        <Para lead="Fee sources and corrections.">
+          We record the institution, source link, submitted fees, your role, notes, optional email and IP address to
+          check submissions, prevent abuse and follow up. We may publish verified fees and source links. Our{" "}
+          <Link href="/terms" className={LEGAL_LINK}>Terms</Link> also describe how we may reuse or publish
+          submissions, messages and feedback. Send only public material for review.
+        </Para>
+        <Para lead="Business contacts.">
+          We may collect names, job titles and work emails from banks’ and credit unions’ public websites to identify
+          people who may find our research useful and contact them about Fee Insight. You can ask us to stop.
+        </Para>
+        <Para lead="Email.">
+          We use your email address, preferences, selected state, institutions you follow and reports you request to
+          tailor updates. We and our email providers may record recipients, subject lines, delivery status, opens and
+          clicks to manage delivery and measure interest.
+        </Para>
+      </LegalSection>
+
+      <LegalSection title="Site activity, cookies and browser storage">
+        <p>
+          We measure page views, report requests and plan selections to improve the site. Vercel Web Analytics
+          measures visits without cookies. We may record campaign details, the page where you arrived and the
+          referring website, and link them to a form you submit to learn which links led to requests.
+        </p>
+        <p className="mt-3">
+          For security, troubleshooting and usage limits, we log request times, pages, browser details, IP addresses
+          or codes derived from them, outcomes and, where relevant, account, organization and API key identifiers.
+        </p>
+        <Para lead="Cross-site tracking.">
+          We don’t track you across unrelated websites or use third parties to do so, whether or not your browser
+          sends a Do Not Track signal.
+        </Para>
+        <Para lead="Sign-in and report cookies.">
+          The {SESSION_COOKIE} cookie keeps you signed in for 30 days and can renew as you use the site. The{" "}
+          {READER_COOKIE} cookie remembers your confirmed email for up to one year so you can request free reports
+          without retyping it. We stop using it when you unsubscribe.
+        </Para>
+        <Para lead="Browser storage.">
+          Your browser holds campaign details until you close the tab. Your theme, page-view markers, pinned
+          questions and report selections, including findings and test figures, may remain after sign-out. On a
+          shared device, clear site data to remove them. This may sign you out and reset preferences.
+        </Para>
+      </LegalSection>
+
+      <LegalSection title="Who receives information">
+        <p>
+          {PROVIDERS.map((p, i) => (
+            <span key={p.name}>
+              {i > 0 ? " " : ""}
+              <a href={p.href} className={LEGAL_LINK} rel="noopener noreferrer">
+                {p.name}
+              </a>{" "}
+              {p.what}.
+            </span>
           ))}
-        </ul>
+        </p>
         <p className="mt-3">
-          Each provider has its own privacy policy. We may also share information when the law requires it, to
-          protect our rights or someone’s safety, or as part of a sale or merger of the business. Otherwise we
-          share it only with your permission.
+          We may also disclose information with your permission, to meet legal obligations, to protect rights or
+          safety, or as part of a merger or sale of our business.
         </p>
+        <Para lead="Location and security.">
+          We and our providers store and process information in the United States and other countries. MailerLite
+          uses storage in the European Union. We encrypt connections, store passwords as one-way hashes and restrict
+          database access. If a breach affects you, we’ll notify you as required by law.
+        </Para>
       </LegalSection>
 
-      <LegalSection title="Where it is kept">
-        <p>Our providers store data in the United States.</p>
-      </LegalSection>
-
-      <LegalSection title="How long we keep it">
-        <LegalList>
-          <li>Account details and saved Hamilton conversations: while your account is open.</li>
-          <li>Form submissions and mailing list entries: until you ask us to remove them or you unsubscribe.</li>
-          <li>
-            When you ask us to delete your information, we do it within 30 days, except records we must keep for
-            billing, tax or legal reasons.
-          </li>
-        </LegalList>
-      </LegalSection>
-
-      <LegalSection title="Security">
+      <LegalSection title="How long we keep information">
         <p>
-          We protect your information with standard measures: passwords are hashed, connections are encrypted,
-          and access to our database is limited. Card payments are handled entirely by Stripe. No system is
-          perfectly secure. If a breach affects your information, we will tell you as the law requires.
+          We keep account details and saved Hamilton conversations while your account is open. We keep requests and
+          submissions for follow-up and review until you ask us to remove them. Unsubscribing stops updates. It
+          leaves earlier requests intact, and we keep a record of your choice to prevent unwanted email.
+        </p>
+        <p className="mt-3">
+          Closing a preview doesn’t delete it. You can ask us to remove previews, saved figures or business contact
+          details. We keep usage, delivery and quality logs as long as needed to investigate problems, enforce limits
+          and check answers.
         </p>
       </LegalSection>
 
-      <LegalSection title="Your choices and rights">
-        <LegalList>
-          <li>
-            Ask to see, correct, delete or get a copy of your personal information by emailing <MailLink />. We
-            reply within 30 days.
-          </li>
-          <li>
-            Unsubscribe from updates with the link in any marketing email, or on the{" "}
-            <Link href="/email-preferences" className={LEGAL_LINK}>email preferences page</Link>.
-          </li>
-          <li>Close your account at any time.</li>
-        </LegalList>
-        <p className="mt-3">Some states give you more rights. We honor these requests wherever you live.</p>
-      </LegalSection>
-
-      <LegalSection title="Our fee data">
-        <p>
-          The fee data we publish is about institutions, not people. It comes from documents institutions
-          publish and from public regulatory data.
+      <LegalSection title="How you can manage your information">
+        <Para lead="Privacy requests.">
+          Email <MailLink /> to see, correct, copy or delete your personal information, or to close your account.
+          Tell us which service you used and what you want us to do. We may need to verify your identity. Please
+          don’t send credentials or banking records.
+        </Para>
+        <p className="mt-3">
+          We accept requests wherever you live. Within 30 days of your request, we’ll respond and delete any personal
+          information you asked us to remove, except records we must keep for billing, tax or legal reasons. If we
+          decline a request, you can reply to ask us to review the decision. Local law may give you additional
+          rights.
         </p>
-      </LegalSection>
-
-      <LegalSection title="Children">
-        <p>
-          Fee Insight is for people working in or researching banking and personal finance. It isn’t directed at
-          children under 13, and accounts are for people 18 or older.
-        </p>
+        <Para lead="Email and billing.">
+          Use the unsubscribe link in an email to stop those updates. To stop all marketing, including sales emails,
+          email <MailLink />. Manage alerts, digests and billing from{" "}
+          <Link href="/account" className={LEGAL_LINK}>your account</Link>. Canceling a subscription leaves your
+          account open. We may still send necessary billing, security and service messages.
+        </Para>
       </LegalSection>
 
       <LegalSection title="Changes to this policy">
         <p>
-          If we make a material change, we email account holders before it takes effect and update the date at
-          the top.
+          We’ll post revisions here and update the date at the top. We’ll email account holders before material
+          changes take effect.
         </p>
       </LegalSection>
     </LegalPage>
