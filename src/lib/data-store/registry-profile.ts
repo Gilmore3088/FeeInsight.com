@@ -302,12 +302,10 @@ export async function getBranchFootprint(institutionId: number): Promise<BranchF
            WHERE institution_id = ${institutionId} AND year = ${latestYear}
              AND latitude IS NOT NULL AND longitude IS NOT NULL`
       : [];
-  return {
-    source: "fdic_sod",
-    latestYear,
-    byYear: byYear.map((r) => ({ year: Number(r.year), branches: Number(r.branches), deposits: Number(r.deposits) })),
-    byState: byState.map((r) => ({ state: r.state, branches: Number(r.branches), deposits: Number(r.deposits) })),
-    topMarkets: await withMarketShares(
+  // The metro shares and the zoomed map need nothing from each other, so they are read together
+  // (findings/2026-12-16-branch-footprint-uncached-chain.md).
+  const [marketsWithShares, localMap] = await Promise.all([
+    withMarketShares(
       institutionId,
       latestYear,
       topMarkets.map((r) => ({
@@ -319,7 +317,15 @@ export async function getBranchFootprint(institutionId: number): Promise<BranchF
         deposits: Number(r.deposits),
       })),
     ),
-    ...(await localMapFor(institutionId, byState.map((r) => r.state), [...points], true, Number(byYear[byYear.length - 1]?.branches ?? 0))),
+    localMapFor(institutionId, byState.map((r) => r.state), [...points], true, Number(byYear[byYear.length - 1]?.branches ?? 0)),
+  ]);
+  return {
+    source: "fdic_sod",
+    latestYear,
+    byYear: byYear.map((r) => ({ year: Number(r.year), branches: Number(r.branches), deposits: Number(r.deposits) })),
+    byState: byState.map((r) => ({ state: r.state, branches: Number(r.branches), deposits: Number(r.deposits) })),
+    topMarkets: marketsWithShares,
+    ...localMap,
   };
 }
 

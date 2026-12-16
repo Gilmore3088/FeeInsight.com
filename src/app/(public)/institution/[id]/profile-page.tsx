@@ -4,7 +4,6 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getFinancialsByInstitution } from "@/lib/data-store";
 import {
-  getBranchFootprint,
   getEnforcementRecord,
   getComplaintTrend,
   getHoldingCompanyProfile,
@@ -18,6 +17,7 @@ import { getDisplayName } from "@/lib/fee-taxonomy";
 import { MIN_INSTITUTIONS_FOR_MEDIAN } from "@/lib/data-store/maturity";
 import { HEADLINE_FEE_KEYS } from "@/lib/data-store/market-readiness";
 import {
+  getBranchFootprintCached,
   getComparableMarketIndexCached,
   getFeeShareCohortCached,
   getInstitutionCallItemHistoryCached,
@@ -225,7 +225,7 @@ export async function InstitutionProfile({ id }: { id: string }) {
   const financialHistoryRead = budget.optional(() => getInstitutionFinancialHistoryCached(instId), "financial history", []);
   const recordsRead = Promise.all([
     budget.optional(() => getInstitutionCallItemHistoryCached(instId), "call-report lines", []),
-    budget.optional(() => getBranchFootprint(instId), "branch footprint", null),
+    budget.optional(() => getBranchFootprintCached(instId), "branch footprint", null),
     budget.optional(() => getComplaintTrend(instId), "complaint trend", null),
     budget.optional(() => getHoldingCompanyProfile(instId), "holding company", null),
     budget.optional(() => getEnforcementRecord(instId), "enforcement actions", null),

@@ -19,6 +19,7 @@ import { getComparableMarketIndex, getDistrictFeeIndexes, getPeerIndex, getState
 import { getDistrictStats, getResearchCoverage, getStateStats } from "./geographic";
 import { getDataCoverageSummary, getFinancialHistory, getMarketConcentration, getStateDemographics } from "./financial";
 import { getFeeShareCohort, getInstitutionCallItemHistory } from "./institution-quarterly";
+import { getBranchFootprint } from "./registry-profile";
 import {
   getCharterFeeRevenueSummary,
   getFeeRevenueData,
@@ -325,6 +326,12 @@ export const getStateHubCached = cachedPublicRead("state-hub-v1", getStateHub, i
  */
 export const getInstitutionFinancialHistoryCached = cachedPublicRead("institution-financial-history-v1", getFinancialHistory);
 export const getInstitutionCallItemHistoryCached = cachedPublicRead("institution-call-items-v1", getInstitutionCallItemHistory);
+/**
+ * An institution's branch footprint: offices by year and state, top metros with their deposit
+ * shares, and the zoomed map. FDIC publishes these once a year, yet the page ran its dozen or so
+ * queries on every render and they were its slowest read (findings/2026-12-16-branch-footprint-uncached-chain.md).
+ */
+export const getBranchFootprintCached = cachedPublicRead("institution-branch-footprint-v1", getBranchFootprint);
 export const getFeeShareCohortCached = cachedPublicRead("fee-share-cohort-v1", getFeeShareCohort, undefined, CATALOG_WIDE);
 
 export type InstitutionCohortKey = { found: true; charterType: string; assetSizeTier: string | null } | { found: false };
