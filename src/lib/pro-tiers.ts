@@ -34,8 +34,8 @@ const LARGE_FROM_THOUSANDS = 2_000_000;
 
 export const PRO_TIERS: readonly ProTierDef[] = [
   { key: "small", assetsLabel: "Under $500M in assets", fromLabel: null, annualUsd: 1_500, legacyMonthlyUsd: 150 },
-  { key: "mid", assetsLabel: "$500M to $2B in assets", fromLabel: "$500M", annualUsd: 3_000, legacyMonthlyUsd: 300 },
-  { key: "large", assetsLabel: "Over $2B in assets", fromLabel: "$2B", annualUsd: 5_000, legacyMonthlyUsd: 500 },
+  { key: "mid", assetsLabel: "$500M to under $2B in assets", fromLabel: "$500M", annualUsd: 3_000, legacyMonthlyUsd: 300 },
+  { key: "large", assetsLabel: "$2B and over in assets", fromLabel: "$2B", annualUsd: 5_000, legacyMonthlyUsd: 500 },
 ];
 
 /** The tier for consultants and other organizations that are not a bank or credit union. */

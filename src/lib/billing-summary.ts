@@ -7,7 +7,7 @@ export interface BillingSummary {
   cadence: string;
   /** "$3,000 per year" from the live price; null when Stripe has no unit amount. */
   priceLabel: string | null;
-  /** "Over $2B in assets" or "Consultant"; null when checkout left no tier. */
+  /** "$2B and over in assets" or "Consultant"; null when checkout left no tier. */
   tierLabel: string | null;
   /** The plan key checkout recorded (small, mid, large); null when it left none. */
   tier: ProTier | null;

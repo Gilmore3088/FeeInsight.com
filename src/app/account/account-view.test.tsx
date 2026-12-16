@@ -37,7 +37,7 @@ const proPlan = {
   billing: {
     cadence: "Annual",
     priceLabel: "$3,000 per year",
-    tierLabel: "$500M to $2B in assets",
+    tierLabel: "$500M to under $2B in assets",
     tier: "mid" as const,
     periodEnd: new Date("2027-10-08T00:00:00Z"),
     cancelsAtPeriodEnd: false,

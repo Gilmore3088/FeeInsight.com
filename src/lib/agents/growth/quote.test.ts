@@ -46,7 +46,7 @@ describe("buildQuoteDraft", () => {
     const draft = buildQuoteDraft(lead({ quoteCents: 45_000, institutionId: 7, institutionName: "River Bank of Waco", assetsThousands: 900_000 }));
     expect(draft.caption).toContain("- $450 for River Bank of Waco against its local competitors.");
     expect(draft.tier).toBe("mid");
-    expect(draft.caption).toContain("$500M to $2B in assets: $3,000/yr");
+    expect(draft.caption).toContain("$500M to under $2B in assets: $3,000/yr");
     expect(draft.caption).not.toContain("Under $500M in assets");
     expect(draft.caption).toContain("Report price: your saved quote on /admin/leads ($450).");
   });
