@@ -1,6 +1,6 @@
 # One-off checks that the model API key Actions secrets are set and work (James, 2026-12-15).
 # Anthropic checked first (run 49722857484); OpenAI added the same evening.
-# Runs only on this branch. Prints HTTP status codes and the error type only, never the key.
+# DB2 key and practice files check added 2026-12-16. Runs only on this branch. Prints HTTP status codes and the error type only, never the key.
 # Call 1 lists models (free). Call 2 is one tiny message (1 output token) to show whether the
 # account's usage limit still blocks calls, as it did in Oregon run 3 on 2026-12-10.
 name: check-anthropic-key
@@ -60,3 +60,15 @@ jobs:
           echo "One message: HTTP $s2"
           if [ "$s2" != "200" ]; then echo "Error status: $(jq -r '.error.status // "none"' /tmp/gr.json)"; echo "Error says: $(jq -r '.error.message // ""' /tmp/gr.json | cut -c1-200)"; fi
           if [ "$s1" = "200" ] && [ "$s2" = "200" ]; then echo "RESULT: key works and calls go through"; else echo "RESULT: key or account has a problem"; exit 1; fi
+      - name: Check the DB2 key and the practice files
+        if: ${{ !cancelled() }}
+        env:
+          DB2_SERVICE_KEY: ${{ secrets.DB2_SERVICE_KEY }}
+        run: |
+          if [ -z "$DB2_SERVICE_KEY" ]; then echo "RESULT: secret DB2_SERVICE_KEY is missing"; exit 1; fi
+          echo "Secret is set (${#DB2_SERVICE_KEY} characters)."
+          case "$DB2_SERVICE_KEY" in sb_*) A=();; *) A=(-H "Authorization: Bearer $DB2_SERVICE_KEY");; esac
+          s=$(curl -s -o /tmp/pf.json -w '%{http_code}' "https://vayaniqpcajefequqlok.supabase.co/rest/v1/practice_run_files?select=name,sha256" \
+            -H "apikey: $DB2_SERVICE_KEY" "${A[@]}")
+          echo "Read practice_run_files: HTTP $s"
+          if [ "$s" = "200" ]; then jq -r '.[] | "  \(.name): \(.sha256[0:12])"' /tmp/pf.json; echo "RESULT: key works"; else echo "Error says: $(head -c 200 /tmp/pf.json)"; echo "RESULT: key has a problem"; exit 1; fi
