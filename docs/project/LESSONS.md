@@ -572,6 +572,7 @@ Every finding in `findings/`, grouped by where the problem was, newest first in 
 
 ### Migrations, deploys and builds
 
+- 2026-12-16 — A `<Link>` to a page that renders on every request sets `prefetch={false}`: prefetch on a dynamic page is a full uncached render, and bots loading our pages had Vercel render /fees, /login and /submit-fees hundreds of thousands of times a week for nobody. — [finding](findings/2026-12-16-link-prefetch-renders-dynamic-pages.md) — Guard: `src/lib/link-prefetch.test.ts`
 - 2026-12-13 — A migration whose result depends on today's date can pass for months and then break every fresh rebuild; the full replay runs in our CI, not only on Supabase Preview. — [finding](findings/2026-12-13-supabase-preview-partition-bootstrap.md) — Guard: `.github/workflows/test.yml` (migration replay step)
 - 2026-11-29 — Every name visitors type, `www.` included, must be added to the Vercel project, not only pointed at it in DNS, or the browser shows a certificate error before any redirect runs. — [finding](findings/2026-11-29-bank-fee-index-www-domains.md) — Guard: `src/proxy.test.ts`
 - 2026-10-25 — A green tsc job does not mean production deployed: a bare `postgres.Sql` handle assigned a custom-typed `postgres()` failed Vercel's type check at random and held production on an older build for five merges (#2657). — [finding](findings/2026-10-25-bare-postgres-sql-breaks-vercel-build.md) — Guard: `src/lib/data-store/db-test-handles.test.ts`

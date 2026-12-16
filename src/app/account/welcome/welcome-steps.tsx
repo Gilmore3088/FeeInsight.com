@@ -316,6 +316,7 @@ export function WelcomeSteps({
               Continue
             </button>
             <Link
+              prefetch={false}
               href="/fees"
               className={`flex-1 ${utilityButton("secondary")}`}
             >
@@ -393,6 +394,7 @@ export function WelcomeSteps({
               {isPro ? "Open Hamilton" : "Go to Account"}
             </Link>
             <Link
+              prefetch={false}
               href="/fees"
               className={utilityButton("secondary")}
             >

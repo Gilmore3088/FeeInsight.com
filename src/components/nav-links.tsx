@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { prefetchFor } from "@/lib/link-prefetch";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { isActivePath, menuLinks, navItemsFor, type NavGroup, type NavItem } from "./nav-items";
@@ -39,6 +40,7 @@ function NavItemLink({ item, pathname }: { item: NavItem; pathname: string | nul
   return (
     <Link
       href={contextHref(item.href)}
+      prefetch={prefetchFor(item.href)}
       aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
       className={ITEM_CLASS}
     >
@@ -126,6 +128,7 @@ function NavMenu({ item, pathname }: { item: NavItem; pathname: string | null })
                     <li key={`${link.href}:${link.label}`}>
                       <Link
                         href={link.href}
+                        prefetch={prefetchFor(link.href)}
                         aria-current={isActivePath(pathname, link.href) ? "page" : undefined}
                         onClick={() => setOpen(false)}
                         className="block rounded-md px-3 py-2 hover:bg-paper aria-[current=page]:bg-paper"
@@ -167,6 +170,7 @@ function MenuCard({ group, pathname, onNavigate }: { group: NavGroup; pathname: 
     >
       <Link
         href={title.href}
+        prefetch={prefetchFor(title.href)}
         onClick={onNavigate}
         aria-current={isCurrentPage(pathname, title.href) ? "page" : undefined}
         className="group block"
@@ -188,6 +192,7 @@ function MenuCard({ group, pathname, onNavigate }: { group: NavGroup; pathname: 
           {primary ? (
             <Link
               href={primary.href}
+              prefetch={prefetchFor(primary.href)}
               onClick={onNavigate}
               aria-current={isCurrentPage(pathname, primary.href) ? "page" : undefined}
               className="rounded-md bg-brick px-3.5 py-2 font-semibold text-on-brick hover:opacity-90"
@@ -199,6 +204,7 @@ function MenuCard({ group, pathname, onNavigate }: { group: NavGroup; pathname: 
             <Link
               key={link.href}
               href={link.href}
+              prefetch={prefetchFor(link.href)}
               onClick={onNavigate}
               aria-current={isCurrentPage(pathname, link.href) ? "page" : undefined}
               className="text-on-ink underline underline-offset-4"
@@ -213,6 +219,7 @@ function MenuCard({ group, pathname, onNavigate }: { group: NavGroup; pathname: 
             <li key={link.href}>
               <Link
                 href={link.href}
+                prefetch={prefetchFor(link.href)}
                 onClick={onNavigate}
                 aria-current={isCurrentPage(pathname, link.href) ? "page" : undefined}
                 className="block py-1 text-[13px] font-semibold text-ink hover:underline"
@@ -239,6 +246,7 @@ function MenuList({ group, pathname, onNavigate }: { group: NavGroup; pathname: 
           <li key={link.href}>
             <Link
               href={link.href}
+              prefetch={prefetchFor(link.href)}
               aria-current={isCurrentPage(pathname, link.href) ? "page" : undefined}
               onClick={onNavigate}
               className="block rounded-md px-3 py-2 hover:bg-paper aria-[current=page]:bg-paper"

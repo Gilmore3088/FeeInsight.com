@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Logo } from "@/brand/components";
 import Link from "next/link";
+import { prefetchFor } from "@/lib/link-prefetch";
 import { usePathname } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { isActivePath, MOBILE_NAV_SECTIONS, navItemsFor, HEADER_CTA_NAV, type NavGroup } from "./nav-items";
@@ -105,7 +106,7 @@ export function ConsumerMobileNav() {
                   </>
                 ) : (
                   <>
-                    <Link href="/login" onClick={close} className={DRAWER_LINK}>
+                    <Link href="/login" prefetch={false} onClick={close} className={DRAWER_LINK}>
                       Sign in
                     </Link>
                     <Link
@@ -150,6 +151,7 @@ function DrawerList({
           <li key={item.href}>
             <Link
               href={contextHref(item.href)}
+              prefetch={prefetchFor(item.href)}
               onClick={onNavigate}
               aria-current={isActive ? "page" : undefined}
               className={
@@ -176,13 +178,13 @@ function ProAccountLinks({ isStaff, onNavigate }: { isStaff: boolean; onNavigate
   return (
     <>
       {HAMILTON_ACCOUNT_NAV.map((item) => (
-        <Link key={item.href} href={contextHref(item.href)} onClick={onNavigate} className={DRAWER_LINK}>
+        <Link key={item.href} href={contextHref(item.href)} prefetch={prefetchFor(item.href)} onClick={onNavigate} className={DRAWER_LINK}>
           {item.label}
         </Link>
       ))}
       <p className="px-3 pb-1 pt-3 text-[11px] uppercase tracking-[0.1em] text-ink-muted">Reference</p>
       {HAMILTON_REFERENCE_NAV.map((item) => (
-        <Link key={item.href} href={item.href} onClick={onNavigate} className={DRAWER_LINK}>
+        <Link key={item.href} href={item.href} prefetch={prefetchFor(item.href)} onClick={onNavigate} className={DRAWER_LINK}>
           {item.label}
         </Link>
       ))}

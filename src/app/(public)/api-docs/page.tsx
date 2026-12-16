@@ -285,7 +285,7 @@ export default async function ApiDocsPage() {
         <p className="mt-3 text-[12px] text-ink-muted">
           Example responses on this page show the real field names and shapes with illustrative
           numbers. For today&apos;s figures, see the{" "}
-          <Link href="/fees" className="font-medium text-brick underline underline-offset-2">
+          <Link href="/fees" prefetch={false} className="font-medium text-brick underline underline-offset-2">
             Fee Index
           </Link>
           . {summary.freshnessLabel}.

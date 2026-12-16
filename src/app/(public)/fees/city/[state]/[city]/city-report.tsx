@@ -201,7 +201,7 @@ export async function CityReport({ state, city, area }: { state: string; city: s
         >
           <div className={PAGE_HEADER}>
             <nav aria-label="Breadcrumb" className={PAGE_CRUMBS}>
-              <Link href="/fees" className="hover:text-ink">Fees</Link>
+              <Link href="/fees" prefetch={false} className="hover:text-ink">Fees</Link>
               <span aria-hidden="true">/</span>
               <Link href={`/fees/city/${stateCode.toLowerCase()}`} className="hover:text-ink">{stateName}</Link>
               <span aria-hidden="true">/</span>

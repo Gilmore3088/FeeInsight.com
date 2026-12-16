@@ -183,7 +183,7 @@ export function DistributionBlock({
       </div>
       <figcaption className="mt-3 text-[12px] text-ink-muted">
         {block.caption ?? `${getDisplayName(block.category)}: one value per institution`}, {d.values.length.toLocaleString()} institutions.{" "}
-        <Link href={`/fees?fee=${block.category}#explorer`} className="font-medium text-brick hover:underline">
+        <Link href={`/fees?fee=${block.category}#explorer`} prefetch={false} className="font-medium text-brick hover:underline">
           Explore by state and charter
         </Link>
       </figcaption>
@@ -245,7 +245,7 @@ export function PolicyTableBlock({
                 {s && row.countOnly ? (
                   `Published by ${s.institution_count.toLocaleString()} institutions, with different scopes. Ask what yours covers.`
                 ) : s && s.median_amount != null ? (
-                  <Link href={`/fees?fee=${row.category}#explorer`} className="text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
+                  <Link href={`/fees?fee=${row.category}#explorer`} prefetch={false} className="text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
                     Median {formatAmount(s.median_amount)}, {s.institution_count.toLocaleString()} institutions
                   </Link>
                 ) : row.link ? (

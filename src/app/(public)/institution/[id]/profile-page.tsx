@@ -476,7 +476,7 @@ export async function InstitutionProfile({ id }: { id: string }) {
               </>
             ) : (
               <>
-                Know where its fee schedule is? <Link href={links.correctSourceHref}>Send the link</Link>
+                Know where its fee schedule is? <Link href={links.correctSourceHref} prefetch={false}>Send the link</Link>
               </>
             )
           }
@@ -639,7 +639,7 @@ export async function InstitutionProfile({ id }: { id: string }) {
                   tabbed={splitFeesByAudience(displayFees) !== null}
                   initialAll={scheduleAll}
                   aside={
-                    <Link href={links.correctSourceHref} className={`inline-flex min-h-11 items-center gap-1.5 text-[14px] ${LINK}`}>
+                    <Link href={links.correctSourceHref} prefetch={false} className={`inline-flex min-h-11 items-center gap-1.5 text-[14px] ${LINK}`}>
                       Correct a fee source
                       <ArrowUpRight aria-hidden="true" className="size-4" />
                     </Link>

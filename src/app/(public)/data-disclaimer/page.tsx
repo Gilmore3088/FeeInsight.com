@@ -92,7 +92,7 @@ export default function DataDisclaimerPage() {
           </li>
           <li>
             send us the current schedule on the{" "}
-            <Link href="/submit-fees" className={LEGAL_LINK}>submit a fee source</Link> page.
+            <Link href="/submit-fees" prefetch={false} className={LEGAL_LINK}>submit a fee source</Link> page.
           </li>
         </ul>
         <p className="mt-2">We check every report against the source and correct or remove the fee if it is wrong.</p>

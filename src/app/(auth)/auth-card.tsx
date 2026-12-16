@@ -9,7 +9,7 @@ export function AuthCard({ title, children }: { title: string; children: React.R
       <UtilityHeading title={title} />
       {children}
       <UtilityFootnote>
-        <Link href="/login" className={UTILITY_QUIET_LINK}>
+        <Link href="/login" prefetch={false} className={UTILITY_QUIET_LINK}>
           Back to sign in
         </Link>
       </UtilityFootnote>
