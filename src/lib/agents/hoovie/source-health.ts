@@ -266,20 +266,27 @@ function line(entry: SourceHealth): string {
 /**
  * Pure: the brief's public-data lines, only the sources that are not fresh; none when every
  * source is fresh. Failed and empty sources are always named; stale and skipped ones fill the
- * rest up to `BRIEF_SOURCE_LINES`.
+ * rest up to `BRIEF_SOURCE_LINES`. While the pipeline is paused the registry sync loads nothing, so
+ * `staleHeldByPause` folds the stale sources into one line instead of naming each.
  */
-export function sourceHealthLines(report: SourceHealthReport | null | undefined, limit = BRIEF_SOURCE_LINES): string[] {
+export function sourceHealthLines(
+  report: SourceHealthReport | null | undefined,
+  limit = BRIEF_SOURCE_LINES,
+  { staleHeldByPause = false }: { staleHeldByPause?: boolean } = {},
+): string[] {
   if (!report) return [];
   const notFresh = report.sources.filter((entry) => entry.status !== "fresh");
   const gaps = completenessGapLines(report, limit);
   if (notFresh.length === 0) return gaps;
   const urgent = notFresh.filter((entry) => entry.status === "failed" || entry.status === "empty");
-  const rest = notFresh.filter((entry) => entry.status === "stale" || entry.status === "skipped");
+  const stale = staleHeldByPause ? notFresh.filter((entry) => entry.status === "stale") : [];
+  const rest = notFresh.filter((entry) => (entry.status === "stale" && !staleHeldByPause) || entry.status === "skipped");
   const shown = [...urgent, ...rest.slice(0, Math.max(0, limit - urgent.length))];
-  const more = notFresh.length - shown.length;
+  const more = notFresh.length - stale.length - shown.length;
   return [
     `Public data: ${notFresh.length} of ${report.sources.length} sources not fresh (${countsText(report)}).`,
     ...shown.map((entry) => `- ${line(entry)}`),
+    ...(stale.length > 0 ? [`- ${stale.length} stale: expected while the pipeline is paused, since the registry sync waits on it`] : []),
     ...(more > 0 ? [`- and ${more} more on /admin/data`] : []),
     ...gaps,
   ];

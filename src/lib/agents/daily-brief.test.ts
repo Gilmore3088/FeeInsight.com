@@ -332,3 +332,122 @@ describe("Hamilton health in the morning brief (#1921)", () => {
     expect(brief.lines.join("\n")).not.toContain("Hamilton");
   });
 });
+
+describe("pipeline paused by design (James, Dec 12: DB1 stays paused until DB2 takes over)", () => {
+  const now = new Date("2026-12-15T12:00:00Z");
+  const pausedHealth: PipelineHealth = {
+    ...health,
+    pipeline_enabled: false,
+    minutes_since_successful_tick: 59,
+    overdue_state_lanes: 52,
+    hours_since_last_publish: 385,
+    runs_completed_24h: 61,
+    runs_failed_24h: 0,
+  };
+  const pause = { reason: "Paused while DB2 is tested (James, 2026-11-29)", changedBy: "James", changedAt: "2026-11-29T18:00:00Z" };
+  // The four console items of the Dec 15 brief.
+  const needsYou = [
+    { id: "attention:pipeline:paused", severity: "critical" as const, area: "Controls" as const, title: "Pipeline is paused", detail: pause.reason, href: "/admin/controls", action: "Review pipeline pause" },
+    { id: "attention:schedule:atlas_state_lanes", severity: "warning" as const, area: "Agents" as const, title: "Atlas state lanes is overdue", detail: "Last successful run: Nov 26, 4:00 PM PST", href: "/admin", action: "Open atlas" },
+    { id: "attention:schedule:registry_sync", severity: "warning" as const, area: "Agents" as const, title: "Hoovie registry sync is overdue", detail: "Last successful run: Nov 29, 4:00 PM PST", href: "/admin/magellan/registry", action: "Open hoovie" },
+    { id: "attention:schedule:monthly_pulse", severity: "warning" as const, area: "Agents" as const, title: "Hamilton monthly pulse (3rd of the month) is overdue", detail: "Last successful run: Nov 2, 4:00 PM PST", href: "/admin/hamilton", action: "Open hamilton" },
+  ];
+  const storage = { alerts: [STORAGE_MEASUREMENT_MISSING_ALERT], at: now.toISOString() };
+  const base = { health: pausedHealth, funnel, stepsByAgent: {}, feed24h: [], needsYou, storage, pause, now };
+
+  it("counts only what the pause does not explain, and folds the rest into one paragraph", () => {
+    const brief = buildDailyBrief({ ...base, previous: null });
+    // Dec 15 said "9 things need you"; only the Hamilton pulse is not the pause.
+    expect(brief.lines[0]).toBe([
+      "1 thing needs you.",
+      "- Hamilton monthly pulse (3rd of the month) is overdue — Last successful run: Nov 2, 4:00 PM PST. Open hamilton: https://feeinsight.com/admin/hamilton",
+    ].join("\n"));
+    expect(brief.lines[1]).toBe([
+      "Pipeline paused by design since Nov 29 (15 days): Paused while DB2 is tested (James, 2026-11-29). Review pipeline pause: https://feeinsight.com/admin/controls",
+      "Expected while paused, nothing to do: 52 state lanes waiting; nothing published for 16 days; Hoovie registry sync waiting; the daily storage measurement and log trims waiting.",
+    ].join("\n"));
+    expect(brief.subject).toBe("Morning brief: 1 thing needs you, pipeline paused");
+    expect(brief.needsYou?.map((item) => item.id)).toEqual(["attention:schedule:monthly_pulse"]);
+    expect(brief.needsYouKeys).toEqual(["attention:schedule:monthly_pulse"]);
+    const text = brief.lines.join("\n");
+    expect(text).not.toContain("Pipeline is paused by an operator.");
+    expect(text).not.toContain("minutes ago");
+    expect(text).not.toContain("Storage:");
+  });
+
+  it("leads with what changed since yesterday and marks what is new", () => {
+    const previous = {
+      funnel: { ...funnel, verified: funnel.verified - 12 },
+      at: "2026-12-14T12:00:05Z",
+      needsYouKeys: ["attention:schedule:monthly_pulse", "health:# agent steps are stuck running."],
+    };
+    const failing = { id: "failure:step:extract", severity: "critical" as const, area: "Agents" as const, title: "Extract failing", detail: "boom", href: "/admin/atlas/details", action: "See failures" };
+    const brief = buildDailyBrief({ ...base, previous, needsYou: [failing, ...needsYou] });
+    expect(brief.lines[0]).toBe("Since yesterday: +12 fees verified; 1 new thing needs you, 1 cleared.");
+    expect(brief.lines[1]).toMatch(/^2 things need you\.\n- New: Knox: Extract failing — boom\. See failures: /);
+    expect(brief.lines[1]).toContain("\n- Hamilton monthly pulse");
+    expect(brief.lines[1]).not.toContain("New: Hamilton");
+    expect(brief.lines[2]).toMatch(/^Pipeline paused by design since Nov 29/);
+    expect(brief.lines[3]).toMatch(/^What ran:/);
+
+    const quiet = buildDailyBrief({ ...base, previous: { ...previous, funnel, needsYouKeys: ["attention:schedule:monthly_pulse"] } });
+    expect(quiet.lines[0]).toBe("Since yesterday: no change in the database; nothing new needs you.");
+
+    // A brief written before keys were stored marks nothing new.
+    const older = buildDailyBrief({ ...base, previous: { funnel, at: previous.at } });
+    expect(older.lines[0]).toBe("Since yesterday: no change in the database.");
+    expect(older.lines[1]).not.toContain("New:");
+  });
+
+  it("keeps real failures visible while paused", () => {
+    const brief = buildDailyBrief({
+      ...base,
+      previous: null,
+      health: { ...pausedHealth, stale_running_steps: 2, minutes_since_successful_tick: 300 },
+      needsYou: [
+        ...needsYou,
+        { id: "attention:schedule:registry_sync", severity: "critical" as const, area: "Agents" as const, title: "Hoovie registry sync failed", detail: "", href: "/admin/magellan/registry", action: "Open hoovie" },
+      ],
+      storage: { alerts: ["area_statistics is 2,100 MB, above its 2,000 MB budget"], at: now.toISOString() },
+    });
+    expect(brief.lines[0]).toMatch(/^5 things need you\./);
+    expect(brief.lines[0]).toContain("Last successful agent tick was 300 minutes ago.");
+    expect(brief.lines[0]).toContain("2 agent steps are stuck running.");
+    expect(brief.lines[0]).toContain("Storage: area_statistics is 2,100 MB");
+    expect(brief.lines[0]).toContain("Hoovie registry sync failed");
+    expect(brief.subject).toBe("Morning brief: 5 things need you, storage warning, pipeline paused");
+  });
+
+  it("changes nothing while the pipeline runs", () => {
+    const running = buildDailyBrief({ ...base, previous: null, health: { ...pausedHealth, pipeline_enabled: true } });
+    expect(running.lines[0]).toContain("52 state lanes are overdue by more than 6 hours.");
+    expect(running.lines[0]).toContain("Storage: Atlas has not measured the database");
+    expect(running.lines.join("\n")).not.toContain("paused by design");
+  });
+
+  it("folds stale public sources into one line, and still names failed and empty ones", () => {
+    const report = buildSourceHealthReport({
+      contracts: [contract("fred", "daily"), contract("fr-y9c", "quarterly"), contract("fdic-financials", "quarterly")],
+      feeds: [
+        feed("fred", { lastSuccessAt: "2026-11-28T00:00:00.000Z", succeeded: 30 }),
+        feed("fr-y9c", { blocked: 2, blockedHost: "www.ffiec.gov", lastBlockedAt: "2026-11-23T03:00:00.000Z" }),
+        feed("fdic-financials", { lastSuccessAt: "2026-12-14T00:00:00.000Z", succeeded: 60 }),
+      ],
+      skips: new Map(),
+      now,
+    });
+    const paused = buildDailyBrief({ ...base, previous: null, sources: report });
+    const section = paused.lines.find((line) => line.startsWith("Public data:"))!;
+    expect(section).toContain("- fr-y9c: empty");
+    expect(section).toContain("- 1 stale: expected while the pipeline is paused");
+    expect(section).not.toContain("- fred:");
+
+    const running = buildDailyBrief({ ...base, previous: null, sources: report, health: { ...pausedHealth, pipeline_enabled: true } });
+    expect(running.lines.find((line) => line.startsWith("Public data:"))).toContain("- fred: stale");
+  });
+
+  it("says plainly when the pause is not readable as an operator's", () => {
+    const brief = buildDailyBrief({ ...base, previous: null, pause: null });
+    expect(brief.lines[1]).toMatch(/^Pipeline paused by an operator\. Review pipeline pause:/);
+  });
+});
