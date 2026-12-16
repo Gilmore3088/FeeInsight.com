@@ -57,9 +57,9 @@ export function dataRoomPiles(counts: DataRoomCounts | null): WorkPile[] {
       title: "Live fees at closed institutions",
       href: "https://github.com/Gilmore3088/FeeInsight.com/issues/1200",
       count: counts ? counts.closedInstitutionFees : null,
-      unit: counts ? `fees at ${count(counts.closedInstitutions)} inactive or closed institutions` : "fees",
+      unit: counts ? `fees at ${count(counts.closedInstitutions)} closed institutions` : "fees",
       oldest: null,
-      wayOut: "None yet: they stay live until James picks a takedown or a catalog filter (#1200).",
+      wayOut: "Hamilton's publish step takes them down (decided Oct 13, #1230). It runs in the old pipeline, so while that is paused they wait for it.",
       ...(counts ? {} : { note: UNREADABLE }),
     },
     {
