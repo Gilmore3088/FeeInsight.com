@@ -74,4 +74,6 @@ for (const f of loaded) {
   console.log(`${f.name}: loaded into DB2 and checked`);
 }
 
+// Clears a leftover row from an earlier load attempt (2026-12-16), if it is there.
+await fetch(`${DB2_URL}/rest/v1/practice_run_files?name=eq.load-key`, { method: 'DELETE', headers: { apikey: key, ...auth } });
 console.log('Both files are in DB2. The agreement test can start.');
