@@ -31,8 +31,8 @@ vi.mock("@/lib/data-store", () => ({
   getFinancialsByInstitution: db.financials,
 }));
 vi.mock("@/lib/data-store/rate-fees", () => ({ getRateFeesByInstitution: db.rateFees }));
+// The branch footprint is read through its cached read (public-cached-reads below), never directly.
 vi.mock("@/lib/data-store/registry-profile", () => ({
-  getBranchFootprint: db.branchFootprint,
   getComplaintTrend: db.complaints,
   getHoldingCompanyProfile: db.holdingCompany,
   getEnforcementRecord: db.enforcement,
@@ -47,6 +47,7 @@ vi.mock("@/lib/data-store/regulatory-watch", () => ({ getRegulatoryWatch: vi.fn(
 vi.mock("@/lib/data-store/institution", () => ({ getInstitutionFeeScheduleEvidence: vi.fn(async () => null) }));
 vi.mock("@/lib/data-store/alerts", () => ({ getAlertSubscriptionForInstitution: vi.fn(async () => null) }));
 vi.mock("@/lib/data-store/public-cached-reads", () => ({
+  getBranchFootprintCached: db.branchFootprint,
   getComparableMarketIndexCached: vi.fn(async () => []),
   getInstitutionPeerSetsCached: vi.fn(async () => null),
   getPeerExplorerSetCached: vi.fn(async () => null),
