@@ -5,17 +5,15 @@
 //    Settings > API Keys). The key is never printed or written to disk.
 // 3. Loads both files into DB2's practice_run_files table, where the test reads them, reads them back
 //    and checks the canonical hash that runs/fetch-practice-files.ts checks before any spend.
-// 4. Saves the same key as the GitHub Actions secret DB2_SERVICE_KEY with the gh command, if present.
+// The GitHub secret DB2_SERVICE_KEY is already set and works (checked 2026-12-16), so this leaves it alone.
 // --dry-run does step 1 only.
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import readline from 'node:readline';
 
 const DB2_URL = 'https://vayaniqpcajefequqlok.supabase.co';
-const REPO = 'Gilmore3088/FeeInsight.com';
 const FILES = [
   { file: 'practice-key-rebuild.json', name: 'practice-key.json',
     fileSha: 'b7a13f2ddb0206b436fbd5a58acd54648b0641f0bd69572c6541143aae47ed3e',
@@ -76,10 +74,4 @@ for (const f of loaded) {
   console.log(`${f.name}: loaded into DB2 and checked`);
 }
 
-const gh = spawnSync('gh', ['secret', 'set', 'DB2_SERVICE_KEY', '--repo', REPO], { input: key, encoding: 'utf8' });
-if (gh.error || gh.status !== 0) {
-  console.log(`Files are in. The GitHub secret was not saved (${gh.error ? 'gh is not installed' : (gh.stderr || '').trim().slice(0, 200)}).`);
-  console.log(`Save it yourself: gh secret set DB2_SERVICE_KEY --repo ${REPO}`);
-} else {
-  console.log('GitHub secret DB2_SERVICE_KEY saved. All done.');
-}
+console.log('Both files are in DB2. The agreement test can start.');
