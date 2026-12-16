@@ -7,6 +7,7 @@ import { CALL_ITEM_COLUMNS } from "@/lib/agents/hoovie/storage-tiers";
 import {
   callSourcePeriodKey,
   canonicalColdCallRows,
+  clearColdFileIndexes,
   clearColdIndexCache,
   coldCallRollup,
   coldFilesInRange,
@@ -134,6 +135,50 @@ describe("cold reads", () => {
     expect(read.failed).toEqual(["ffiec 2019-03-31"]);
     const multiple = await readColdCallRows([ref], { itemKeys: ["service_charges_deposits_ytd", "total_deposits"], institutionIds: [12] }, store);
     expect(multiple.rows.map((item) => [item.item_key, item.value])).toEqual([["service_charges_deposits_ytd", 900], ["total_deposits", 5]]);
+  });
+
+  it("downloads and decodes a file once per server, and tries a failed download again", async () => {
+    clearColdFileIndexes();
+    const writer = new ColdFileWriter(CALL_ITEM_COLUMNS);
+    const base = { source: "ffiec", report_date: "2019-06-30", item_code: "RIAD4080", item_description: "x", schedule: "RI", unit: "thousands", period_basis: "ytd", source_url: null, agent_run_id: null, fetched_at: null };
+    writer.push([
+      { ...base, id: "1", institution_id: "12", item_key: "service_charges_deposits_ytd", value: "900" },
+      { ...base, id: "2", institution_id: "13", item_key: "service_charges_deposits_ytd", value: "100" },
+      { ...base, id: "3", institution_id: "12", item_key: "total_deposits", value: "5" },
+      { ...base, id: "4", institution_id: "13", item_key: "total_deposits", value: null },
+    ]);
+    const file = writer.finish();
+    let downloads = 0;
+    let failNext = true;
+    const store: ColdStore = {
+      configured: true,
+      bucket: "once",
+      put: async () => undefined,
+      get: async () => {
+        downloads += 1;
+        if (failNext) {
+          failNext = false;
+          throw new Error("network");
+        }
+        return file.bytes;
+      },
+    };
+    const ref = { source: "ffiec", period: "2019-06-30", objectKey: "k-once", rowCount: 4, sha256: file.sha256 };
+    const keys = ["service_charges_deposits_ytd", "total_deposits"];
+    expect((await readColdCallRows([ref], { itemKeys: keys, institutionIds: [12] }, store)).failed).toEqual(["ffiec 2019-06-30"]);
+    const [twelve, thirteen, everyone] = await Promise.all([
+      readColdCallRows([ref], { itemKeys: keys, institutionIds: [12] }, store),
+      readColdCallRows([ref], { itemKeys: keys, institutionIds: [13, 13] }, store),
+      readColdCallRows([ref], { itemKeys: [...keys].reverse(), institutionIds: null }, store),
+    ]);
+    expect(downloads).toBe(2);
+    expect(twelve).toEqual({ rows: [expect.objectContaining({ institution_id: 12, value: 900 }), expect.objectContaining({ institution_id: 12, value: 5 })], failed: [], incomplete: [] });
+    expect(thirteen).toEqual({ rows: [expect.objectContaining({ institution_id: 13, value: 100 })], failed: [], incomplete: ["ffiec 2019-06-30 (1 row missing a value)"] });
+    expect(everyone.rows.map((item) => [item.institution_id, item.value])).toEqual([[12, 900], [13, 100], [12, 5]]);
+    // A caller that changes a row it was handed cannot change the next caller's copy.
+    twelve.rows[0].value = -1;
+    expect((await readColdCallRows([ref], { itemKeys: keys, institutionIds: [12] }, store)).rows[0].value).toBe(900);
+    expect(downloads).toBe(2);
   });
 
   it("never reads a missing generic value as zero, keeps a reported zero, and names the file (#2315)", async () => {

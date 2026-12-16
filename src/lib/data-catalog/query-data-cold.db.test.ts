@@ -40,6 +40,7 @@ import { queryData } from "./query-data";
 import { ROLLUP_MIN_INSTITUTIONS } from "./roll-ups";
 import { getInstitutionCallItemHistory, OVERVIEW_CALL_ITEM_KEYS } from "@/lib/data-store/institution-quarterly";
 import { readNcuaCallSeries } from "./ncua-call-series";
+import { clearColdFileIndexes } from "./cold-reads";
 import { NCUA_CALL_MEASURES } from "./ncua-call-measures";
 
 const connection = process.env.E2E_DATABASE_URL;
@@ -66,6 +67,9 @@ describe.skipIf(!connection)("canonical cold call-report reads in isolated Postg
     await db`DELETE FROM institution_call_report_items WHERE institution_id=101 AND report_date='2023-03-31'`;
     context.refs = [{ source: "ffiec", period: "2023-03-31", objectKey: "bank-history", rowCount: file.rowCount, sha256: file.sha256 }];
     expect(await getInstitutionCallItemHistory(101)).toEqual(before);
+    // A file already checked on this server is answered from memory (its checksum pins its bytes);
+    // a server that has not checked it yet still refuses a damaged file.
+    clearColdFileIndexes();
     context.files.set("bank-history", new Uint8Array([1]));
     await expect(getInstitutionCallItemHistory(101)).rejects.toThrow("unavailable or incomplete");
   });
@@ -103,6 +107,7 @@ describe.skipIf(!connection)("canonical cold call-report reads in isolated Postg
   });
   afterAll(async () => { if (db) await db.end(); });
   beforeEach(async () => {
+    clearColdFileIndexes();
     context.refs = [];
     context.files.clear();
     context.members = [];
