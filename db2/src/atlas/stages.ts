@@ -158,7 +158,7 @@ export async function knoxStage(
   const failures: Failure[] = [];
   let read = 0, dropped = 0, notReached = 0, noPrices = 0;
   await eachParallel(docs, async (d) => {
-    const base = { textId: d.textId, institutionId: d.institutionId };
+    const base = { textId: d.textId, institutionId: d.institutionId, sourceSha: d.source.fileSha256 };
     if (stopped()) {
       notReached++;
       documents.push({ ...base, note: 'not read: the cycle stopped before this document' });

@@ -13,6 +13,7 @@ import {
 import { CONVERTER_VERSION } from '../rosetta/convert.ts';
 import { KNOX_PROMPT_VERSION } from '../knox/prompt.ts';
 import { FEE_PAGES_VERSION } from '../knox/fee-pages.ts';
+import { reuseKnox, type SavedKnox } from './knox-from.ts';
 import { DARWIN_PROMPT_VERSION } from '../darwin/prompt.ts';
 import { QUOTE_CHECK_VERSION } from '../fees/quote-check.ts';
 import { validateKey, type KeyFile } from '../deming/key-file.ts';
@@ -121,6 +122,7 @@ export interface CycleInput {
   casebook?: Casebook;               // Deming's casebook; its texts are read in the same cycle
   fetch?: FetchStage;                // Magellan (fetch.ts), when an institution list is given
   supplied?: SuppliedFiles;          // files a person supplied (supplied.ts), read like stored files
+  knoxFrom?: SavedKnox;              // an earlier run's Knox reads, reused (knox-from.ts)
   now: () => Date;
   log?: (line: string) => void;
 }
@@ -251,10 +253,13 @@ export async function runCycle(
 
   const feePagesVersion = FEE_PAGES_VERSION; // Knox always sees only a long document's fee pages
   let knox: KnoxOut | null = null;
-  await stage('knox', { documents: docs.length, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion }, async (s) => {
+  const knoxInputs = { documents: docs.length, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion,
+    ...(input.knoxFrom ? { reusedFrom: input.knoxFrom.runId } : {}) };
+  await stage('knox', knoxInputs, async (s) => {
     // A fee on two documents keeps its copy on a publishing document (src/knox/read.ts).
     const publishing = new Set(publishingDocuments(documents).flatMap((i) => i.documents));
-    const k = await knoxStage(ctx, docs, stopped, publishing);
+    const k = input.knoxFrom ? reuseKnox(input.knoxFrom, docs, documents, input.model) : await knoxStage(ctx, docs, stopped, publishing);
+    if (input.knoxFrom) s.note = `Knox's reads reused from run ${input.knoxFrom.runId}: no Knox calls`;
     knox = k;
     s.counts = k.counts;
     s.failures.push(...k.failures);
@@ -263,7 +268,8 @@ export async function runCycle(
       caseFees: writeJson(stageDir, 'knox-case-fees.json', toLines(k.records.filter(isCase))),
       records: writeJson(stageDir, 'knox-records.json', k.records),
       report: writeJson(stageDir, 'knox-report.json',
-        { runId, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion, model: input.model, documents: k.documents }),
+        { runId, prompt: KNOX_PROMPT_VERSION, feePages: feePagesVersion, model: input.model, documents: k.documents,
+          ...(input.knoxFrom ? { reusedFrom: input.knoxFrom.runId } : {}) }),
     };
   });
   const knoxOut = knox as KnoxOut | null;

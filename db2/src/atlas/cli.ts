@@ -4,11 +4,12 @@
 //     --budget-usd <n, at most the pause point> [--out out/atlas] [--casebook casebook] [--root ..]
 //     [--institutions <list.json> --contact <email or web address> [--magellan-out out/magellan]]
 //     [--publish-out out/hamilton] [--key-texts <texts the key was recorded from>]
-//     [--supplied-files <dir>]
+//     [--supplied-files <dir>] [--knox-from <earlier run folder>]
 // --supplied-files reads files a person got by hand for institutions Magellan cannot reach
 // (<dir>/<institutionId>/<file>, listed in <dir>/manifest.json with source address and date;
 // src/atlas/supplied.ts). They go through Rosetta, Knox and Darwin like fetched files, labelled
 // person_supplied.
+// --knox-from reuses an earlier run's Knox reads when they are this cycle's (src/atlas/knox-from.ts).
 // With --institutions, Magellan runs first: it finds and fetches each institution's sources
 // under robots.txt, with a User-Agent that names the operator's --contact, and Rosetta converts
 // its current stored files with the stored texts. Without it, nothing is fetched.
@@ -33,6 +34,7 @@ import {
 } from './cycle.ts';
 import { checkInstitutionList, magellanStage } from './fetch.ts';
 import { loadSuppliedFiles } from './supplied.ts';
+import { loadSavedKnox, savedKnoxProblems } from './knox-from.ts';
 import type { FetchStage, StoredText } from './record.ts';
 
 const { values } = parseArgs({ options: {
@@ -44,7 +46,7 @@ const { values } = parseArgs({ options: {
   institutions: { type: 'string' }, contact: { type: 'string' },
   'magellan-out': { type: 'string', default: 'out/magellan' },
   'publish-out': { type: 'string', default: 'out/hamilton' },
-  'supplied-files': { type: 'string' },
+  'supplied-files': { type: 'string' }, 'knox-from': { type: 'string' },
 }, allowNegative: true });
 const inPrice = Number(values['input-price']);
 const outPrice = Number(values['output-price']);
@@ -56,7 +58,8 @@ if (!values.texts || !values.key || !values.ledger || !values.model || !pricesOk
     `--model <id> --input-price <n> --output-price <n> --budget-usd <n, at most ${PAUSE_AT_USD}> ` +
     '[--out out/atlas] [--casebook casebook] [--root ..] '
     + '[--institutions <list.json> --contact <email or web address> '
-    + '[--magellan-out out/magellan]] [--publish-out out/hamilton] [--supplied-files <dir>]');
+    + '[--magellan-out out/magellan]] [--publish-out out/hamilton] [--supplied-files <dir>] '
+    + '[--knox-from <earlier run folder>]');
   process.exit(2);
 }
 if (values.institutions && !values.contact?.trim()) {
@@ -98,6 +101,9 @@ if (values['supplied-files'] && !values.institutions) {
   process.exit(2);
 }
 const supplied = values['supplied-files'] ? loadSuppliedFiles(values['supplied-files'], now(), list) : undefined;
+const knoxFrom = values['knox-from'] ? loadSavedKnox(values['knox-from']) : undefined;
+const knoxFromProblems = knoxFrom ? savedKnoxProblems(knoxFrom, values.model) : []; // refused before Magellan spends
+if (knoxFromProblems.length) { console.error(`--knox-from: ${knoxFromProblems.join('; ')}`); process.exit(2); }
 const ledger = new FileLedger(values.ledger);
 try {
   const client = cycleClient({
@@ -109,7 +115,7 @@ try {
     runId: `atlas-${now().toISOString().replace(/[:.]/g, '-')}`,
     outDir: values.out!, publishDir: values['publish-out']!,
     client, ledger, model: values.model, cycleBudgetUsd: budget,
-    texts, textsPath: values.texts, keyTexts, key, keyPath, casebook, fetch, supplied,
+    texts, textsPath: values.texts, keyTexts, key, keyPath, casebook, fetch, supplied, knoxFrom,
     now, log: (line) => console.error(line),
   });
   console.log(recordPath);
