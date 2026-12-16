@@ -22,7 +22,9 @@ two.
 decodes each file once per server, keeps the rows for the asked line items grouped by institution
 (at most 16 files and line-item sets), and answers later calls from them. Concurrent calls share one
 download; a failed download or check is not kept, so the next call tries again. Each caller gets its
-own copy of the rows. Results are the same rows in the same order as before.
+own copy of the rows. Results are the same rows in the same order as before. A file checked once on a server
+is trusted there until the server restarts (its checksum pins its bytes); a server that has not
+checked it yet still refuses a damaged or missing file.
 
 **Still open:** the decode accounts for about 0.4 s of the 1.5 s; the rest is not yet located.
 Vercel's figure for one invocation may also count other renders running on the same instance.
