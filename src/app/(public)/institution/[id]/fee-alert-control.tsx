@@ -258,7 +258,7 @@ export function FeeAlertControl({
               </div>
               <p className="text-[12px] text-ink-muted">
                 Already have an account?{" "}
-                <Link href={`/login?from=${encodeURIComponent(backHref)}`} className="font-medium text-ink hover:underline">
+                <Link href={`/login?from=${encodeURIComponent(backHref)}`} prefetch={false} className="font-medium text-ink hover:underline">
                   Sign in
                 </Link>
               </p>

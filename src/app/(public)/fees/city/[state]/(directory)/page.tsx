@@ -82,7 +82,7 @@ export default async function StateCityDirectory({ params }: PageProps) {
 
   const crumbs = (
     <>
-      <Link href="/fees">Fees</Link>
+      <Link href="/fees" prefetch={false}>Fees</Link>
       <span aria-hidden="true">/</span>
       <span>{stateName}</span>
     </>
@@ -136,7 +136,7 @@ export default async function StateCityDirectory({ params }: PageProps) {
         <Link href="/institutions" className={LINK}>
           Search institutions
         </Link>
-        <Link href="/fees" className={LINK}>
+        <Link href="/fees" prefetch={false} className={LINK}>
           Every fee category
         </Link>
       </nav>

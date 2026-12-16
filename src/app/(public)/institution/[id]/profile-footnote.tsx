@@ -27,11 +27,11 @@ export function ProfileFootnote({
         <Link href="/methodology" className={LINK}>
           Methodology
         </Link>
-        <Link href={correctSourceHref} className={LINK}>
+        <Link href={correctSourceHref} prefetch={false} className={LINK}>
           Correct a fee source
         </Link>
         {claimHref && (
-          <Link href={claimHref} className={LINK}>
+          <Link href={claimHref} prefetch={false} className={LINK}>
             Work here? Claim this profile
           </Link>
         )}

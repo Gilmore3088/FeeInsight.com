@@ -254,7 +254,7 @@ export default async function ResearchHubPage() {
                     </Link>
                   </li>
                   <li>
-                    <Link href="/fees" className={LINK}>
+                    <Link href="/fees" prefetch={false} className={LINK}>
                       Every fee category
                     </Link>
                   </li>

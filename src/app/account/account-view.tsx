@@ -360,6 +360,7 @@ function FeeScheduleReminder({ institution }: { institution: OwnInstitution }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
           href={submitHref}
+          prefetch={false}
           className={utilityButton("primary")}
         >
           Send the link

@@ -429,6 +429,7 @@ export default async function GuidePage({ params }: PageProps) {
                     {primaryNamePlain} is updated.
                   </p>
                   <Link
+                    prefetch={false}
                     href={`/register?intent=fee-alert&category=${guide.primaryCategory}`}
                     className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2 text-[12px] font-semibold text-white no-underline transition-all hover:bg-[#33302B]"
                   >

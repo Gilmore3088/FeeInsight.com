@@ -401,7 +401,7 @@ export async function InstitutionsDirectory({ params }: { params: DirectoryParam
                 </p>
               )}
               <p className="mt-3 text-[14px]">
-                <Link href={submitSourceHref} className={`inline-flex min-h-11 items-center ${LINK}`}>
+                <Link href={submitSourceHref} prefetch={false} className={`inline-flex min-h-11 items-center ${LINK}`}>
                   Send an institution&apos;s fee schedule
                 </Link>
               </p>

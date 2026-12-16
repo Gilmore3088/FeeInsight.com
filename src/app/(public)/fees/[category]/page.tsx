@@ -187,7 +187,7 @@ export default async function FeeCategoryPage({ params }: PageProps) {
       />
 
       <nav aria-label="Breadcrumb" className={PAGE_CRUMBS}>
-        <Link href="/fees" className="hover:text-ink">
+        <Link href="/fees" prefetch={false} className="hover:text-ink">
           {PRODUCT_NAME}
         </Link>
         {family && familyColor && (

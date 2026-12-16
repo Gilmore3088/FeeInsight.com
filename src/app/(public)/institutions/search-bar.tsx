@@ -324,6 +324,7 @@ function InstitutionSearchBarInner({
         >
           <p className="text-sm text-ink-muted">No institutions found for {query}</p>
           <Link
+            prefetch={false}
             href={`/submit-fees?${new URLSearchParams({ institutionName: query.trim() }).toString()}`}
             className="inline-flex min-h-11 items-center text-sm font-semibold text-brick underline-offset-2 hover:underline"
           >

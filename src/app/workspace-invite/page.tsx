@@ -110,10 +110,10 @@ export default async function WorkspaceInvitePage({
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Link href={`/login?from=${fromParam}`} className={utilityButton("primary", { block: true })}>
+            <Link href={`/login?from=${fromParam}`} prefetch={false} className={utilityButton("primary", { block: true })}>
               Sign in
             </Link>
-            <Link href={`/register?from=${fromParam}`} className={utilityButton("secondary", { block: true })}>
+            <Link href={`/register?from=${fromParam}`} prefetch={false} className={utilityButton("secondary", { block: true })}>
               Create account
             </Link>
           </div>

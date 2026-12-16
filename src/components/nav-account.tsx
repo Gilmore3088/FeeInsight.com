@@ -48,6 +48,7 @@ export function NavAccount() {
   return (
     <>
       <Link
+        prefetch={false}
         href="/login"
         className="mr-2 text-[13px] font-medium text-ink-muted transition-colors hover:text-ink"
       >

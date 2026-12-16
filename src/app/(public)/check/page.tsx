@@ -252,6 +252,7 @@ async function CheckMatches({ query }: { query: string }) {
       <div className="text-center sm:text-left">
         <p className="text-[15px] text-ink-soft sm:mx-0">No bank or credit union matches &ldquo;{query}&rdquo;.</p>
         <Link
+          prefetch={false}
           href={`/submit-fees?${new URLSearchParams({ institutionName: query }).toString()}`}
           className={`mt-1 inline-flex min-h-11 items-center text-[14px] ${LINK}`}
         >
@@ -432,6 +433,7 @@ async function CheckAnswer({ id, near, refreshedOn }: { id: number; near: string
             {(thin || rows.length === 0) && (
               <Link
                 href={buildInstitutionProfileLinks({ institutionId: id, institutionName: inst.institution_name }).submitSourceHref}
+                prefetch={false}
                 className={`inline-flex min-h-11 items-center text-[14px] ${LINK}`}
               >
                 Send a fee schedule

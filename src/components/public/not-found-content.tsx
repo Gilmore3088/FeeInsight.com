@@ -22,7 +22,7 @@ export function NotFoundContent() {
         <Link href="/institutions" className={PRIMARY}>
           Find your bank
         </Link>
-        <Link href="/fees" className={SECONDARY}>
+        <Link href="/fees" prefetch={false} className={SECONDARY}>
           Browse the {PRODUCT_NAME}
         </Link>
       </div>

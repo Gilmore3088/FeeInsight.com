@@ -190,7 +190,7 @@ export function BenchmarkBoard({ benchmarks, asOf }: { benchmarks: FeeCategorySu
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <p className="text-[12px] text-ink-muted">Sample size: institutions with a published price for the fee.</p>
-            <Link href="/fees" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
+            <Link href="/fees" prefetch={false} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-ink underline decoration-border underline-offset-4 hover:decoration-ink">
               All fee categories &rarr;
             </Link>
           </div>
