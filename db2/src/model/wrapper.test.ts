@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createModelClient, anthropicTransport, InMemoryLedger, TransportError, SpendCapError, SpendPausedError,
+  createModelClient, anthropicTransport, openaiTransport, geminiTransport, routedTransport, InMemoryLedger, TransportError, SpendCapError, SpendPausedError,
   UnknownModelError, ModelCallError, ProviderLimitError, type Transport, type TransportRequest,
 } from './wrapper.ts';
 
@@ -196,4 +196,68 @@ test('an account usage limit stops at once with our own words, never provider te
   const other = (async () => new Response(JSON.stringify({ error: { message: 'prompt is too long' } }), { status: 400 })) as unknown as typeof fetch;
   const c2 = createModelClient({ transport: anthropicTransport({ apiKey: 'k', fetch: other }), prices, capUsd: 10, pauseAtUsd: 5, ledger: new InMemoryLedger(), now: () => T0, sleep: async () => {} });
   await assert.rejects(c2.call(input), (e: Error) => e instanceof ModelCallError);
+});
+
+// ---- OpenAI and Gemini transports, and the router (the agreement experiment) --------------------
+
+type Sent = { url: string; init: RequestInit };
+function fakeFetch(reply: unknown, status = 200, sent: Sent[] = []): typeof fetch {
+  return (async (url: string, init: RequestInit) => { sent.push({ url, init }); return new Response(JSON.stringify(reply), { status }); }) as unknown as typeof fetch;
+}
+const req = { model: 'gpt-x', system: 'sys', messages: [{ role: 'user' as const, content: 'hi' }, { role: 'assistant' as const, content: 'yo' }], maxTokens: 50 };
+
+test('openaiTransport sends the system as instructions and reads message text and usage', async () => {
+  const sent: Sent[] = [];
+  const reply = { output: [{ type: 'reasoning', summary: [] }, { type: 'message', content: [{ type: 'output_text', text: 'a' }, { type: 'output_text', text: 'b' }] }],
+    usage: { input_tokens: 9, output_tokens: 4, output_tokens_details: { reasoning_tokens: 2 } } };
+  const r = await openaiTransport({ apiKey: 'sk-secret', fetch: fakeFetch(reply, 200, sent) })(req);
+  assert.deepEqual(r, { text: 'ab', usage: { inputTokens: 9, outputTokens: 4 } });
+  const body = JSON.parse(String(sent[0].init.body));
+  assert.equal(sent[0].url, 'https://api.openai.com/v1/responses');
+  assert.equal(body.instructions, 'sys');
+  assert.equal(body.max_output_tokens, 50);
+  assert.equal(body.store, false);
+  assert.deepEqual(body.input, req.messages);
+});
+
+test('openaiTransport: insufficient quota is the account limit; errors never carry the key', async () => {
+  const t = openaiTransport({ apiKey: 'sk-secret', fetch: fakeFetch({ error: { code: 'insufficient_quota', message: 'sk-secret' } }, 429) });
+  await assert.rejects(t(req), (e: TransportError) => e.accountLimit === true && e.status === 429 && !e.message.includes('sk-secret'));
+});
+
+test('geminiTransport maps roles, leaves out thought parts, and counts thoughts as output', async () => {
+  const sent: Sent[] = [];
+  const reply = { candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: 'answer' }] } }],
+    usageMetadata: { promptTokenCount: 11, candidatesTokenCount: 5, thoughtsTokenCount: 7 } };
+  const r = await geminiTransport({ apiKey: 'g-secret', fetch: fakeFetch(reply, 200, sent) })({ ...req, model: 'gemini-x' });
+  assert.deepEqual(r, { text: 'answer', usage: { inputTokens: 11, outputTokens: 12 } });
+  const body = JSON.parse(String(sent[0].init.body));
+  assert.match(sent[0].url, /models\/gemini-x:generateContent$/);
+  assert.deepEqual(body.contents.map((c: any) => c.role), ['user', 'model']);
+  assert.equal(body.systemInstruction.parts[0].text, 'sys');
+  assert.equal(body.generationConfig.maxOutputTokens, 50);
+  assert.ok(!sent[0].url.includes('g-secret'));
+});
+
+test('geminiTransport: a reply with no usage is an error', async () => {
+  await assert.rejects(geminiTransport({ apiKey: 'k', fetch: fakeFetch({ candidates: [] }) })(req), TransportError);
+});
+
+test('routedTransport sends each model to its provider and checks every key up front', async () => {
+  const sent: Sent[] = [];
+  const f = (async (url: string, init: RequestInit) => {
+    sent.push({ url, init });
+    const body = url.includes('anthropic') ? { content: [{ type: 'text', text: 'c' }], usage: { input_tokens: 1, output_tokens: 1 } }
+      : url.includes('openai') ? { output: [{ type: 'message', content: [{ type: 'output_text', text: 'o' }] }], usage: { input_tokens: 1, output_tokens: 1 } }
+        : { candidates: [{ content: { parts: [{ text: 'g' }] } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 } };
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as unknown as typeof fetch;
+  const env = { ANTHROPIC_API_KEY: 'a', OPENAI_API_KEY: 'o', GEMINI_API_KEY: 'g' };
+  const t = routedTransport(['claude-x', 'gpt-x', 'gemini-x'], env, f);
+  const texts = [];
+  for (const model of ['claude-x', 'gpt-x', 'gemini-x']) texts.push((await t({ ...req, model })).text);
+  assert.deepEqual(texts, ['c', 'o', 'g']);
+  assert.throws(() => routedTransport(['gpt-x'], { ANTHROPIC_API_KEY: 'a' }, f), /OPENAI_API_KEY is not set/);
+  assert.throws(() => routedTransport(['llama-x'], env, f), /no provider/);
+  await assert.rejects(routedTransport(['claude-x'], env, f)({ ...req, model: 'gpt-x' }), TransportError);
 });

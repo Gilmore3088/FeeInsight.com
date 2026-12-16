@@ -30,6 +30,15 @@ The API key is passed in by the caller to `anthropicTransport` and is used only 
 header. It is never logged, stored or put in an error. Error messages carry only the status number,
 never text from the provider.
 
+Two more transports exist for the three-model agreement experiment (`docs/darwin.md`):
+`openaiTransport` (OpenAI's Responses API, reasoning effort low, nothing stored at OpenAI) and
+`geminiTransport` (Gemini's generateContent, thinking low). Reasoning and thinking tokens are billed
+as output, so they are counted as output. `routedTransport` sends each model id to its provider by
+its name (`claude-`, `gpt-`, `gemini-`) and checks every key up front (`ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `GEMINI_API_KEY`). The same rules hold: one cap and one ledger for all three, keys
+only in headers, only the status number in errors. The transports of the losing version go when
+the experiment is decided.
+
 ## The cap and the pause
 - **Cap**: the hard ceiling. It cannot be changed on a running client. Raising it means building a
   new client with a larger `capUsd`, and **that needs James's yes**.

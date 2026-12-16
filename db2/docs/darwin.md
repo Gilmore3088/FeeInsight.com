@@ -166,3 +166,22 @@ The fees file is the `.records.json` file a Knox run writes next to its fees fil
 - `out/darwin-fees.json.report.json`: the run, the count for each reason, each document's calls and
   cost, every rejected fee and every flagged kept fee. Atlas's `darwin-report.json` holds the same
   lists.
+
+## The three-model agreement experiment (2026-12-13, not merged)
+James: "we should experiment and optimize", then "yes" to two test runs under $60. The question is
+whether a vote of three models (Claude, an OpenAI model and a Gemini model) should replace Darwin's
+single checker. Two versions, one per run, on the practice key (`src/darwin/agree.ts`,
+`src/darwin/agree-cli.ts`):
+- **checkers**: Claude reads as Knox does; the OpenAI and Gemini models each check every fee blind
+  against the stored text, in Darwin's role and with Darwin's code. Claude's reading is one vote, so
+  a fee is published when the quote check passes and at least one checker keeps it (2 of 3).
+- **readers**: all three models read the same stored text as Knox does, each on its own. Plain code
+  pairs the lists with Deming's frozen rule at the same price (`pairUp` and `samePrice` in
+  `src/deming/score.ts`); a fee two or three readers found is published. A fee only one reader found
+  is checked once by the other two; one of them keeping it makes 2 of 3.
+In both, a fee with fewer than 2 votes goes to `disagreements.json` and is not published, and the
+twin rules run on what is published, as they do after Darwin. `result.json` holds the spend by
+model, the score, and Claude's reading scored alone for comparison. Each run's budget is its hard
+cap: the wrapper refuses any call that could pass it, and a text not read is listed, never hidden.
+Whichever version wins on accuracy for the money is kept; the other, and `--version`, are deleted
+before anything merges.

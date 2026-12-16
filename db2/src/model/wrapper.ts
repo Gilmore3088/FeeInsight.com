@@ -263,3 +263,100 @@ export function anthropicTransport(opts: { apiKey: string; fetch?: typeof fetch 
     return { text, usage };
   };
 }
+
+/** Reads a provider reply body as JSON, or null. Provider text is never kept or logged. */
+async function jsonBody(res: Response): Promise<any> {
+  try { return await res.json(); } catch { return null; }
+}
+
+/** Calls the OpenAI Responses API over HTTPS. Reasoning effort is low, and its tokens are billed
+ * and counted as output (they sit inside `output_tokens`). Nothing is stored at OpenAI. */
+export function openaiTransport(opts: { apiKey: string; fetch?: typeof fetch }): Transport {
+  const doFetch = opts.fetch ?? globalThis.fetch;
+  return async (req) => {
+    let res: Response;
+    try {
+      res = await doFetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${opts.apiKey}` },
+        body: JSON.stringify({
+          model: req.model, instructions: req.system, input: req.messages, max_output_tokens: req.maxTokens,
+          reasoning: { effort: 'low' }, store: false,
+        }),
+      });
+    } catch {
+      throw new TransportError('network error');
+    }
+    const body = await jsonBody(res);
+    const u = body?.usage;
+    const usage = u && typeof u.input_tokens === 'number'
+      ? { inputTokens: u.input_tokens, outputTokens: Number(u.output_tokens) || 0 }
+      : undefined;
+    const accountLimit = !res.ok && body?.error?.code === 'insufficient_quota';
+    if (!res.ok) throw new TransportError(`provider error ${res.status}`, { status: res.status, usage, accountLimit });
+    if (!usage) throw new TransportError('provider reply had no usage', { status: res.status });
+    const text = (Array.isArray(body.output) ? body.output : [])
+      .filter((o: any) => o?.type === 'message')
+      .flatMap((o: any) => (Array.isArray(o.content) ? o.content : []))
+      .filter((c: any) => c?.type === 'output_text').map((c: any) => c.text).join('');
+    return { text, usage };
+  };
+}
+
+/** Calls the Gemini API's generateContent over HTTPS. Thinking is low; thought tokens are billed
+ * as output, so they are counted as output here. Thought parts are left out of the text. */
+export function geminiTransport(opts: { apiKey: string; fetch?: typeof fetch }): Transport {
+  const doFetch = opts.fetch ?? globalThis.fetch;
+  return async (req) => {
+    let res: Response;
+    try {
+      res = await doFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': opts.apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: req.system }] },
+          contents: req.messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+          generationConfig: { maxOutputTokens: req.maxTokens, thinkingConfig: { thinkingLevel: 'low' } },
+        }),
+      });
+    } catch {
+      throw new TransportError('network error');
+    }
+    const body = await jsonBody(res);
+    const u = body?.usageMetadata;
+    const usage = u && typeof u.promptTokenCount === 'number'
+      ? { inputTokens: u.promptTokenCount, outputTokens: (Number(u.candidatesTokenCount) || 0) + (Number(u.thoughtsTokenCount) || 0) }
+      : undefined;
+    const accountLimit = !res.ok && /billing|prepa(id|y)|credit/i.test(String(body?.error?.message ?? ''));
+    if (!res.ok) throw new TransportError(`provider error ${res.status}`, { status: res.status, usage, accountLimit });
+    if (!usage) throw new TransportError('provider reply had no usage', { status: res.status });
+    const parts = body?.candidates?.[0]?.content?.parts;
+    const text = (Array.isArray(parts) ? parts : []).filter((p: any) => !p?.thought && typeof p?.text === 'string').map((p: any) => p.text).join('');
+    return { text, usage };
+  };
+}
+
+/** The provider a model id belongs to, by its name, and the environment variable holding its key. */
+export const PROVIDERS = [
+  { prefix: 'claude-', key: 'ANTHROPIC_API_KEY', make: anthropicTransport },
+  { prefix: 'gpt-', key: 'OPENAI_API_KEY', make: openaiTransport },
+  { prefix: 'gemini-', key: 'GEMINI_API_KEY', make: geminiTransport },
+] as const;
+
+/** One transport for several models, each sent to its own provider. Every key is checked up front,
+ * so a run never stops halfway for a missing key; the error names the variable, never a value. */
+export function routedTransport(models: string[], env: Record<string, string | undefined>, doFetch?: typeof fetch): Transport {
+  const byPrefix = new Map<string, Transport>();
+  for (const model of models) {
+    const p = PROVIDERS.find((x) => model.startsWith(x.prefix));
+    if (!p) throw new Error(`no provider for model "${model}"; model ids start with ${PROVIDERS.map((x) => x.prefix).join(', ')}`);
+    const apiKey = env[p.key];
+    if (!apiKey) throw new Error(`${p.key} is not set`);
+    if (!byPrefix.has(p.prefix)) byPrefix.set(p.prefix, p.make({ apiKey, fetch: doFetch }));
+  }
+  return async (req) => {
+    const t = [...byPrefix].find(([prefix]) => req.model.startsWith(prefix))?.[1];
+    if (!t) throw new TransportError(`no transport for model ${req.model}`, { status: 400 });
+    return t(req);
+  };
+}
