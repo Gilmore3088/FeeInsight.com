@@ -1,0 +1,30 @@
+# One-off check that the ANTHROPIC_API_KEY Actions secret is set and works (James, 2026-12-15).
+# Runs only on this branch. Prints HTTP status codes and the error type only, never the key.
+# Call 1 lists models (free). Call 2 is one tiny message (1 output token) to show whether the
+# account's usage limit still blocks calls, as it did in Oregon run 3 on 2026-12-10.
+name: check-anthropic-key
+on:
+  push:
+    branches: [claude/check-anthropic-key]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "RESULT: secret ANTHROPIC_API_KEY is missing"; exit 1; fi
+          echo "Secret is set (${#ANTHROPIC_API_KEY} characters)."
+          s1=$(curl -s -o /tmp/m.json -w '%{http_code}' https://api.anthropic.com/v1/models \
+            -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01")
+          echo "List models: HTTP $s1"
+          s2=$(curl -s -o /tmp/r.json -w '%{http_code}' https://api.anthropic.com/v1/messages \
+            -H "x-api-key: $ANTHROPIC_API_KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+            -d '{"model":"claude-haiku-5-5","max_tokens":1,"messages":[{"role":"user","content":"hi"}]}')
+          echo "One message: HTTP $s2"
+          if [ "$s2" != "200" ]; then echo "Error type: $(jq -r '.error.type // "none"' /tmp/r.json)"; echo "Error says: $(jq -r '.error.message // ""' /tmp/r.json | cut -c1-200)"; fi
+          if [ "$s1" = "200" ] && [ "$s2" = "200" ]; then echo "RESULT: key works and calls go through"; else echo "RESULT: key or account has a problem"; exit 1; fi
