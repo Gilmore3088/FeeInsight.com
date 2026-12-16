@@ -5,6 +5,14 @@ import { CONTACT_EMAIL } from "@/lib/constants";
 /** The date each legal page shows as "Last updated". Change it with any edit to that page's text. */
 export const LEGAL_PAGES_UPDATED = "December 13, 2026";
 
+/**
+ * The revised terms at /terms/upcoming. The current terms promise account holders 30 days' email
+ * before a material change, so the notice has to go out by January 2, 2027 for this date to hold.
+ */
+export const NEXT_TERMS_EFFECTIVE = "February 1, 2027";
+export const NEXT_TERMS_UPDATED = "December 16, 2026";
+export const NEXT_TERMS_PATH = "/terms/upcoming";
+
 const SANS = { fontFamily: "var(--fi-font-sans)" } as const;
 
 /** The shared frame of /terms, /privacy and /data-disclaimer: title, date, body, contact line. */

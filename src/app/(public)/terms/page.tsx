@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LEGAL_ENTITY_LINE, LEGAL_ENTITY_NAME, LEGAL_ENTITY_STATE, REPORT_OFFER } from "@/lib/constants";
-import { LEGAL_LINK, LegalList, LegalPage, LegalSection, MailLink } from "@/components/public/legal-page";
+import {
+  LEGAL_LINK,
+  LegalList,
+  LegalPage,
+  LegalSection,
+  MailLink,
+  NEXT_TERMS_EFFECTIVE,
+  NEXT_TERMS_PATH,
+} from "@/components/public/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -12,6 +20,12 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of Service" question="Questions about these terms?">
+      <p className="rounded border border-border bg-surface-0 px-4 py-3 text-ink">
+        We’ve revised these terms. The{" "}
+        <Link href={NEXT_TERMS_PATH} className={LEGAL_LINK}>new Terms of Service</Link> take effect on{" "}
+        {NEXT_TERMS_EFFECTIVE}. The terms below apply until then.
+      </p>
+
       <LegalSection title="1. Who we are and what these terms cover">
         <p>
           Fee Insight is run by {LEGAL_ENTITY_LINE} (“Fee Insight”, “we” or “us”). These terms cover
