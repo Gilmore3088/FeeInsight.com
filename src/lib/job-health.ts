@@ -23,8 +23,12 @@ export interface PipelineHealth {
   runs_blocked_24h?: number;
 }
 
-/** Cron fires every 5 minutes; three missed ticks is an outage. */
-export const MAX_MINUTES_SINCE_SUCCESSFUL_TICK = 20;
+/**
+ * The tick cron fires hourly at :01 (`vercel.json`); two missed ticks is an outage. The limit was
+ * 20 minutes from the 5-minute cron, so after the cron went hourly every 12:00 UTC morning brief
+ * said the last tick was 59 minutes ago. `job-health.test.ts` keeps this above the cron's interval.
+ */
+export const MAX_MINUTES_SINCE_SUCCESSFUL_TICK = 125;
 /** A healthy pipeline publishes something at least weekly. */
 export const MAX_HOURS_SINCE_PUBLISH = 168;
 

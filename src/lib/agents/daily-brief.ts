@@ -2,7 +2,7 @@ import { sql } from "@/lib/data-store/connection";
 import { CONTACT_EMAIL, OWNER_PERSONAL_EMAIL, SITE_URL } from "@/lib/constants";
 import { getPipelineFunnel, type PipelineFunnel } from "@/lib/data-store/pipeline-funnel";
 import { escapeHtml, getTransactionalFromAddress, sendResendEmail, type EmailDeliveryStatus } from "@/lib/email/resend";
-import { pipelineHealthProblems, type PipelineHealth } from "@/lib/job-health";
+import { MAX_HOURS_SINCE_PUBLISH, pipelineHealthProblems, type PipelineHealth } from "@/lib/job-health";
 import { getPipelineHealth } from "@/lib/pipeline-health";
 import { STEP_OWNER } from "./narrate";
 import { CREW, getCrewFeed, type CrewFeedItem } from "./crew";
@@ -28,8 +28,15 @@ import { errorClassLines, readErrorClasses, type ErrorClassSummary } from "./dem
 export interface DailyBrief {
   subject: string;
   lines: string[];
-  /** The console's Needs-you list, when it was gathered. */
+  /** The console's Needs-you list, when it was gathered, without what the pipeline pause holds on purpose. */
   needsYou?: NeedsYouItem[];
+  /**
+   * A stable key for every item counted in "N things need you", stored on the run so the next
+   * brief can say which are new since this one.
+   */
+  needsYouKeys?: string[];
+  /** What the pipeline pause holds on purpose, collapsed into one paragraph; empty while it runs. */
+  pausedByDesign?: string[];
 }
 
 /** People who get the morning brief. ATLAS_BRIEF_TO and ATLAS_BRIEF_CC (comma-separated) override. */
@@ -51,13 +58,13 @@ function briefText(value: string, limit: number): string {
   return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
 }
 
-function needsYouLine(item: NeedsYouItem): string {
+function needsYouLine(item: NeedsYouItem, mark = ""): string {
   const detail = briefText(item.detail, 240);
   // Only the application's admin paths can become action URLs in this email.
   const href = /^\/admin(?:\/|$)/.test(item.href) && !/[\\\s]/.test(item.href) ? item.href : "/admin";
   const stepKey = item.id.startsWith("failure:step:") ? item.id.slice("failure:step:".length) : null;
   const owner = stepKey?.startsWith("registry-") ? "Hoovie" : CREW.find(member => member.agent === (stepKey ? STEP_OWNER[stepKey] : null))?.name;
-  return `- ${owner ? `${owner}: ` : ""}${briefText(item.title, 160)}${detail ? ` — ${detail}` : ""}. ${briefText(item.action, 64)}: ${SITE_URL}${redactRegistrySecrets(href)}`;
+  return `- ${mark}${owner ? `${owner}: ` : ""}${briefText(item.title, 160)}${detail ? ` — ${detail}` : ""}. ${briefText(item.action, 64)}: ${SITE_URL}${redactRegistrySecrets(href)}`;
 }
 
 // "Documents downloaded" was an all-time count of distinct stored files, wrong pages
@@ -78,6 +85,98 @@ function signed(value: number): string {
 export interface PreviousBrief {
   funnel: PipelineFunnel;
   at: string;
+  /** The keys of what that brief counted as needing James; absent on briefs written before they were stored. */
+  needsYouKeys?: string[] | null;
+}
+
+/** The pipeline control while an operator holds it paused: who, why and since when. */
+export interface PipelinePause {
+  reason: string | null;
+  changedBy: string;
+  changedAt: string;
+}
+
+/**
+ * Schedules that only an operator's pipeline pause stops: the tick schedules no state lane and the
+ * registry tick loads nothing while the pipeline is paused (agents/tick and registry/tick routes).
+ * A schedule that failed, rather than fell behind, is never counted as held.
+ */
+const PAUSE_HELD_SCHEDULES: Record<string, string> = {
+  "attention:schedule:atlas_state_lanes": "Atlas state lanes",
+  "attention:schedule:registry_sync": "Hoovie registry sync",
+};
+
+/**
+ * What a pipeline pause holds on purpose, split from what still needs James (Dec 12: the old
+ * pipeline stays paused until DB2 takes over). Every brief from Nov 29 listed the pause, its
+ * overdue lanes, the publish gap, the registry sync and the missing storage measurement (the
+ * scoreboard's storage step waits behind its paused repair step) as things that needed him; they
+ * clear only when the pipeline resumes. Anything else, including a failed schedule, a stuck step,
+ * a tick outage or a storage measurement over budget, still counts.
+ */
+export function splitPausedByDesign({
+  health,
+  needsYou,
+  storage,
+}: {
+  health: PipelineHealth;
+  needsYou?: NeedsYouItem[];
+  storage?: StorageWarning | null;
+}): { problems: string[]; needsYou?: NeedsYouItem[]; storage?: StorageWarning | null; held: string[] } {
+  if (health.pipeline_enabled) return { problems: pipelineHealthProblems(health), needsYou, storage, held: [] };
+
+  const held: string[] = [];
+  const lanes = health.overdue_state_lanes;
+  if (lanes > 0) held.push(`${lanes.toLocaleString("en-US")} state lane${lanes === 1 ? "" : "s"} waiting`);
+  const publishGap = health.hours_since_last_publish === null || health.hours_since_last_publish > MAX_HOURS_SINCE_PUBLISH;
+  if (publishGap) {
+    held.push(health.hours_since_last_publish === null
+      ? "nothing published yet"
+      : `nothing published for ${Math.floor(health.hours_since_last_publish / 24)} days`);
+  }
+  // The same health read with the pause and what it holds taken out: any problem left is real.
+  const problems = pipelineHealthProblems({
+    ...health,
+    pipeline_enabled: true,
+    overdue_state_lanes: 0,
+    hours_since_last_publish: publishGap ? 0 : health.hours_since_last_publish,
+  });
+
+  const kept = needsYou?.filter((item) => {
+    if (item.id === "attention:pipeline:paused") return false;
+    const schedule = PAUSE_HELD_SCHEDULES[item.id];
+    if (!schedule || item.severity === "critical") return true;
+    // The lane count above already says the lanes are waiting.
+    if (!(item.id === "attention:schedule:atlas_state_lanes" && lanes > 0)) held.push(`${schedule} waiting`);
+    return false;
+  });
+
+  let keptStorage = storage;
+  if (storage?.alerts.includes(STORAGE_MEASUREMENT_MISSING_ALERT)) {
+    held.push("the daily storage measurement and log trims waiting");
+    keptStorage = { ...storage, alerts: storage.alerts.filter((alert) => alert !== STORAGE_MEASUREMENT_MISSING_ALERT) };
+  }
+  return { problems, needsYou: kept, storage: keptStorage, held };
+}
+
+/** Pure: the one paragraph that stands for everything the pause holds on purpose. */
+export function pausedByDesignLines(pause: PipelinePause | null | undefined, held: string[], now: Date): string {
+  let head = "Pipeline paused by an operator";
+  if (pause) {
+    const since = new Date(pause.changedAt);
+    const days = Math.max(0, Math.floor((now.getTime() - since.getTime()) / DAY_MS));
+    const date = since.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    head = `Pipeline paused by design since ${date} (${days} day${days === 1 ? "" : "s"})`;
+    if (pause.reason) head += `: ${briefText(pause.reason, 160).replace(/\.$/, "")}`;
+  }
+  const lines = [`${head}. Review pipeline pause: ${SITE_URL}/admin/controls`];
+  if (held.length > 0) lines.push(`Expected while paused, nothing to do: ${held.join("; ")}.`);
+  return lines.join("\n");
+}
+
+/** A key that stays the same from day to day for one kind of problem, whatever its counts say. */
+function problemKey(kind: string, text: string): string {
+  return `${kind}:${text.replace(/\d[\d,.]*/g, "#").toLowerCase()}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -138,11 +237,12 @@ export function buildDailyBrief({
   previous,
   stepsByAgent,
   feed24h,
-  needsYou,
+  needsYou: needsYouAll,
   spend,
   goal,
   ledger,
-  storage,
+  storage: storageAll,
+  pause,
   sources,
   hamilton,
   hamiltonError,
@@ -165,6 +265,8 @@ export function buildDailyBrief({
   ledger?: QualityLedger | null;
   /** Atlas's storage warnings; the brief mentions storage only on a day with a warning. */
   storage?: StorageWarning | null;
+  /** The pipeline control while it is paused (who, why, since when), for the paused-by-design line. */
+  pause?: PipelinePause | null;
   /**
    * Hoovie's source health report (#1866), read when the brief runs; the brief lists only the
    * sources that are not fresh, and says nothing about public data when every source is fresh.
@@ -183,7 +285,12 @@ export function buildDailyBrief({
   errorClasses?: ErrorClassSummary | null;
   now?: Date;
 }): DailyBrief {
-  const problems = pipelineHealthProblems(health);
+  // What the pipeline pause holds on purpose is one paragraph, never a thing that needs James.
+  const split = splitPausedByDesign({ health, needsYou: needsYouAll, storage: storageAll });
+  const { problems, held } = split;
+  const needsYou = split.needsYou;
+  const storage = split.storage;
+  const paused = !health.pipeline_enabled;
   const completed = health.runs_completed_24h ?? 0;
   const failed = health.runs_failed_24h ?? 0;
   const blocked = health.runs_blocked_24h ?? 0;
@@ -199,13 +306,15 @@ export function buildDailyBrief({
     `What ran: ${completed} run${completed === 1 ? "" : "s"} finished, ${failed} failed, ${blocked} blocked${busiest.length ? `. Busiest by completed steps: ${busiest.join(", ")}` : ""}.`,
   );
 
+  let since: { label: string; moved: string[] } | null = null;
   if (previous) {
-    const label = sinceLabel(previous.at, now);
     const moved = FUNNEL_LABELS
       .map(([key, name]) => ({ name, delta: funnel[key] - previous.funnel[key] }))
       .filter((item) => item.delta !== 0)
       .map((item) => `${signed(item.delta)} ${item.name}`);
-    lines.push(moved.length > 0 ? `${label}: ${moved.join(", ")}.` : `${label}: no change in the database.`);
+    since = { label: sinceLabel(previous.at, now), moved };
+    // The older summary keeps its order; the Needs-you brief leads with this line (below).
+    if (!needsYou) lines.push(moved.length > 0 ? `${since.label}: ${moved.join(", ")}.` : `${since.label}: no change in the database.`);
   }
   lines.push(
     `Database: ${funnel.sourcedInstitutions.toLocaleString("en-US")} of ${funnel.institutions.toLocaleString("en-US")} institutions have sourced fees; ${funnel.withFeeUrl.toLocaleString("en-US")} have a fee URL.`,
@@ -227,29 +336,60 @@ export function buildDailyBrief({
     );
   }
 
-  const sourceLines = sourceHealthLines(sources);
+  // Stale public sources wait on the registry sync, which the pause holds; failed or empty ones are still listed.
+  const sourceLines = sourceHealthLines(sources, undefined, { staleHeldByPause: paused });
   if (sourceLines.length > 0) lines.push(sourceLines.join("\n"));
   const urgentSources = urgentSourceCount(sources);
   const sourceSubject = urgentSources > 0 ? `, ${urgentSources} public source${urgentSources === 1 ? "" : "s"} failed or empty` : "";
 
-  const status = !health.pipeline_enabled ? "paused" : problems.length > 0 ? "needs attention" : "running";
+  const status = paused ? "paused" : problems.length > 0 ? "needs attention" : "running";
   const storageLines = storageWarningLines(storage);
   const hamiltonLines = hamiltonHealthProblems(hamilton, hamiltonError);
   const hamiltonSubject = hamiltonLines.length > 0 ? ", Hamilton check failed" : "";
+  const pausedLine = paused ? pausedByDesignLines(pause, held, now) : null;
 
   if (needsYou) {
-    const shown = needsYou.slice(0, NEEDS_YOU_IN_EMAIL).map(needsYouLine);
+    const keyed = [
+      ...hamiltonLines.map((text) => ({ key: problemKey("hamilton", text), text })),
+      ...problems.map((text) => ({ key: problemKey("health", text), text })),
+      ...storageLines.map((text) => ({ key: problemKey("storage", text), text })),
+    ];
+    const needsYouKeys = [...keyed.map((item) => item.key), ...needsYou.map((item) => item.id)];
+    // "New" only against a brief that stored its keys; before that, no item is marked.
+    const before = previous?.needsYouKeys ? new Set(previous.needsYouKeys) : null;
+    const mark = (key: string) => (before && !before.has(key) ? "New: " : "");
+    const shown = needsYou.slice(0, NEEDS_YOU_IN_EMAIL).map((item) => needsYouLine(item, mark(item.id)));
     const more = needsYou.length > shown.length ? [`- and ${needsYou.length - shown.length} more in the console`] : [];
-    const problemLines = [...hamiltonLines, ...problems, ...storageLines].map((problem) => `- ${problem}`);
+    const problemLines = keyed.map((item) => `- ${mark(item.key)}${item.text}`);
     const count = needsYou.length + problemLines.length;
     const headline = count > 0 ? `${count} thing${count === 1 ? " needs" : "s need"} you.`
       : urgentSources > 0 ? "Public data warning." : "Nothing needs you.";
-    lines.unshift([headline, ...problemLines, ...shown, ...more].join("\n"));
-    const storageSubject = storageLines.length > 0 && headline !== "Storage warning." ? ", storage warning" : "";
+
+    // Lead with what changed since the last brief: the database, then what needs James.
+    const lead: string[] = [];
+    if (since) {
+      const database = since.moved.length > 0 ? since.moved.join(", ") : "no change in the database";
+      let attention = "";
+      if (before) {
+        const added = needsYouKeys.filter((key) => !before.has(key)).length;
+        const cleared = [...before].filter((key) => !needsYouKeys.includes(key)).length;
+        attention = added > 0
+          ? `; ${added} new thing${added === 1 ? " needs" : "s need"} you`
+          : "; nothing new needs you";
+        if (cleared > 0) attention += `, ${cleared} cleared`;
+      }
+      lead.push(`${since.label}: ${database}${attention}.`);
+    }
+    lead.push([headline, ...problemLines, ...shown, ...more].join("\n"));
+    if (pausedLine) lead.push(pausedLine);
+    lines.unshift(...lead);
+    const storageSubject = storageLines.length > 0 ? ", storage warning" : "";
     return {
       subject: `Morning brief: ${headline.replace(/\.$/, "").toLowerCase()}${hamiltonSubject}${storageSubject}${headline === "Public data warning." ? "" : sourceSubject}, pipeline ${status}`,
       lines,
       needsYou,
+      needsYouKeys,
+      pausedByDesign: held,
     };
   }
 
@@ -262,10 +402,12 @@ export function buildDailyBrief({
   // Hamilton's failed checks are never cut by the three-item limit above.
   lines.push(...hamiltonLines);
   lines.push(...storageLines);
+  if (pausedLine) lines.push(pausedLine);
 
   return {
     subject: `Atlas daily brief: pipeline ${status}${hamiltonSubject}${storageLines.length > 0 ? ", storage warning" : ""}${sourceSubject}, ${funnel.sourcedInstitutions.toLocaleString("en-US")} institutions published`,
     lines,
+    pausedByDesign: held,
   };
 }
 
@@ -317,7 +459,9 @@ async function previousBrief(now: Date): Promise<PreviousBrief | null> {
     ? (typeof row.detail === "string" ? JSON.parse(row.detail) : row.detail) as Record<string, unknown>
     : null;
   const funnel = detail?.funnel as PipelineFunnel | undefined;
-  return funnel ? { funnel, at: new Date(row.created_at as string | Date).toISOString() } : null;
+  const keys = detail?.needs_you_keys;
+  const needsYouKeys = Array.isArray(keys) ? keys.filter((key): key is string => typeof key === "string") : null;
+  return funnel ? { funnel, at: new Date(row.created_at as string | Date).toISOString(), needsYouKeys } : null;
 }
 
 /** Atlas's newest storage step result within STORAGE_WARNING_MAX_AGE_HOURS, else a warning that it is missing. */
@@ -433,7 +577,11 @@ export async function runDailyBrief({ dryRun = false }: { dryRun?: boolean } = {
   const feed24h = feed.filter((item) => new Date(item.at).getTime() >= since);
   // Without Atlas's attention list the Needs-you count would be short, so the brief falls back to its older summary.
   const needsYou = center ? buildNeedsYou({ attention: center.attention, failureAlerts, leads, now }) : undefined;
-  const brief = buildDailyBrief({ health, funnel, previous, stepsByAgent, feed24h, needsYou, spend, goal, ledger, storage, sources, hamilton, hamiltonError, unread, errorClasses, now });
+  // Who paused the pipeline, why and when; a control that could not be read is never shown as a pause.
+  const pause = center && !center.pipeline.enabled && !center.pipeline.unreadable
+    ? { reason: center.pipeline.reason, changedBy: center.pipeline.changedBy, changedAt: center.pipeline.changedAt }
+    : null;
+  const brief = buildDailyBrief({ health, funnel, previous, stepsByAgent, feed24h, needsYou, spend, goal, ledger, storage, pause, sources, hamilton, hamiltonError, unread, errorClasses, now });
   const { to: recipient, cc } = briefRecipients();
   const from = getTransactionalFromAddress();
 

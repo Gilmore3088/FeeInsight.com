@@ -3227,6 +3227,9 @@ async function executeAgenticStep(
           subject: result.brief.subject,
           lines: result.brief.lines,
           needs_you: result.brief.needsYou?.map((item) => ({ id: item.id, severity: item.severity, title: item.title })) ?? null,
+          // What the next brief compares against to mark new items, and what the pause held on purpose.
+          needs_you_keys: result.brief.needsYouKeys ?? null,
+          paused_by_design: result.brief.pausedByDesign ?? [],
           funnel: result.funnel,
           // Hamilton's health check (#1921): each probe's verdict, so a failure is on the run too.
           hamilton_health: result.hamilton ? hamiltonHealthDetail(result.hamilton) : { error: result.hamiltonError },
