@@ -31,10 +31,10 @@ describe.skipIf(!connection)("peer set metro reads in PostgreSQL", () => {
     if (!connection || !["127.0.0.1", "localhost", "[::1]"].includes(new URL(connection).hostname)) throw new Error("Peer market SQL tests require an owned loopback database");
     db = postgres(connection, { max: 1, ssl: "require" });
     state.db = db;
-    for (const table of ["institution_branch_deposits", "credit_union_branches"]) {
-      // Temporary copies shadow the real tables for this connection only; nothing persists.
-      await db.unsafe(`CREATE TEMP TABLE ${table} AS SELECT * FROM public.${table} WITH NO DATA`);
-    }
+    // Temporary tables shadow the real ones for this connection only; nothing persists. The test
+    // database's schema has no credit_union_branches, so that one is built with the columns read.
+    await db.unsafe(`CREATE TEMP TABLE institution_branch_deposits AS SELECT * FROM public.institution_branch_deposits WITH NO DATA`);
+    await db.unsafe(`CREATE TEMP TABLE credit_union_branches (institution_id bigint, state text, city text)`);
   });
   afterAll(async () => { if (db) await db.end(); state.db = null; });
   beforeEach(async () => {
