@@ -254,8 +254,12 @@ export async function resolvePeerInstitutionIds(
  * Resolves a definition into what the fee index reads. Basic definitions pass through
  * unchanged; any other dimension resolves to the exact institutions.
  */
-export async function resolvePeerSet(def: PeerSetDefinition, subject: PeerSubject | null): Promise<ResolvedPeerSet> {
-  const loaded = def.market_code !== undefined ? await getMarketInstitutionIds(def.market_code) : null;
+export async function resolvePeerSet(
+  def: PeerSetDefinition,
+  subject: PeerSubject | null,
+  loadMarket: (code: number) => Promise<MarketMembers | null> = getMarketInstitutionIds,
+): Promise<ResolvedPeerSet> {
+  const loaded = def.market_code !== undefined ? await loadMarket(def.market_code) : null;
   if (def.market_code !== undefined && !loaded) throw new PeerSetError(`No metro market with code ${def.market_code}`);
   const market = loaded?.market ?? null;
   const label = describePeerSet(def, market);
@@ -280,10 +284,42 @@ export async function getPeerSubject(institutionId: number): Promise<PeerSubject
   return rows[0] ? { ...rows[0], id: Number(rows[0].id) } : null;
 }
 
+type MarketMembers = { market: PeerMarket; ids: Set<number> };
+
+/**
+ * An institution's home metro and the members of any metro, each read at most once however many
+ * peer sets ask for them. The institution page resolves its home metro set and that metro's
+ * banks-only view together, and each used to read the same metro and members for itself.
+ */
+export interface PeerLookups {
+  home(): Promise<PeerMarket | null>;
+  market(code: number): Promise<MarketMembers | null>;
+}
+
+export function peerLookups(institutionId: number): PeerLookups {
+  let home: Promise<PeerMarket | null> | undefined;
+  const markets = new Map<number, Promise<MarketMembers | null>>();
+  return {
+    home: () => (home ??= getHomeMarket(institutionId)),
+    market: (code) => {
+      let loading = markets.get(code);
+      if (!loading) {
+        loading = getMarketInstitutionIds(code);
+        markets.set(code, loading);
+      }
+      return loading;
+    },
+  };
+}
+
 /** A request's definition for one institution, resolved: "same" filled in, then the peers found. */
-export async function resolvePeerRequest(subject: PeerSubject, request: PeerSetRequest): Promise<ResolvedPeerSet> {
-  const home = request.market === "same" ? await getHomeMarket(subject.id) : null;
-  return resolvePeerSet(definitionFor(subject, request, home), subject);
+export async function resolvePeerRequest(
+  subject: PeerSubject,
+  request: PeerSetRequest,
+  lookups: PeerLookups = peerLookups(subject.id),
+): Promise<ResolvedPeerSet> {
+  const home = request.market === "same" ? await lookups.home() : null;
+  return resolvePeerSet(definitionFor(subject, request, home), subject, lookups.market);
 }
 
 /**

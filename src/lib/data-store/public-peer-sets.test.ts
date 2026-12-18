@@ -183,6 +183,9 @@ describe("public peer sets", () => {
     expect(banks?.label).toBe("Banks in the Tallahassee, FL metro");
     expect(metro?.filters).toEqual({ institutionIds: [...bankIds, ...cuIds] });
     expect(banks?.filters).toEqual({ institutionIds: bankIds });
+    // Both metro views share one home-metro lookup and one member list (findings 2026-12-18).
+    expect(getHomeMarket).toHaveBeenCalledTimes(1);
+    expect(getMarketInstitutionIds).toHaveBeenCalledTimes(1);
 
     const all: PeerRankValue[] = [323, ...members.map((m) => m.id)].map((id) => [id, "overdraft", 30, "bank", "FL", 6, "community_large"]);
     const picked = pickPeerSet(323, null, choices, all, "metro");

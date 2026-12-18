@@ -9,6 +9,7 @@ import type { PeerSetChoice } from "./peer-fee-rank";
 import {
   PeerSetError,
   getPeerSubject,
+  peerLookups,
   resolvePeerRequest,
   describePeerSet,
   resolvePeerSet,
@@ -64,12 +65,15 @@ export function institutionPeerRequest(key: InstitutionPeerSetKey, subject: Peer
  * value for (no metro, no regulator on record) is left out rather than guessed.
  */
 export async function getInstitutionPeerChoices(institutionId: number): Promise<PeerSetChoice[]> {
-  const subject = await getPeerSubject(institutionId);
+  // The home metro needs only the id, so it is read beside the institution's own row, and the two
+  // home metro sets share it and its members (findings/2026-12-18-peer-set-reads-in-rounds.md).
+  const lookups = peerLookups(institutionId);
+  const [subject] = await Promise.all([getPeerSubject(institutionId), lookups.home().catch(() => null)]);
   if (!subject) return [];
   const resolved = await Promise.all(
     INSTITUTION_PEER_SET_KEYS.map(async (key): Promise<ResolvedChoice | null> => {
       try {
-        const set = await resolvePeerRequest(subject, institutionPeerRequest(key, subject));
+        const set = await resolvePeerRequest(subject, institutionPeerRequest(key, subject), lookups);
         return { key, label: homeMetroLabel(key, set.market?.name) ?? set.label, filters: set.filters, resolved: set };
       } catch (error) {
         if (error instanceof PeerSetError) return null;
